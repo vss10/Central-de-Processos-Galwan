@@ -1,0 +1,86 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { exigirUsuario } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { estiloSetor } from "@/lib/cores";
+import { listarProcessos, listarSetores } from "@/lib/processos";
+import { Icone } from "@/components/Icone";
+import { CartaoProcesso } from "@/components/basicos";
+import { Biblioteca } from "@/components/Biblioteca";
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const s = await db.setor.findUnique({ where: { slug }, select: { nome: true } });
+  return { title: s?.nome ?? "Setor" };
+}
+
+export default async function PaginaSetor({ params }: { params: Promise<{ slug: string }> }) {
+  const u = await exigirUsuario();
+  const { slug } = await params;
+  const setor = await db.setor.findUnique({
+    where: { slug },
+    include: { _count: { select: { usuarios: { where: { ativo: true } } } } },
+  });
+  if (!setor) notFound();
+
+  const [todos, setores] = await Promise.all([listarProcessos(u), listarSetores()]);
+  const doSetor = todos.filter((p) => p.setor.id === setor.id);
+  const passamPorAqui = todos.filter(
+    (p) => p.setor.id !== setor.id && !p.arquivado && p.setoresEnvolvidos.some((s) => s.id === setor.id),
+  );
+  const ehMeuSetor = u.setorId === setor.id;
+
+  return (
+    <>
+      <section className="proc-cabeca" style={estiloSetor(setor.cor)}>
+        <div className="proc-topo">
+          <div>
+            <div className="rotulo">Setor · {setor.sigla}</div>
+            <h1>
+              <b>{setor.nome}</b>
+            </h1>
+            {setor.descricao && (
+              <p className="apoio" style={{ marginTop: 8, maxWidth: 760 }}>
+                {setor.descricao}
+              </p>
+            )}
+            <div className="proc-meta">
+              <span>
+                <Icone nome="processos" tamanho={16} /> {doSetor.filter((p) => !p.arquivado).length} processos visíveis para você
+              </span>
+              <span>
+                <Icone nome="usuarios" tamanho={16} /> {setor._count.usuarios} pessoas
+              </span>
+              {!ehMeuSetor && (
+                <span>
+                  <Icone nome="cadeado" tamanho={16} /> Você vê só o que é público ou compartilhado com o seu setor
+                </span>
+              )}
+            </div>
+          </div>
+          {(ehMeuSetor || u.papel === "ADMIN") && (
+            <Link href="/processos/novo" className="btn btn-primario">
+              <Icone nome="mais" tamanho={16} /> Documentar processo
+            </Link>
+          )}
+        </div>
+      </section>
+
+      <Biblioteca processos={doSetor} setores={setores} usuarioId={u.id} setorUsuario={u.setorId} esconderSetores />
+
+      {passamPorAqui.length > 0 && (
+        <section style={{ marginTop: 40 }}>
+          <h2 className="titulo-secao">Processos de outros setores que passam por {setor.nome}</h2>
+          <p className="apoio" style={{ margin: "4px 0 16px", fontSize: 14 }}>
+            {setor.nome} executa ao menos uma etapa destes processos.
+          </p>
+          <div className="grade grade-cartoes">
+            {passamPorAqui.map((p) => (
+              <CartaoProcesso key={p.id} p={p} />
+            ))}
+          </div>
+        </section>
+      )}
+    </>
+  );
+}

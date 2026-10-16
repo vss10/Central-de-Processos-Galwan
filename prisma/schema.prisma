@@ -1,0 +1,184 @@
+// Central de Processos Galwan — modelo de dados.
+// Campos de "tipo" usam String (SQLite não tem enum nativo); os valores válidos
+// estão documentados ao lado e tipados em src/lib/tipos.ts.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Setor {
+  id        String   @id @default(cuid())
+  nome      String   @unique
+  slug      String   @unique
+  sigla     String   @unique // prefixo do código dos processos (ex.: JUR-001)
+  cor       String // cor das "caixinhas" do setor nas visões de fluxo
+  descricao String   @default("")
+  ordem     Int      @default(0)
+  criadoEm  DateTime @default(now())
+
+  usuarios          Usuario[]
+  processos         Processo[]
+  compartilhamentos Compartilhamento[]
+  etapas            Etapa[]
+}
+
+model Usuario {
+  id           String    @id @default(cuid())
+  nome         String
+  email        String    @unique
+  senhaHash    String
+  papel        String    @default("MEMBRO") // ADMIN | GESTOR | MEMBRO
+  cargo        String    @default("")
+  ativo        Boolean   @default(true)
+  trocarSenha  Boolean   @default(true)
+  versaoSessao Int       @default(0) // incrementado para derrubar sessões abertas
+  setorId      String
+  setor        Setor     @relation(fields: [setorId], references: [id])
+  criadoEm     DateTime  @default(now())
+  ultimoAcesso DateTime?
+
+  processos         Processo[]         @relation("Responsavel")
+  versoes           Versao[]
+  anexos            Anexo[]
+  compartilhamentos Compartilhamento[]
+  eventos           Evento[]
+  uploads           Upload[]
+}
+
+model Processo {
+  id            String   @id @default(cuid())
+  codigo        String   @unique
+  titulo        String
+  resumo        String   @default("")
+  tags          String   @default("") // separadas por vírgula
+  visibilidade  String   @default("SETOR") // SETOR | PUBLICO
+  arquivado     Boolean  @default(false)
+  exemplo       Boolean  @default(false)
+  versaoAtual   Int      @default(1)
+  setorId       String
+  setor         Setor    @relation(fields: [setorId], references: [id])
+  responsavelId String
+  responsavel   Usuario  @relation("Responsavel", fields: [responsavelId], references: [id])
+  criadoEm      DateTime @default(now())
+  atualizadoEm  DateTime @updatedAt
+
+  versoes           Versao[]
+  compartilhamentos Compartilhamento[]
+  usadoEm           Etapa[]            @relation("Subprocesso")
+  eventos           Evento[]
+
+  @@index([setorId])
+  @@index([responsavelId])
+}
+
+model Compartilhamento {
+  processoId  String
+  setorId     String
+  criadoPorId String
+  criadoEm    DateTime @default(now())
+
+  processo  Processo @relation(fields: [processoId], references: [id], onDelete: Cascade)
+  setor     Setor    @relation(fields: [setorId], references: [id], onDelete: Cascade)
+  criadoPor Usuario  @relation(fields: [criadoPorId], references: [id])
+
+  @@id([processoId, setorId])
+}
+
+// Cada registro de "como o processo é feito" é uma versão. A de maior número é a vigente;
+// as anteriores ficam como histórico de como era feito antes.
+model Versao {
+  id         String   @id @default(cuid())
+  processoId String
+  numero     Int
+  titulo     String
+  resumo     String   @default("")
+  objetivo   String   @default("")
+  gatilho    String   @default("") // quando o processo começa
+  resultado  String   @default("") // o que ele entrega
+  instrucoes String   @default("") // markdown
+  mudancas   String   @default("") // o que mudou em relação à versão anterior
+  autorId    String
+  criadoEm   DateTime @default(now())
+
+  processo Processo @relation(fields: [processoId], references: [id], onDelete: Cascade)
+  autor    Usuario  @relation(fields: [autorId], references: [id])
+  etapas   Etapa[]
+  anexos   Anexo[]
+
+  @@unique([processoId, numero])
+}
+
+model Etapa {
+  id            String  @id @default(cuid())
+  versaoId      String
+  ordem         Int
+  tipo          String // TAREFA | SUBPROCESSO
+  titulo        String
+  descricao     String  @default("") // markdown
+  responsavel   String  @default("") // papel ou cargo que executa
+  prazo         String  @default("")
+  ferramentas   String  @default("") // sistemas, skills do Claude etc.
+  setorId       String? // setor que executa; vazio = setor do processo
+  subprocessoId String?
+
+  versao      Versao    @relation(fields: [versaoId], references: [id], onDelete: Cascade)
+  setor       Setor?    @relation(fields: [setorId], references: [id], onDelete: SetNull)
+  subprocesso Processo? @relation("Subprocesso", fields: [subprocessoId], references: [id], onDelete: SetNull)
+  anexos      Anexo[]
+
+  @@index([versaoId])
+  @@index([subprocessoId])
+}
+
+model Anexo {
+  id           String   @id @default(cuid())
+  versaoId     String
+  etapaId      String?
+  tipo         String // SKILL | MODELO | DOCUMENTO | LINK
+  nome         String
+  descricao    String   @default("")
+  arquivo      String? // chave do arquivo em STORAGE_DIR
+  arquivoNome  String?
+  mime         String?
+  tamanho      Int?
+  url          String?
+  enviadoPorId String
+  criadoEm     DateTime @default(now())
+
+  versao     Versao  @relation(fields: [versaoId], references: [id], onDelete: Cascade)
+  etapa      Etapa?  @relation(fields: [etapaId], references: [id], onDelete: Cascade)
+  enviadoPor Usuario @relation(fields: [enviadoPorId], references: [id])
+
+  @@index([versaoId])
+}
+
+// Arquivo recebido pelo servidor antes de ser vinculado a uma versão.
+model Upload {
+  chave     String   @id
+  nome      String
+  mime      String
+  tamanho   Int
+  usuarioId String
+  criadoEm  DateTime @default(now())
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id])
+}
+
+model Evento {
+  id         String   @id @default(cuid())
+  tipo       String // CRIOU | NOVA_VERSAO | ACESSO | RESPONSAVEL | ARQUIVOU | REATIVOU
+  descricao  String
+  processoId String?
+  usuarioId  String
+  criadoEm   DateTime @default(now())
+
+  processo Processo? @relation(fields: [processoId], references: [id], onDelete: Cascade)
+  usuario  Usuario   @relation(fields: [usuarioId], references: [id])
+
+  @@index([criadoEm])
+}

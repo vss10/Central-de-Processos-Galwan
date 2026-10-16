@@ -1,0 +1,50 @@
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { cache } from "react";
+import type { Prisma } from "@prisma/client";
+import { db } from "./db";
+import { COOKIE_SESSAO, DURACAO_SESSAO_S, assinarSessao, lerSessao } from "./sessao-token";
+
+export type UsuarioAtual = Prisma.UsuarioGetPayload<{ include: { setor: true } }>;
+
+export const getUsuarioAtual = cache(async (): Promise<UsuarioAtual | null> => {
+  const sessao = await lerSessao((await cookies()).get(COOKIE_SESSAO)?.value);
+  if (!sessao) return null;
+  const u = await db.usuario.findUnique({ where: { id: sessao.usuarioId }, include: { setor: true } });
+  if (!u || !u.ativo || u.versaoSessao !== sessao.versao) return null;
+  return u;
+});
+
+export async function exigirUsuario() {
+  const u = await getUsuarioAtual();
+  if (!u) redirect("/login");
+  return u;
+}
+
+export async function exigirAdmin() {
+  const u = await exigirUsuario();
+  if (u.papel !== "ADMIN") redirect("/");
+  return u;
+}
+
+export async function gravarCookieSessao(usuarioId: string, versao: number) {
+  const token = await assinarSessao({ usuarioId, versao });
+  (await cookies()).set(COOKIE_SESSAO, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.COOKIE_SECURE === "true",
+    path: "/",
+    maxAge: DURACAO_SESSAO_S,
+  });
+}
+
+export async function apagarCookieSessao() {
+  (await cookies()).delete(COOKIE_SESSAO);
+}
+
+// Senha provisória legível (sem caracteres ambíguos).
+export function gerarSenhaProvisoria() {
+  const alfabeto = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(10));
+  return Array.from(bytes, (b) => alfabeto[b % alfabeto.length]).join("");
+}

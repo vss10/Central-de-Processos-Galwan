@@ -1,0 +1,127 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState, type ReactNode } from "react";
+import { sair } from "@/lib/acoes/sessao";
+import { estiloSetor } from "@/lib/cores";
+import { Icone, type NomeIcone } from "./Icone";
+import { Avatar } from "./basicos";
+import { BuscaRapida } from "./BuscaRapida";
+
+type Props = {
+  usuario: { nome: string; email: string; papel: string; setor: string; cargo: string };
+  setores: { slug: string; nome: string; cor: string; total: number }[];
+  children: ReactNode;
+};
+
+export function Shell({ usuario, setores, children }: Props) {
+  const caminho = usePathname();
+  const [menuAberto, setMenuAberto] = useState(false);
+  const [buscaAberta, setBuscaAberta] = useState(false);
+
+  useEffect(() => setMenuAberto(false), [caminho]);
+
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setBuscaAberta((a) => !a);
+      }
+    };
+    document.addEventListener("keydown", tecla);
+    return () => document.removeEventListener("keydown", tecla);
+  }, []);
+
+  const ativo = (href: string) => {
+    if (href === "/") return caminho === "/";
+    if (href === "/processos") return caminho.startsWith("/processos") && caminho !== "/processos/novo";
+    return caminho.startsWith(href);
+  };
+  const item = (href: string, icone: NomeIcone, rotulo: string) => (
+    <Link href={href} className="nav-item" aria-current={ativo(href) ? "page" : undefined}>
+      <Icone nome={icone} /> {rotulo}
+    </Link>
+  );
+
+  return (
+    <div className="app">
+      <aside className="lateral" data-aberta={menuAberto}>
+        <div className="lateral-topo">
+          <Link href="/" aria-label="Início">
+            <img src="/marca/logo-galwan-branco.png" alt="Galwan" />
+          </Link>
+          <div className="lateral-nome">Central de Processos</div>
+        </div>
+        <nav className="lateral-nav" aria-label="Principal">
+          {item("/", "inicio", "Início")}
+          {item("/processos", "processos", "Todos os processos")}
+          {item("/processos/novo", "mais", "Documentar processo")}
+
+          <div className="nav-grupo">Setores</div>
+          {setores.map((s) => (
+            <Link
+              key={s.slug}
+              href={`/setores/${s.slug}`}
+              className="nav-item"
+              aria-current={caminho === `/setores/${s.slug}` ? "page" : undefined}
+              style={estiloSetor(s.cor)}
+            >
+              <span className="nav-setor-ponto" /> {s.nome}
+              <span className="nav-contagem">{s.total || ""}</span>
+            </Link>
+          ))}
+
+          {usuario.papel === "ADMIN" && (
+            <>
+              <div className="nav-grupo">Administração</div>
+              {item("/admin/usuarios", "usuarios", "Pessoas e acessos")}
+              {item("/admin/setores", "setores", "Setores")}
+            </>
+          )}
+        </nav>
+        <div className="lateral-rodape">
+          <Link href="/perfil" className="pessoa">
+            <Avatar nome={usuario.nome} />
+            <span style={{ minWidth: 0 }}>
+              <div className="pessoa-nome">{usuario.nome}</div>
+              <div className="pessoa-info">{usuario.setor}</div>
+            </span>
+          </Link>
+        </div>
+      </aside>
+
+      <div className="principal">
+        <header className="barra-topo">
+          <button
+            type="button"
+            className="btn btn-fantasma btn-icone botao-menu"
+            onClick={() => setMenuAberto((a) => !a)}
+            aria-label="Abrir menu"
+          >
+            <Icone nome="menu" />
+          </button>
+          <button type="button" className="busca-gatilho" onClick={() => setBuscaAberta(true)}>
+            <Icone nome="busca" />
+            <span>Buscar processo, código ou assunto…</span>
+            <kbd className="tecla">Ctrl K</kbd>
+          </button>
+          <div className="topo-acoes">
+            <Link href="/processos/novo" className="btn btn-primario btn-sm">
+              <Icone nome="mais" tamanho={16} /> <span>Novo processo</span>
+            </Link>
+            <form action={sair}>
+              <button className="btn btn-fantasma btn-icone btn-sm" title="Sair" aria-label="Sair">
+                <Icone nome="sair" />
+              </button>
+            </form>
+          </div>
+        </header>
+        <main className="conteudo">{children}</main>
+      </div>
+
+      {menuAberto && <div className="gaveta-fundo" style={{ zIndex: 25 }} onClick={() => setMenuAberto(false)} />}
+      {buscaAberta && <BuscaRapida aoFechar={() => setBuscaAberta(false)} />}
+    </div>
+  );
+}
