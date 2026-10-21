@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { db } from "../db";
 import { exigirUsuario } from "../auth";
 import { podeEditar, podeVer } from "../permissoes";
@@ -13,6 +13,7 @@ const texto = (max: number) => z.string().trim().max(max);
 
 const esquemaEntrada = z.object({
   processoId: z.string().nullable(),
+  versaoBase: z.number().int().nullable(), // versão vigente quando o editor foi aberto
   setorId: z.string().nullable(),
   titulo: z.string().trim().min(3, "Dê um título ao processo (mínimo 3 caracteres).").max(140),
   resumo: texto(600),
@@ -26,7 +27,7 @@ const esquemaEntrada = z.object({
     .array(
       z.object({
         chave: z.string().min(1).max(64),
-        tipo: z.enum(["TAREFA", "SUBPROCESSO"]),
+        tipo: z.enum(["TAREFA", "SUBPROCESSO", "DECISAO"]),
         titulo: texto(200),
         descricao: texto(20000),
         responsavel: texto(140),
@@ -34,9 +35,19 @@ const esquemaEntrada = z.object({
         ferramentas: texto(400),
         setorId: z.string().nullable(),
         subprocessoId: z.string().nullable(),
+        galhoChave: z.string().max(64).nullable(),
+        galhos: z
+          .array(
+            z.object({
+              chave: z.string().min(1).max(64),
+              titulo: texto(120),
+              descricao: texto(1000),
+            }),
+          )
+          .max(12),
       }),
     )
-    .max(200),
+    .max(300),
   anexos: z
     .array(
       z.object({
@@ -85,6 +96,7 @@ export async function salvarProcesso(bruto: ProcessoEntrada): Promise<Resultado<
     : null;
   if (e.processoId && !existente) return { ok: false, erro: "Processo não encontrado." };
   if (existente && !podeEditar(u, existente)) return { ok: false, erro: "Você não pode editar este processo." };
+  if (existente && e.versaoBase !== existente.versaoAtual) return { ok: false, erro: await avisoConflito(existente.id) };
   if (existente && e.mudancas.length < 3) {
     return { ok: false, erro: "Conte o que mudou nesta versão — é isso que forma o histórico do processo." };
   }
@@ -96,19 +108,42 @@ export async function salvarProcesso(bruto: ProcessoEntrada): Promise<Resultado<
   // Etapas: títulos, setores executores e subprocessos.
   const setoresValidos = new Set((await db.setor.findMany({ select: { id: true } })).map((s) => s.id));
   const subsAnteriores = new Set(existente?.versoes[0]?.etapas.map((x) => x.subprocessoId).filter(Boolean));
-  for (const [i, et] of e.etapas.entries()) {
-    if (et.setorId && !setoresValidos.has(et.setorId)) return { ok: false, erro: `Etapa ${i + 1}: setor inválido.` };
-    if (et.tipo === "TAREFA" && et.titulo.length < 2) return { ok: false, erro: `Dê um título à etapa ${i + 1}.` };
+  const versaoDosSubs = new Map<string, number>();
+  // Bifurcações: cada galho pertence a uma bifurcação do tronco (não há bifurcação dentro de galho).
+  const galhoDaChave = new Map<string, { decisao: string; titulo: string }>();
+  for (const et of e.etapas) {
+    if (et.tipo !== "DECISAO") continue;
+    const nome = et.titulo || "sem título";
+    if (et.galhoChave) return { ok: false, erro: `A bifurcação "${nome}" está dentro de um galho — isso não é permitido.` };
+    if (et.titulo.length < 2) return { ok: false, erro: "Toda bifurcação precisa de uma pergunta ou critério (ex.: \"Tipo de condômino\")." };
+    if (et.galhos.length < 2) return { ok: false, erro: `A bifurcação "${nome}" precisa de pelo menos dois caminhos.` };
+    for (const [j, g] of et.galhos.entries()) {
+      if (!g.titulo) return { ok: false, erro: `Dê um nome ao caminho ${j + 1} da bifurcação "${nome}".` };
+      if (galhoDaChave.has(g.chave)) return { ok: false, erro: "Há caminhos repetidos. Recarregue o editor e tente de novo." };
+      galhoDaChave.set(g.chave, { decisao: et.chave, titulo: g.titulo });
+    }
+  }
+  // Posição de cada etapa no seu lugar (tronco ou galho), para as mensagens de erro.
+  const posicaoNoLugar = new Map<string | null, number>();
+
+  for (const et of e.etapas) {
+    const lugar = et.galhoChave;
+    if (lugar && !galhoDaChave.has(lugar)) return { ok: false, erro: "Uma etapa aponta para um caminho que não existe mais." };
+    const n = (posicaoNoLugar.get(lugar) ?? 0) + 1;
+    posicaoNoLugar.set(lugar, n);
+    const etapaN = lugar ? `Etapa ${n} do caminho "${galhoDaChave.get(lugar)!.titulo}"` : `Etapa ${n}`;
+    if (et.setorId && !setoresValidos.has(et.setorId)) return { ok: false, erro: `${etapaN}: setor inválido.` };
+    if (et.tipo === "TAREFA" && et.titulo.length < 2) return { ok: false, erro: `${etapaN}: dê um título.` };
     if (et.tipo === "SUBPROCESSO") {
-      if (!et.subprocessoId) return { ok: false, erro: `Etapa ${i + 1}: escolha o processo a encaixar.` };
+      if (!et.subprocessoId) return { ok: false, erro: `${etapaN}: escolha o processo a encaixar.` };
       if (et.subprocessoId === e.processoId) return { ok: false, erro: "Um processo não pode conter ele mesmo." };
       const sub = await db.processo.findUnique({
         where: { id: et.subprocessoId },
         include: { compartilhamentos: { select: { setorId: true } } },
       });
-      if (!sub) return { ok: false, erro: `Etapa ${i + 1}: o processo encaixado não existe mais.` };
+      if (!sub) return { ok: false, erro: `${etapaN}: o processo encaixado não existe mais.` };
       if (!podeVer(u, sub) && !subsAnteriores.has(sub.id)) {
-        return { ok: false, erro: `Etapa ${i + 1}: você não tem acesso ao processo encaixado.` };
+        return { ok: false, erro: `${etapaN}: você não tem acesso ao processo encaixado.` };
       }
       if (e.processoId && (await contemProcesso(sub.id, e.processoId))) {
         return {
@@ -117,6 +152,7 @@ export async function salvarProcesso(bruto: ProcessoEntrada): Promise<Resultado<
         };
       }
       et.titulo = sub.titulo;
+      versaoDosSubs.set(sub.id, sub.versaoAtual);
     }
   }
 
@@ -136,16 +172,18 @@ export async function salvarProcesso(bruto: ProcessoEntrada): Promise<Resultado<
     if (!upload && !jaVinculado) return { ok: false, erro: `O arquivo de "${a.nome}" não foi encontrado.` };
   }
 
-  const id = await db.$transaction(async (tx) => {
+  const gravar = () => db.$transaction(async (tx) => {
     let processoId: string;
     let numero: number;
     if (existente) {
       numero = existente.versaoAtual + 1;
       processoId = existente.id;
-      await tx.processo.update({
-        where: { id: processoId },
+      // Só avança se ninguém registrou outra versão desde a leitura acima.
+      const { count } = await tx.processo.updateMany({
+        where: { id: processoId, versaoAtual: existente.versaoAtual },
         data: { titulo: e.titulo, resumo: e.resumo, tags: e.tags.join(","), versaoAtual: numero },
       });
+      if (count === 0) throw new ConflitoVersao();
     } else {
       numero = 1;
       const criado = await tx.processo.create({
@@ -176,8 +214,16 @@ export async function salvarProcesso(bruto: ProcessoEntrada): Promise<Resultado<
       },
     });
 
+    // Primeiro o tronco (as bifurcações criam os seus galhos), depois as etapas de cada galho.
     const idPorChave = new Map<string, string>();
-    for (const [ordem, et] of e.etapas.entries()) {
+    const idDoGalho = new Map<string, string>();
+    const ordemNoLugar = new Map<string | null, number>();
+    const doTronco = e.etapas.filter((et) => !et.galhoChave);
+    const dosGalhos = e.etapas.filter((et) => et.galhoChave);
+    for (const et of [...doTronco, ...dosGalhos]) {
+      const ordem = ordemNoLugar.get(et.galhoChave) ?? 0;
+      ordemNoLugar.set(et.galhoChave, ordem + 1);
+      const executa = et.tipo !== "SUBPROCESSO";
       const criada = await tx.etapa.create({
         data: {
           versaoId: versao.id,
@@ -185,14 +231,22 @@ export async function salvarProcesso(bruto: ProcessoEntrada): Promise<Resultado<
           tipo: et.tipo,
           titulo: et.titulo,
           descricao: et.descricao,
-          responsavel: et.tipo === "TAREFA" ? et.responsavel : "",
+          responsavel: executa ? et.responsavel : "",
           prazo: et.prazo,
           ferramentas: et.tipo === "TAREFA" ? et.ferramentas : "",
-          setorId: et.tipo === "TAREFA" && et.setorId !== setor.id ? et.setorId : null,
+          setorId: executa && et.setorId !== setor.id ? et.setorId : null,
           subprocessoId: et.tipo === "SUBPROCESSO" ? et.subprocessoId : null,
+          subprocessoVersao: et.tipo === "SUBPROCESSO" && et.subprocessoId ? (versaoDosSubs.get(et.subprocessoId) ?? null) : null,
+          galhoId: et.galhoChave ? idDoGalho.get(et.galhoChave) : null,
+          galhos:
+            et.tipo === "DECISAO"
+              ? { create: et.galhos.map((g, ordemGalho) => ({ ordem: ordemGalho, titulo: g.titulo, descricao: g.descricao })) }
+              : undefined,
         },
+        include: { galhos: { orderBy: { ordem: "asc" }, select: { id: true } } },
       });
       idPorChave.set(et.chave, criada.id);
+      if (et.tipo === "DECISAO") et.galhos.forEach((g, j) => idDoGalho.set(g.chave, criada.galhos[j].id));
     }
 
     if (e.anexos.length) {
@@ -224,8 +278,40 @@ export async function salvarProcesso(bruto: ProcessoEntrada): Promise<Resultado<
     return processoId;
   });
 
+  // Conflitos possíveis: outra pessoa registrou uma versão ao mesmo tempo, ou dois processos
+  // novos do mesmo setor pegaram o mesmo código (nesse caso, tenta o código seguinte).
+  let id: string | null = null;
+  for (let tentativa = 0; tentativa < 3 && !id; tentativa++) {
+    try {
+      id = await gravar();
+    } catch (erro) {
+      if (erro instanceof ConflitoVersao || (existente && violouUnicidade(erro))) {
+        return { ok: false, erro: await avisoConflito(existente!.id) };
+      }
+      if (!existente && violouUnicidade(erro)) continue;
+      console.error("Falha ao salvar processo", erro);
+      return { ok: false, erro: "Não foi possível salvar agora. Tente de novo em instantes — nada do que você digitou foi perdido." };
+    }
+  }
+  if (!id) return { ok: false, erro: "Não foi possível gerar o código do processo. Tente de novo." };
+
   revalidatePath("/", "layout");
   return { ok: true, id };
+}
+
+class ConflitoVersao extends Error {}
+
+const violouUnicidade = (erro: unknown) =>
+  erro instanceof Prisma.PrismaClientKnownRequestError && erro.code === "P2002";
+
+async function avisoConflito(processoId: string) {
+  const ultima = await db.versao.findFirst({
+    where: { processoId },
+    orderBy: { numero: "desc" },
+    select: { numero: true, autor: { select: { nome: true } } },
+  });
+  const quem = ultima ? `${ultima.autor.nome} registrou a versão ${ultima.numero}` : "Outra pessoa registrou uma versão";
+  return `${quem} enquanto você editava. Para não apagar essa mudança, copie o que você alterou, abra o editor de novo e aplique sobre a versão atual.`;
 }
 
 export async function atualizarAcesso(

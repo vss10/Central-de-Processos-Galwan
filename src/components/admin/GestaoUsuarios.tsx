@@ -103,6 +103,7 @@ export function GestaoUsuarios({ usuarios, setores, adminId }: { usuarios: Pesso
           className="input"
           style={{ flex: "1 1 300px" }}
           placeholder="Buscar por nome, e-mail, setor ou cargo…"
+          aria-label="Buscar pessoas"
           value={termo}
           onChange={(e) => setTermo(e.target.value)}
         />

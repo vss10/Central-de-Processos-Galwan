@@ -1,0 +1,201 @@
+// Integração: grava de verdade num banco SQLite temporário, criado do zero pelas migrações.
+import { execSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { ProcessoEntrada } from "@/lib/tipos";
+
+const pasta = mkdtempSync(path.join(tmpdir(), "central-teste-"));
+process.env.DATABASE_URL = `file:${path.join(pasta, "teste.db").replace(/\\/g, "/")}`;
+
+type Pessoa = { id: string; papel: string; setorId: string; nome: string };
+let atual: Pessoa | null = null;
+vi.mock("@/lib/auth", () => ({
+  exigirUsuario: async () => atual,
+  exigirAdmin: async () => atual,
+  gerarSenhaProvisoria: () => "Provisoria123",
+}));
+vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+
+type Modulos = {
+  db: typeof import("@/lib/db").db;
+  salvarProcesso: typeof import("@/lib/acoes/processos").salvarProcesso;
+  criarUsuario: typeof import("@/lib/acoes/admin").criarUsuario;
+};
+let m: Modulos;
+let setorId: string;
+let ana: Pessoa;
+let bruno: Pessoa;
+
+const entrada = (extra: Partial<ProcessoEntrada> = {}): ProcessoEntrada => ({
+  processoId: null,
+  versaoBase: null,
+  setorId: null,
+  titulo: "Revisão de contrato",
+  resumo: "",
+  tags: [],
+  objetivo: "",
+  gatilho: "",
+  resultado: "",
+  instrucoes: "",
+  mudancas: "",
+  etapas: [
+    { chave: "e1", tipo: "TAREFA", titulo: "Ler", descricao: "", responsavel: "", prazo: "", ferramentas: "", setorId: null, subprocessoId: null, galhoChave: null, galhos: [] },
+  ],
+  anexos: [],
+  ...extra,
+});
+
+beforeAll(async () => {
+  execSync("npx prisma migrate deploy", { env: process.env, stdio: "ignore" });
+  m = {
+    db: (await import("@/lib/db")).db,
+    salvarProcesso: (await import("@/lib/acoes/processos")).salvarProcesso,
+    criarUsuario: (await import("@/lib/acoes/admin")).criarUsuario,
+  };
+  const setor = await m.db.setor.create({ data: { nome: "Jurídico", slug: "juridico", sigla: "JUR", cor: "#1c3b66" } });
+  setorId = setor.id;
+  const pessoa = (nome: string, papel: string) =>
+    m.db.usuario.create({ data: { nome, email: `${nome.toLowerCase()}@teste`, senhaHash: "x", papel, setorId } });
+  ana = await pessoa("Ana", "GESTOR");
+  bruno = await pessoa("Bruno", "GESTOR");
+}, 60_000);
+
+afterAll(async () => {
+  await m?.db.$disconnect();
+  rmSync(pasta, { recursive: true, force: true });
+});
+
+describe("edição simultânea", () => {
+  it("quem salva sobre uma versão desatualizada é avisado e nada é sobrescrito", async () => {
+    atual = ana;
+    const criado = await m.salvarProcesso(entrada());
+    expect(criado.ok).toBe(true);
+    const id = criado.ok ? criado.id : "";
+
+    // Ana e Bruno abriram o editor na v1. Ana salva primeiro.
+    const daAna = await m.salvarProcesso(entrada({ processoId: id, versaoBase: 1, titulo: "Versão da Ana", mudancas: "Ana mudou" }));
+    expect(daAna.ok).toBe(true);
+
+    atual = bruno;
+    const doBruno = await m.salvarProcesso(entrada({ processoId: id, versaoBase: 1, titulo: "Versão do Bruno", mudancas: "Bruno mudou" }));
+    expect(doBruno).toEqual({ ok: false, erro: expect.stringContaining("Ana registrou a versão 2") });
+
+    const p = await m.db.processo.findUniqueOrThrow({ where: { id } });
+    expect([p.versaoAtual, p.titulo]).toEqual([2, "Versão da Ana"]);
+  });
+
+  it("dois salvamentos ao mesmo tempo: um entra, o outro é avisado", async () => {
+    atual = ana;
+    const criado = await m.salvarProcesso(entrada());
+    const id = criado.ok ? criado.id : "";
+    const [a, b] = await Promise.all([
+      m.salvarProcesso(entrada({ processoId: id, versaoBase: 1, mudancas: "primeira" })),
+      m.salvarProcesso(entrada({ processoId: id, versaoBase: 1, mudancas: "segunda" })),
+    ]);
+    expect([a.ok, b.ok].sort()).toEqual([false, true]);
+    expect(await m.db.versao.count({ where: { processoId: id } })).toBe(2);
+  });
+
+  it("processos novos criados ao mesmo tempo recebem códigos diferentes", async () => {
+    atual = ana;
+    const criados = await Promise.all([1, 2, 3].map(() => m.salvarProcesso(entrada())));
+    expect(criados.every((c) => c.ok)).toBe(true);
+    const codigos = await m.db.processo.findMany({
+      where: { id: { in: criados.map((c) => (c.ok ? c.id : "")) } },
+      select: { codigo: true },
+    });
+    expect(new Set(codigos.map((c) => c.codigo)).size).toBe(3);
+  });
+});
+
+describe("histórico de processos compostos", () => {
+  it("o encaixe guarda a versão do subprocesso vigente ao salvar", async () => {
+    atual = ana;
+    const sub = await m.salvarProcesso(entrada({ titulo: "Subprocesso" }));
+    const subId = sub.ok ? sub.id : "";
+    await m.salvarProcesso(entrada({ processoId: subId, versaoBase: 1, mudancas: "v2 do sub" }));
+
+    const pai = await m.salvarProcesso(
+      entrada({
+        titulo: "Pai",
+        etapas: [
+          { chave: "s", tipo: "SUBPROCESSO", titulo: "", descricao: "", responsavel: "", prazo: "", ferramentas: "", setorId: null, subprocessoId: subId, galhoChave: null, galhos: [] },
+        ],
+      }),
+    );
+    const etapa = await m.db.etapa.findFirstOrThrow({ where: { versao: { processoId: pai.ok ? pai.id : "" } } });
+    expect(etapa.subprocessoVersao).toBe(2);
+  });
+});
+
+describe("auditoria da administração", () => {
+  it("cadastrar uma pessoa fica registrado, sem processo", async () => {
+    atual = { ...ana, papel: "ADMIN" };
+    const r = await m.criarUsuario({ nome: "Carla Souza", email: "carla@teste.com.br", setorId, papel: "MEMBRO", cargo: "" });
+    expect(r.ok).toBe(true);
+    const evento = await m.db.evento.findFirstOrThrow({ where: { tipo: "PESSOA_CRIADA" } });
+    expect(evento).toMatchObject({ processoId: null, usuarioId: ana.id });
+    expect(evento.descricao).toContain("Carla Souza");
+  });
+});
+
+describe("bifurcação ao salvar", () => {
+  const etapa = (chave: string, extra: Partial<ProcessoEntrada["etapas"][number]> = {}): ProcessoEntrada["etapas"][number] => ({
+    chave,
+    tipo: "TAREFA",
+    titulo: `Etapa ${chave}`,
+    descricao: "",
+    responsavel: "",
+    prazo: "",
+    ferramentas: "",
+    setorId: null,
+    subprocessoId: null,
+    galhoChave: null,
+    galhos: [],
+    ...extra,
+  });
+  const decisao = (galhos: string[]) =>
+    etapa("d", { tipo: "DECISAO", titulo: "Tipo de condômino", galhos: galhos.map((g) => ({ chave: g, titulo: `Caminho ${g}`, descricao: "" })) });
+
+  it("grava os caminhos com as suas etapas, e a leitura devolve a árvore", async () => {
+    atual = ana;
+    const r = await m.salvarProcesso(
+      entrada({
+        titulo: "Adesão com caminhos",
+        etapas: [
+          etapa("comum"),
+          etapa("pj2", { galhoChave: "pj" }),
+          decisao(["pf", "pj"]),
+          etapa("pf1", { galhoChave: "pf" }),
+          etapa("pj1", { galhoChave: "pj" }),
+        ],
+      }),
+    );
+    expect(r.ok).toBe(true);
+    const id = r.ok ? r.id : "";
+
+    const { carregarProcesso } = await import("@/lib/processos");
+    const lido = await carregarProcesso(ana, id);
+    if (!lido || lido.proibido) throw new Error("processo não carregado");
+    expect(lido.etapas.map((e) => e.titulo)).toEqual(["Etapa comum", "Tipo de condômino"]);
+    expect(lido.etapas[1].galhos.map((g) => [g.titulo, g.etapas.map((e) => e.titulo)])).toEqual([
+      ["Caminho pf", ["Etapa pf1"]],
+      ["Caminho pj", ["Etapa pj2", "Etapa pj1"]],
+    ]);
+  });
+
+  it("recusa bifurcação com um caminho só", async () => {
+    atual = ana;
+    const r = await m.salvarProcesso(entrada({ etapas: [decisao(["unico"])] }));
+    expect(r).toEqual({ ok: false, erro: expect.stringContaining("pelo menos dois caminhos") });
+  });
+
+  it("recusa bifurcação dentro de um caminho", async () => {
+    atual = ana;
+    const dentro = { ...decisao(["x", "y"]), chave: "d2", galhoChave: "a" };
+    const r = await m.salvarProcesso(entrada({ etapas: [decisao(["a", "b"]), dentro] }));
+    expect(r).toEqual({ ok: false, erro: expect.stringContaining("dentro de um galho") });
+  });
+});

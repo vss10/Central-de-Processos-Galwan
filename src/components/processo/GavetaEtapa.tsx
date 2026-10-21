@@ -1,19 +1,67 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
-import type { Passo } from "@/lib/arvore";
+import { useEffect, useRef } from "react";
+import { atalhoPermitido, useCamada } from "../useCamada";
+import { LETRAS, type Passo } from "@/lib/arvore";
 import { estiloSetor } from "@/lib/cores";
 import { Icone } from "../Icone";
 import { ChipSetor, Markdown } from "../basicos";
 import { ListaAnexos } from "../ListaAnexos";
 import { listaFerramentas } from "@/lib/texto";
 
-export function DetalheEtapa({ passo }: { passo: Passo }) {
+// Na bifurcação, `aoEscolher` transforma a lista de caminhos em botões de escolha.
+export function DetalheEtapa({
+  passo,
+  escolhido,
+  aoEscolher,
+  textoEscolha = "Seguir por este caminho",
+}: {
+  passo: Passo;
+  escolhido?: string;
+  aoEscolher?: (galhoId: string) => void;
+  textoEscolha?: string;
+}) {
   const { no, bloqueado } = passo;
   const ferramentas = listaFerramentas(no.ferramentas);
+  const decisao = no.tipo === "DECISAO";
   return (
     <>
+      {decisao && (
+        <section className="det-secao">
+          <h3 className="rotulo">Caminhos possíveis</h3>
+          <ul className="opcoes-galho">
+            {no.galhos.map((g, gi) => {
+              const n = g.etapas.length;
+              const ativo = g.id === escolhido;
+              const conteudo = (
+                <>
+                  <span className="galho-letra">{LETRAS[gi]}</span>
+                  <span className="galho-info">
+                    <strong>{g.titulo}</strong>
+                    {g.descricao && <span>{g.descricao}</span>}
+                    <span className="suave">{n ? `${n} ${n === 1 ? "etapa própria" : "etapas próprias"}` : "Sem etapas próprias"}</span>
+                  </span>
+                  {aoEscolher && (
+                    <span className="galho-estado">{ativo ? <><Icone nome="check" tamanho={14} /> Escolhido</> : textoEscolha}</span>
+                  )}
+                </>
+              );
+              return (
+                <li key={g.id}>
+                  {aoEscolher ? (
+                    <button type="button" className="opcao-galho" aria-pressed={ativo} onClick={() => aoEscolher(g.id)}>
+                      {conteudo}
+                    </button>
+                  ) : (
+                    <div className="opcao-galho">{conteudo}</div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
       {bloqueado === "restrito" && no.sub && (
         <div className="aviso">
           <Icone nome="cadeado" />
@@ -51,7 +99,7 @@ export function DetalheEtapa({ passo }: { passo: Passo }) {
       )}
       {no.descricao && (
         <section className="det-secao">
-          <h3 className="rotulo">Como fazer</h3>
+          <h3 className="rotulo">{decisao ? "Como decidir" : "Como fazer"}</h3>
           <Markdown texto={no.descricao} />
         </section>
       )}
@@ -61,24 +109,32 @@ export function DetalheEtapa({ passo }: { passo: Passo }) {
           <ListaAnexos anexos={no.anexos} />
         </section>
       )}
-      {!bloqueado && !no.descricao && !ferramentas.length && !no.anexos.length && (
+      {!bloqueado && !decisao && !no.descricao && !ferramentas.length && !no.anexos.length && (
         <p className="suave">Nenhuma instrução detalhada foi registrada para esta etapa.</p>
       )}
     </>
   );
 }
 
+export const temContexto = (passo: Passo) => passo.caminho.length > 0 || passo.galhos.length > 0;
+
+// Onde a etapa está: dentro de quais subprocessos e em qual caminho de cada bifurcação.
 export function CaminhoSub({ passo }: { passo: Passo }) {
-  if (!passo.caminho.length) return null;
+  if (!temContexto(passo)) return null;
   return (
     <div className="caminho-sub">
-      <span>Dentro de</span>
+      {passo.caminho.length > 0 && <span>Dentro de</span>}
       {passo.caminho.map((s, i) => (
         <span key={i} style={{ display: "contents" }}>
           {i > 0 && <Icone nome="chevron-direita" tamanho={12} />}
           <Link href={`/processos/${s.processoId}`} style={estiloSetor(s.setor.cor)}>
             {s.codigo} · {s.titulo}
           </Link>
+        </span>
+      ))}
+      {passo.galhos.map((g) => (
+        <span key={g.decisaoId} className="caminho-galho">
+          <Icone nome="galhos" tamanho={12} /> Caminho {g.letra} · {g.titulo}
         </span>
       ))}
     </div>
@@ -90,35 +146,42 @@ export function GavetaEtapa({
   total,
   aoFechar,
   aoNavegar,
+  aoEscolher,
+  escolhido,
 }: {
   passo: Passo;
   total: number;
   aoFechar: () => void;
   aoNavegar: (indice: number) => void;
+  aoEscolher?: (decisaoId: string, galhoId: string) => void;
+  escolhido?: string;
 }) {
   const { no } = passo;
+  const ref = useRef<HTMLElement>(null);
+  useCamada(ref, aoFechar, { focoInicial: "[data-fechar]" });
 
+  // Setas trocam de etapa, menos quando há um anexo aberto por cima ou o foco está num campo.
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
-      if (e.key === "Escape") aoFechar();
+      if (!atalhoPermitido(e, 1)) return;
       if (e.key === "ArrowRight" && passo.indice < total - 1) aoNavegar(passo.indice + 1);
       if (e.key === "ArrowLeft" && passo.indice > 0) aoNavegar(passo.indice - 1);
     };
     document.addEventListener("keydown", tecla);
     return () => document.removeEventListener("keydown", tecla);
-  }, [passo.indice, total, aoFechar, aoNavegar]);
+  }, [passo.indice, total, aoNavegar]);
 
   return (
     <>
       <div className="gaveta-fundo" onClick={aoFechar} />
-      <aside className="gaveta" style={estiloSetor(no.setor.cor)} role="dialog" aria-label={no.titulo}>
+      <aside ref={ref} className="gaveta" style={estiloSetor(no.setor.cor)} role="dialog" aria-modal="true" aria-label={no.titulo} tabIndex={-1}>
         <div className="det-faixa" />
         <div className="det-cabeca">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
             <span className="rotulo">
               Etapa {passo.numeracao} · {passo.indice + 1} de {total}
             </span>
-            <button type="button" className="btn btn-fantasma btn-icone btn-sm" onClick={aoFechar} aria-label="Fechar">
+            <button type="button" className="btn btn-fantasma btn-icone btn-sm" onClick={aoFechar} aria-label="Fechar" data-fechar>
               <Icone nome="fechar" />
             </button>
           </div>
@@ -136,14 +199,19 @@ export function GavetaEtapa({
               </span>
             )}
           </div>
-          {passo.caminho.length > 0 && (
+          {temContexto(passo) && (
             <div style={{ marginTop: 12 }}>
               <CaminhoSub passo={passo} />
             </div>
           )}
         </div>
         <div className="det-corpo">
-          <DetalheEtapa passo={passo} />
+          <DetalheEtapa
+            passo={passo}
+            escolhido={escolhido ?? no.galhos[0]?.id}
+            aoEscolher={aoEscolher && ((g) => aoEscolher(no.id, g))}
+            textoEscolha="Ver este caminho"
+          />
         </div>
         <div className="det-pe">
           <button

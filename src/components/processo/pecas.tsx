@@ -37,7 +37,7 @@ export function CaixaEtapa({
         {!compacta && <ChipSetor setor={no.setor} />}
         {no.responsavel && !compacta && (
           <span className="info-item">
-            <Icone nome="pessoa" tamanho={14} /> {no.responsavel}
+            <Icone nome="pessoa" tamanho={14} /> {no.tipo === "DECISAO" ? `Decide: ${no.responsavel}` : no.responsavel}
           </span>
         )}
         {no.prazo && (
@@ -47,8 +47,14 @@ export function CaixaEtapa({
         )}
       </div>
       <div className="caixa-titulo">
-        {bloqueado && <Icone nome={bloqueado === "restrito" ? "cadeado" : "subprocesso"} tamanho={14} />} {no.titulo}
+        {bloqueado && <Icone nome={bloqueado === "restrito" ? "cadeado" : "subprocesso"} tamanho={14} />}
+        {no.tipo === "DECISAO" && <Icone nome="galhos" tamanho={14} />} {no.titulo}
       </div>
+      {no.tipo === "DECISAO" && !compacta && (
+        <div className="caixa-desc">
+          Bifurcação em {no.galhos.length} caminhos: {no.galhos.map((g) => g.titulo).join(" · ")}
+        </div>
+      )}
       {!compacta && no.descricao && <div className="caixa-desc">{previaTexto(no.descricao)}</div>}
       {compacta && no.responsavel && <div className="suave">{no.responsavel}</div>}
       {(ferramentas.length > 0 || no.anexos.length > 0) && (

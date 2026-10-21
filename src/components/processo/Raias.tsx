@@ -22,7 +22,7 @@ function faixasDeSubprocesso(passos: Passo[]) {
       const p = passos[i];
       const sub = p.caminho[d];
       // a numeração identifica cada ocorrência do subprocesso (o mesmo pode aparecer duas vezes)
-      const chave = sub ? p.numeracao.split(".").slice(0, d + 1).join(".") : "";
+      const chave = sub ? p.ocorrencias[d] : "";
       if (atual && atual.chave === chave) {
         atual.fim = i;
         continue;

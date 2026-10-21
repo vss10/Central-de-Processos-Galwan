@@ -7,6 +7,8 @@ import { normalizar } from "@/lib/formatos";
 import type { SetorMini } from "@/lib/tipos";
 import { Icone } from "./Icone";
 import { PontosSetores } from "./basicos";
+import { podeSair } from "./saidaProtegida";
+import { useCamada } from "./useCamada";
 
 export type ItemBusca = {
   id: string;
@@ -28,8 +30,9 @@ let cache: ItemBusca[] | null = null;
 export async function carregarItensBusca(forcar = false): Promise<ItemBusca[]> {
   if (cache && !forcar) return cache;
   const r = await fetch("/api/busca", { cache: "no-store" });
-  cache = r.ok ? await r.json() : [];
-  return cache ?? [];
+  if (!r.ok) throw new Error(`Busca indisponível (${r.status})`);
+  cache = (await r.json()) as ItemBusca[];
+  return cache;
 }
 
 export function filtrarItens(itens: ItemBusca[], termo: string) {
@@ -53,14 +56,17 @@ export function BuscaRapida({ aoFechar }: { aoFechar: () => void }) {
   const [itens, setItens] = useState<ItemBusca[] | null>(null);
   const [termo, setTermo] = useState("");
   const [ativo, setAtivo] = useState(0);
+  const [falhou, setFalhou] = useState(false);
   const lista = useRef<HTMLUListElement>(null);
+  const caixa = useRef<HTMLDivElement>(null);
+  useCamada(caixa, aoFechar);
 
   useEffect(() => {
-    carregarItensBusca(true).then(setItens);
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = "";
-    };
+    // Abre na hora com o que já foi carregado e atualiza em seguida.
+    if (cache) setItens(cache);
+    carregarItensBusca(true)
+      .then(setItens)
+      .catch(() => setFalhou(true));
   }, []);
 
   const resultados = useMemo(() => filtrarItens(itens ?? [], termo).slice(0, 30), [itens, termo]);
@@ -71,13 +77,13 @@ export function BuscaRapida({ aoFechar }: { aoFechar: () => void }) {
   }, [ativo]);
 
   function abrir(id: string) {
+    if (!podeSair()) return;
     aoFechar();
     router.push(`/processos/${id}`);
   }
 
   function teclado(e: React.KeyboardEvent) {
-    if (e.key === "Escape") aoFechar();
-    else if (e.key === "ArrowDown") {
+    if (e.key === "ArrowDown") {
       e.preventDefault();
       setAtivo((a) => Math.min(a + 1, resultados.length - 1));
     } else if (e.key === "ArrowUp") {
@@ -88,7 +94,7 @@ export function BuscaRapida({ aoFechar }: { aoFechar: () => void }) {
 
   return (
     <div className="modal-fundo" onMouseDown={(e) => e.target === e.currentTarget && aoFechar()}>
-      <div className="modal largo paleta-busca" role="dialog" aria-modal="true" aria-label="Buscar processos">
+      <div ref={caixa} className="modal largo paleta-busca" role="dialog" aria-modal="true" aria-label="Buscar processos">
         <div className="paleta-campo">
           <Icone nome="busca" />
           <input
@@ -99,12 +105,18 @@ export function BuscaRapida({ aoFechar }: { aoFechar: () => void }) {
             onChange={(e) => setTermo(e.target.value)}
             onKeyDown={teclado}
             aria-label="Buscar"
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="busca-resultados"
+            aria-autocomplete="list"
+            aria-activedescendant={resultados[ativo] ? `busca-op-${resultados[ativo].id}` : undefined}
           />
         </div>
-        <ul className="paleta-lista" ref={lista} role="listbox">
+        <ul className="paleta-lista" ref={lista} role="listbox" id="busca-resultados" aria-label="Resultados">
           {resultados.map((p, i) => (
             <li
               key={p.id}
+              id={`busca-op-${p.id}`}
               role="option"
               aria-selected={i === ativo}
               className="paleta-item"
@@ -125,7 +137,11 @@ export function BuscaRapida({ aoFechar }: { aoFechar: () => void }) {
           ))}
           {!resultados.length && (
             <li className="vazio" style={{ border: "none" }}>
-              {itens ? "Nenhum processo encontrado." : "Carregando…"}
+              {falhou && !itens
+                ? "Não foi possível carregar a busca. Confira a conexão e tente de novo."
+                : itens
+                  ? "Nenhum processo encontrado."
+                  : "Carregando…"}
             </li>
           )}
         </ul>

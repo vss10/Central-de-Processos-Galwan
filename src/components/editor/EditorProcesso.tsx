@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition, type ReactNode } from "react";
 import {
   DndContext,
   KeyboardSensor,
@@ -21,10 +21,12 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { salvarProcesso } from "@/lib/acoes/processos";
+import { LETRAS } from "@/lib/arvore";
 import { estiloSetor } from "@/lib/cores";
-import type { EtapaEntrada, SetorMini } from "@/lib/tipos";
+import type { EtapaEntrada, GalhoEntrada, SetorMini } from "@/lib/tipos";
 import { Icone } from "../Icone";
 import { ChipSetor, MiniBlocos } from "../basicos";
+import { useSaidaProtegida } from "../saidaProtegida";
 import type { ItemBusca } from "../BuscaRapida";
 import { CampoMarkdown } from "./CampoMarkdown";
 import { EditorAnexos, novaChave, type AnexoEd } from "./EditorAnexos";
@@ -63,7 +65,7 @@ type Props = {
   inicial: DadosEditor;
 };
 
-const etapaVazia = (): EtapaEd => ({
+const etapaVazia = (galhoChave: string | null = null): EtapaEd => ({
   chave: novaChave(),
   tipo: "TAREFA",
   titulo: "",
@@ -73,27 +75,35 @@ const etapaVazia = (): EtapaEd => ({
   ferramentas: "",
   setorId: null,
   subprocessoId: null,
+  galhoChave,
+  galhos: [],
 });
+
+const galhoVazio = (): GalhoEntrada => ({ chave: novaChave(), titulo: "", descricao: "" });
+
+// O estado guarda todas as etapas numa lista só; cada uma sabe o seu lugar (tronco = null, ou um
+// galho). A ordem dentro de cada lugar é a ordem em que aparecem na lista.
+const doLugar = (etapas: EtapaEd[], lugar: string | null) => etapas.filter((e) => e.galhoChave === lugar);
+
+function reordenar(etapas: EtapaEd[], lugar: string | null, de: number, para: number) {
+  return [...arrayMove(doLugar(etapas, lugar), de, para), ...etapas.filter((e) => e.galhoChave !== lugar)];
+}
 
 export function EditorProcesso({ processoId, codigo, numeroVersao, setores, podeEscolherSetor, inicial }: Props) {
   const router = useRouter();
   const [dados, setDados] = useState<DadosEditor>(inicial);
   const [abertas, setAbertas] = useState<Set<string>>(() => new Set());
-  const [escolhendo, setEscolhendo] = useState<{ trocar: string | null } | null>(null);
+  const [escolhendo, setEscolhendo] = useState<{ trocar: string | null; galho: string | null } | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [alterado, setAlterado] = useState(false);
+  const [removida, setRemovida] = useState<{ titulo: string; etapas: EtapaEd[]; indice: number; anexos: AnexoEd[] } | null>(null);
   const [salvando, iniciar] = useTransition();
   const novo = !processoId;
 
   const setorProcesso = setores.find((s) => s.id === dados.setorId) ?? setores[0];
   const porId = useMemo(() => new Map(setores.map((s) => [s.id, s])), [setores]);
 
-  useEffect(() => {
-    if (!alterado) return;
-    const aviso = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", aviso);
-    return () => window.removeEventListener("beforeunload", aviso);
-  }, [alterado]);
+  useSaidaProtegida(alterado && !salvando, "Há alterações não salvas neste processo. Sair mesmo assim e descartá-las?");
 
   function mudar(parcial: Partial<DadosEditor>) {
     setDados((d) => ({ ...d, ...parcial }));
@@ -119,11 +129,37 @@ export function EditorProcesso({ processoId, codigo, numeroVersao, setores, pode
     });
   }
 
-  function adicionarTarefa() {
-    const e = etapaVazia();
+  function adicionarTarefa(galho: string | null = null) {
+    const e = etapaVazia(galho);
     mudar({ etapas: [...dados.etapas, e] });
     alternar(e.chave, true);
     setTimeout(() => document.getElementById(`titulo-${e.chave}`)?.focus(), 30);
+  }
+
+  function adicionarBifurcacao() {
+    const e: EtapaEd = { ...etapaVazia(), tipo: "DECISAO", galhos: [galhoVazio(), galhoVazio()] };
+    mudar({ etapas: [...dados.etapas, e] });
+    setTimeout(() => document.getElementById(`titulo-${e.chave}`)?.focus(), 30);
+  }
+
+  function mudarGalhos(decisao: string, atualizar: (galhos: GalhoEntrada[]) => GalhoEntrada[]) {
+    setDados((d) => ({ ...d, etapas: d.etapas.map((e) => (e.chave === decisao ? { ...e, galhos: atualizar(e.galhos) } : e)) }));
+    setAlterado(true);
+  }
+
+  function removerGalho(decisao: string, galho: GalhoEntrada) {
+    const etapasDoGalho = doLugar(dados.etapas, galho.chave);
+    const nome = galho.titulo || "sem nome";
+    if (etapasDoGalho.length && !window.confirm(`Remover o caminho "${nome}" e as ${etapasDoGalho.length} etapa(s) dele?`)) return;
+    const saem = new Set(etapasDoGalho.map((e) => e.chave));
+    setDados((d) => ({
+      ...d,
+      etapas: d.etapas
+        .filter((e) => !saem.has(e.chave))
+        .map((e) => (e.chave === decisao ? { ...e, galhos: e.galhos.filter((g) => g.chave !== galho.chave) } : e)),
+      anexos: d.anexos.filter((a) => !(a.etapaChave && saem.has(a.etapaChave))),
+    }));
+    setAlterado(true);
   }
 
   function escolherSub(p: ItemBusca) {
@@ -137,25 +173,42 @@ export function EditorProcesso({ processoId, codigo, numeroVersao, setores, pode
     if (escolhendo?.trocar) {
       mudarEtapa(escolhendo.trocar, { subprocessoId: p.id, titulo: p.titulo, sub: info });
     } else {
-      mudar({
-        etapas: [...dados.etapas, { ...etapaVazia(), tipo: "SUBPROCESSO", titulo: p.titulo, subprocessoId: p.id, sub: info }],
-      });
+      const nova: EtapaEd = { ...etapaVazia(escolhendo?.galho ?? null), tipo: "SUBPROCESSO", titulo: p.titulo, subprocessoId: p.id, sub: info };
+      mudar({ etapas: [...dados.etapas, nova] });
     }
     setEscolhendo(null);
   }
 
+  // Remover não pede confirmação: oferece "Desfazer" logo abaixo da lista. Uma bifurcação sai
+  // junto com as etapas de todos os caminhos dela.
   function remover(chave: string) {
+    const indice = dados.etapas.findIndex((e) => e.chave === chave);
+    const alvo = dados.etapas[indice];
+    const galhos = new Set(alvo.galhos.map((g) => g.chave));
+    const saem = dados.etapas.filter((e) => e.chave === chave || (e.galhoChave && galhos.has(e.galhoChave)));
+    const chaves = new Set(saem.map((e) => e.chave));
+    const anexosSaem = dados.anexos.filter((a) => a.etapaChave && chaves.has(a.etapaChave));
+    setRemovida({ titulo: alvo.titulo, etapas: saem, indice, anexos: anexosSaem });
     mudar({
-      etapas: dados.etapas.filter((e) => e.chave !== chave),
-      anexos: dados.anexos.filter((a) => a.etapaChave !== chave),
+      etapas: dados.etapas.filter((e) => !chaves.has(e.chave)),
+      anexos: dados.anexos.filter((a) => !(a.etapaChave && chaves.has(a.etapaChave))),
     });
+  }
+
+  function desfazerRemocao() {
+    if (!removida) return;
+    const etapas = [...dados.etapas];
+    etapas.splice(Math.min(removida.indice, etapas.length), 0, ...removida.etapas);
+    mudar({ etapas, anexos: [...dados.anexos, ...removida.anexos] });
+    setRemovida(null);
   }
 
   function duplicar(chave: string) {
     const i = dados.etapas.findIndex((e) => e.chave === chave);
     const copia = { ...dados.etapas[i], chave: novaChave(), titulo: `${dados.etapas[i].titulo} (cópia)` };
+    // Arquivos ainda subindo (ou que falharam) ficam só na etapa original.
     const anexosCopia = dados.anexos
-      .filter((a) => a.etapaChave === chave)
+      .filter((a) => a.etapaChave === chave && !a.enviando && !a.erro)
       .map((a) => ({ ...a, chave: novaChave(), etapaChave: copia.chave }));
     const etapas = [...dados.etapas];
     etapas.splice(i + 1, 0, copia);
@@ -163,10 +216,12 @@ export function EditorProcesso({ processoId, codigo, numeroVersao, setores, pode
   }
 
   function mover(chave: string, delta: number) {
-    const i = dados.etapas.findIndex((e) => e.chave === chave);
+    const lugar = dados.etapas.find((e) => e.chave === chave)?.galhoChave ?? null;
+    const lista = doLugar(dados.etapas, lugar);
+    const i = lista.findIndex((e) => e.chave === chave);
     const j = i + delta;
-    if (j < 0 || j >= dados.etapas.length) return;
-    mudar({ etapas: arrayMove(dados.etapas, i, j) });
+    if (j < 0 || j >= lista.length) return;
+    mudar({ etapas: reordenar(dados.etapas, lugar, i, j) });
   }
 
   const sensores = useSensors(
@@ -174,21 +229,39 @@ export function EditorProcesso({ processoId, codigo, numeroVersao, setores, pode
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  function soltar(ev: DragEndEvent) {
+  function soltar(lugar: string | null, ev: DragEndEvent) {
     const { active, over } = ev;
     if (!over || active.id === over.id) return;
-    const de = dados.etapas.findIndex((e) => e.chave === active.id);
-    const para = dados.etapas.findIndex((e) => e.chave === over.id);
-    mudar({ etapas: arrayMove(dados.etapas, de, para) });
+    const lista = doLugar(dados.etapas, lugar);
+    const de = lista.findIndex((e) => e.chave === active.id);
+    const para = lista.findIndex((e) => e.chave === over.id);
+    if (de < 0 || para < 0) return;
+    mudar({ etapas: reordenar(dados.etapas, lugar, de, para) });
   }
 
   function salvar() {
     setErro(null);
     if (dados.titulo.trim().length < 3) return setErro("Dê um título ao processo.");
+    for (const d of dados.etapas.filter((e) => e.tipo === "DECISAO")) {
+      if (d.titulo.trim().length < 2) {
+        document.getElementById(`titulo-${d.chave}`)?.focus();
+        return setErro("Escreva a pergunta ou o critério de cada bifurcação (ex.: “Tipo de condômino”).");
+      }
+      if (d.galhos.length < 2) return setErro(`A bifurcação "${d.titulo}" precisa de pelo menos dois caminhos.`);
+      const semNome = d.galhos.find((g) => !g.titulo.trim());
+      if (semNome) {
+        document.getElementById(`galho-${semNome.chave}`)?.focus();
+        return setErro(`Dê um nome a todos os caminhos da bifurcação "${d.titulo}".`);
+      }
+    }
     const semTitulo = dados.etapas.find((e) => e.tipo === "TAREFA" && e.titulo.trim().length < 2);
     if (semTitulo) {
       alternar(semTitulo.chave, true);
-      return setErro(`Dê um título à etapa ${dados.etapas.indexOf(semTitulo) + 1}.`);
+      const lugar = semTitulo.galhoChave;
+      const galho = lugar ? dados.etapas.flatMap((e) => e.galhos).find((g) => g.chave === lugar) : null;
+      const n = doLugar(dados.etapas, lugar).indexOf(semTitulo) + 1;
+      setTimeout(() => document.getElementById(`titulo-${semTitulo.chave}`)?.focus(), 30);
+      return setErro(galho ? `Dê um título à etapa ${n} do caminho "${galho.titulo}".` : `Dê um título à etapa ${n}.`);
     }
     if (dados.anexos.some((a) => a.enviando)) return setErro("Aguarde o envio dos arquivos terminar.");
     if (dados.anexos.some((a) => a.erro)) return setErro("Remova os anexos que falharam no envio antes de salvar.");
@@ -198,8 +271,10 @@ export function EditorProcesso({ processoId, codigo, numeroVersao, setores, pode
     }
 
     iniciar(async () => {
+      // Erro de rede ou do servidor não pode derrubar o editor: o que foi digitado continua na tela.
       const r = await salvarProcesso({
         processoId,
+        versaoBase: processoId ? numeroVersao - 1 : null,
         setorId: dados.setorId,
         titulo: dados.titulo,
         resumo: dados.resumo,
@@ -214,7 +289,10 @@ export function EditorProcesso({ processoId, codigo, numeroVersao, setores, pode
         mudancas: dados.mudancas,
         etapas: dados.etapas.map(({ sub: _sub, ...e }) => e),
         anexos: dados.anexos.map(({ enviando: _e, erro: _er, ...a }) => ({ ...a, url: a.url && a.url !== "https://" ? a.url : null })),
-      });
+      }).catch(() => ({
+        ok: false as const,
+        erro: "Não foi possível falar com o servidor. Confira a conexão e tente de novo — nada do que você digitou foi perdido.",
+      }));
       if (!r.ok) {
         setErro(r.erro);
         return;
@@ -226,6 +304,124 @@ export function EditorProcesso({ processoId, codigo, numeroVersao, setores, pode
   }
 
   const setorDaEtapa = (e: EtapaEd) => (e.tipo === "SUBPROCESSO" && e.sub ? e.sub.setor : (e.setorId && porId.get(e.setorId)) || setorProcesso);
+
+  // Uma lista ordenável de etapas: o tronco (lugar = null) ou um galho. `prefixo` numera como nas
+  // visões do processo: 3, 3A.1, 3A.2…
+  function listaEtapas(lugar: string | null, prefixo: string) {
+    const lista = doLugar(dados.etapas, lugar);
+    const tronco = doLugar(dados.etapas, null);
+    return (
+      <DndContext
+        id={`etapas-${lugar ?? "tronco"}`}
+        sensors={sensores}
+        collisionDetection={closestCenter}
+        onDragEnd={(ev) => soltar(lugar, ev)}
+      >
+        <SortableContext items={lista.map((e) => e.chave)} strategy={verticalListSortingStrategy}>
+          <div className="blocos">
+            {lista.map((e, i) => {
+              const rotulo = prefixo ? `${prefixo}.${i + 1}` : `${i + 1}`;
+              const comum = {
+                etapa: e,
+                rotulo,
+                indice: i,
+                total: lista.length,
+                setor: setorDaEtapa(e),
+                setorProcesso,
+                setores,
+                aberta: abertas.has(e.chave),
+                aoAlternar: () => alternar(e.chave),
+                aoMudar: (p: Partial<EtapaEd>) => mudarEtapa(e.chave, p),
+                aoRemover: () => remover(e.chave),
+                aoMover: (d: number) => mover(e.chave, d),
+              };
+              return e.tipo === "DECISAO" ? (
+                <BlocoDecisao key={e.chave} {...comum} ultima={!lugar && i === tronco.length - 1}>
+                  {e.galhos.map((g, gi) => galhoEditor(e, g, gi, `${rotulo}${LETRAS[gi]}`))}
+                  <button
+                    type="button"
+                    className="btn btn-secundario btn-sm galho-novo"
+                    disabled={e.galhos.length >= 12}
+                    onClick={() => mudarGalhos(e.chave, (gs) => [...gs, galhoVazio()])}
+                  >
+                    <Icone nome="mais" tamanho={16} /> Adicionar caminho
+                  </button>
+                </BlocoDecisao>
+              ) : (
+                <Bloco
+                  key={e.chave}
+                  {...comum}
+                  anexos={dados.anexos}
+                  aoMudarAnexos={mudarAnexos}
+                  aoDuplicar={() => duplicar(e.chave)}
+                  aoTrocar={() => setEscolhendo({ trocar: e.chave, galho: lugar })}
+                />
+              );
+            })}
+          </div>
+        </SortableContext>
+      </DndContext>
+    );
+  }
+
+  function galhoEditor(decisao: EtapaEd, g: GalhoEntrada, gi: number, prefixo: string) {
+    const letra = LETRAS[gi];
+    const total = decisao.galhos.length;
+    const vazio = doLugar(dados.etapas, g.chave).length === 0;
+    const moverGalho = (delta: number) => mudarGalhos(decisao.chave, (gs) => arrayMove(gs, gi, gi + delta));
+    return (
+      <div key={g.chave} className="galho-editor">
+        <div className="galho-cabeca">
+          <span className="galho-letra" aria-hidden>
+            {letra}
+          </span>
+          <input
+            id={`galho-${g.chave}`}
+            className="input galho-nome"
+            value={g.titulo}
+            placeholder="Nome do caminho (ex.: Pessoa jurídica)"
+            aria-label={`Nome do caminho ${letra}`}
+            onChange={(ev) => mudarGalhos(decisao.chave, (gs) => gs.map((x) => (x.chave === g.chave ? { ...x, titulo: ev.target.value } : x)))}
+          />
+          <div className="bloco-acoes">
+            <button type="button" className="btn btn-fantasma btn-icone btn-sm" disabled={gi === 0} onClick={() => moverGalho(-1)} aria-label={`Subir caminho ${letra}`} title="Subir">
+              <Icone nome="chevron-cima" tamanho={16} />
+            </button>
+            <button type="button" className="btn btn-fantasma btn-icone btn-sm" disabled={gi === total - 1} onClick={() => moverGalho(1)} aria-label={`Descer caminho ${letra}`} title="Descer">
+              <Icone nome="chevron-baixo" tamanho={16} />
+            </button>
+            <button
+              type="button"
+              className="btn btn-fantasma btn-icone btn-sm"
+              disabled={total <= 2}
+              onClick={() => removerGalho(decisao.chave, g)}
+              aria-label={`Remover caminho ${letra}`}
+              title={total <= 2 ? "Uma bifurcação precisa de pelo menos dois caminhos" : "Remover caminho"}
+            >
+              <Icone nome="lixeira" tamanho={16} />
+            </button>
+          </div>
+        </div>
+        <input
+          className="input galho-quando"
+          value={g.descricao}
+          placeholder="Quando seguir por este caminho? (opcional)"
+          aria-label={`Quando seguir pelo caminho ${letra}`}
+          onChange={(ev) => mudarGalhos(decisao.chave, (gs) => gs.map((x) => (x.chave === g.chave ? { ...x, descricao: ev.target.value } : x)))}
+        />
+        {listaEtapas(g.chave, prefixo)}
+        {vazio && <p className="suave galho-vazio">Nenhuma etapa neste caminho ainda.</p>}
+        <div className="grupo-botoes galho-adicionar">
+          <button type="button" className="btn btn-secundario btn-sm" onClick={() => adicionarTarefa(g.chave)}>
+            <Icone nome="mais" tamanho={16} /> Etapa
+          </button>
+          <button type="button" className="btn btn-secundario btn-sm" onClick={() => setEscolhendo({ trocar: null, galho: g.chave })}>
+            <Icone nome="subprocesso" tamanho={16} /> Encaixar processo
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <>
@@ -360,38 +556,31 @@ export function EditorProcesso({ processoId, codigo, numeroVersao, setores, pode
               <div>
                 <h2>Passo a passo</h2>
                 <p>
-                  Cada bloco é uma etapa. Encaixe processos de outros setores como blocos para montar o processo completo.
-                  Arraste pela alça para reordenar.
+                  Cada bloco é uma etapa. Encaixe processos de outros setores como blocos para montar o processo completo,
+                  e use uma bifurcação quando, a partir de um ponto, o processo seguir caminhos diferentes. Arraste pela
+                  alça para reordenar.
                 </p>
               </div>
             </div>
 
-            <DndContext sensors={sensores} collisionDetection={closestCenter} onDragEnd={soltar}>
-              <SortableContext items={dados.etapas.map((e) => e.chave)} strategy={verticalListSortingStrategy}>
-                <div className="blocos">
-                  {dados.etapas.map((e, i) => (
-                    <Bloco
-                      key={e.chave}
-                      etapa={e}
-                      indice={i}
-                      total={dados.etapas.length}
-                      setor={setorDaEtapa(e)}
-                      setorProcesso={setorProcesso}
-                      setores={setores}
-                      aberta={abertas.has(e.chave)}
-                      anexos={dados.anexos}
-                      aoAlternar={() => alternar(e.chave)}
-                      aoMudar={(p) => mudarEtapa(e.chave, p)}
-                      aoMudarAnexos={mudarAnexos}
-                      aoRemover={() => remover(e.chave)}
-                      aoDuplicar={() => duplicar(e.chave)}
-                      aoMover={(d) => mover(e.chave, d)}
-                      aoTrocar={() => setEscolhendo({ trocar: e.chave })}
-                    />
-                  ))}
-                </div>
-              </SortableContext>
-            </DndContext>
+            {listaEtapas(null, "")}
+
+            {removida && (
+              <div className="aviso info desfazer" role="status">
+                <Icone nome="lixeira" tamanho={16} />
+                <span>
+                  Etapa <b>{removida.titulo || "sem título"}</b> removida
+                  {removida.etapas.length > 1 && `, com ${removida.etapas.length - 1} etapa(s) dos caminhos`}
+                  {removida.anexos.length > 0 && ` e ${removida.anexos.length} anexo(s)`}.
+                </span>
+                <button type="button" className="btn btn-secundario btn-sm" onClick={desfazerRemocao}>
+                  Desfazer
+                </button>
+                <button type="button" className="btn btn-fantasma btn-icone btn-sm" onClick={() => setRemovida(null)} aria-label="Dispensar aviso">
+                  <Icone nome="fechar" tamanho={14} />
+                </button>
+              </div>
+            )}
 
             {!dados.etapas.length && (
               <div className="vazio" style={{ padding: 28 }}>
@@ -401,7 +590,7 @@ export function EditorProcesso({ processoId, codigo, numeroVersao, setores, pode
             )}
 
             <div className="adicionar-blocos">
-              <button type="button" className="adicionar" onClick={adicionarTarefa}>
+              <button type="button" className="adicionar" onClick={() => adicionarTarefa()}>
                 <span className="adicionar-icone">
                   <Icone nome="mais" />
                 </span>
@@ -410,13 +599,22 @@ export function EditorProcesso({ processoId, codigo, numeroVersao, setores, pode
                   <small>Uma tarefa feita por alguém</small>
                 </span>
               </button>
-              <button type="button" className="adicionar sub" onClick={() => setEscolhendo({ trocar: null })}>
+              <button type="button" className="adicionar sub" onClick={() => setEscolhendo({ trocar: null, galho: null })}>
                 <span className="adicionar-icone">
                   <Icone nome="subprocesso" />
                 </span>
                 <span>
                   <strong>Encaixar processo existente</strong>
                   <small>Usar outro processo como um bloco</small>
+                </span>
+              </button>
+              <button type="button" className="adicionar decisao" onClick={adicionarBifurcacao}>
+                <span className="adicionar-icone">
+                  <Icone nome="galhos" />
+                </span>
+                <span>
+                  <strong>Adicionar bifurcação</strong>
+                  <small>A partir daqui, caminhos diferentes</small>
                 </span>
               </button>
             </div>
@@ -464,19 +662,39 @@ export function EditorProcesso({ processoId, codigo, numeroVersao, setores, pode
             {dados.titulo || "Processo sem título"}
           </p>
           <div className="previa-blocos">
-            {dados.etapas.map((e, i) => {
+            {doLugar(dados.etapas, null).map((e, i) => {
               const s = setorDaEtapa(e);
               return (
                 <div key={e.chave}>
-                  <div className={`previa-bloco${e.tipo === "SUBPROCESSO" ? " sub" : ""}`} style={estiloSetor(s.cor)}>
+                  <div
+                    className={`previa-bloco${e.tipo === "SUBPROCESSO" ? " sub" : ""}${e.tipo === "DECISAO" ? " decisao" : ""}`}
+                    style={estiloSetor(s.cor)}
+                  >
                     <b>{i + 1}</b>
                     {e.tipo === "SUBPROCESSO" && <Icone nome="subprocesso" tamanho={14} />}
-                    <span>{e.titulo || "Etapa sem título"}</span>
+                    {e.tipo === "DECISAO" && <Icone nome="galhos" tamanho={14} />}
+                    <span>{e.titulo || (e.tipo === "DECISAO" ? "Bifurcação sem pergunta" : "Etapa sem título")}</span>
                   </div>
                   {e.sub && e.sub.blocos.length > 0 && (
                     <div className="previa-filhos" style={estiloSetor(s.cor)}>
                       <MiniBlocos blocos={e.sub.blocos} />
                     </div>
+                  )}
+                  {e.tipo === "DECISAO" && (
+                    <ul className="previa-galhos">
+                      {e.galhos.map((g, gi) => {
+                        const n = doLugar(dados.etapas, g.chave).length;
+                        return (
+                          <li key={g.chave}>
+                            <b>
+                              {i + 1}
+                              {LETRAS[gi]}
+                            </b>{" "}
+                            {g.titulo || "Caminho sem nome"} <span className="suave">· {n === 1 ? "1 etapa" : `${n} etapas`}</span>
+                          </li>
+                        );
+                      })}
+                    </ul>
                   )}
                 </div>
               );
@@ -531,6 +749,7 @@ export function EditorProcesso({ processoId, codigo, numeroVersao, setores, pode
 
 function Bloco({
   etapa,
+  rotulo,
   indice,
   total,
   setor,
@@ -547,6 +766,7 @@ function Bloco({
   aoTrocar,
 }: {
   etapa: EtapaEd;
+  rotulo: string;
   indice: number;
   total: number;
   setor: SetorMini;
@@ -578,7 +798,7 @@ function Bloco({
         <button type="button" className="bloco-alca" aria-label="Arrastar para reordenar" {...attributes} {...listeners}>
           <Icone nome="arrastar" />
         </button>
-        <span className="bloco-num">{indice + 1}</span>
+        <span className="bloco-num">{rotulo}</span>
         {ehSub ? (
           <div className="bloco-titulo bloco-sub-titulo">
             <span className="grupo-tipo">
@@ -594,7 +814,7 @@ function Bloco({
               value={etapa.titulo}
               placeholder="O que é feito nesta etapa?"
               onChange={(e) => aoMudar({ titulo: e.target.value })}
-              aria-label={`Título da etapa ${indice + 1}`}
+              aria-label={`Título da etapa ${rotulo}`}
             />
           </div>
         )}
@@ -605,18 +825,18 @@ function Bloco({
           </span>
         )}
         <div className="bloco-acoes">
-          <button type="button" className="btn btn-fantasma btn-icone btn-sm" disabled={indice === 0} onClick={() => aoMover(-1)} aria-label="Subir">
+          <button type="button" className="btn btn-fantasma btn-icone btn-sm" disabled={indice === 0} onClick={() => aoMover(-1)} aria-label={`Subir etapa ${rotulo}`} title="Subir">
             <Icone nome="chevron-cima" tamanho={16} />
           </button>
-          <button type="button" className="btn btn-fantasma btn-icone btn-sm" disabled={indice === total - 1} onClick={() => aoMover(1)} aria-label="Descer">
+          <button type="button" className="btn btn-fantasma btn-icone btn-sm" disabled={indice === total - 1} onClick={() => aoMover(1)} aria-label={`Descer etapa ${rotulo}`} title="Descer">
             <Icone nome="chevron-baixo" tamanho={16} />
           </button>
           {!ehSub && (
-            <button type="button" className="btn btn-fantasma btn-icone btn-sm" onClick={aoDuplicar} aria-label="Duplicar" title="Duplicar">
+            <button type="button" className="btn btn-fantasma btn-icone btn-sm" onClick={aoDuplicar} aria-label={`Duplicar etapa ${rotulo}`} title="Duplicar">
               <Icone nome="copiar" tamanho={16} />
             </button>
           )}
-          <button type="button" className="btn btn-fantasma btn-icone btn-sm" onClick={aoRemover} aria-label="Remover" title="Remover">
+          <button type="button" className="btn btn-fantasma btn-icone btn-sm" onClick={aoRemover} aria-label={`Remover etapa ${rotulo}`} title="Remover">
             <Icone nome="lixeira" tamanho={16} />
           </button>
           <button type="button" className="btn btn-secundario btn-sm" onClick={aoAlternar} aria-expanded={aberta}>
@@ -712,6 +932,131 @@ function Bloco({
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+// Bifurcação: a pergunta (ou critério), quem decide e os caminhos, cada um com as suas etapas.
+function BlocoDecisao({
+  etapa,
+  rotulo,
+  indice,
+  total,
+  setor,
+  setorProcesso,
+  setores,
+  aberta,
+  ultima,
+  aoAlternar,
+  aoMudar,
+  aoRemover,
+  aoMover,
+  children,
+}: {
+  etapa: EtapaEd;
+  rotulo: string;
+  indice: number;
+  total: number;
+  setor: SetorMini;
+  setorProcesso: SetorMini;
+  setores: SetorMini[];
+  aberta: boolean;
+  ultima: boolean;
+  aoAlternar: () => void;
+  aoMudar: (p: Partial<EtapaEd>) => void;
+  aoRemover: () => void;
+  aoMover: (delta: number) => void;
+  children: ReactNode;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: etapa.chave });
+
+  return (
+    <div
+      ref={setNodeRef}
+      className="bloco"
+      data-tipo="DECISAO"
+      data-arrastando={isDragging || undefined}
+      style={{ ...estiloSetor(setor.cor), transform: CSS.Transform.toString(transform), transition }}
+    >
+      <div className="bloco-cabeca">
+        <button type="button" className="bloco-alca" aria-label="Arrastar para reordenar" {...attributes} {...listeners}>
+          <Icone nome="arrastar" />
+        </button>
+        <span className="bloco-num">{rotulo}</span>
+        <div className="bloco-titulo">
+          <span className="grupo-tipo bloco-decisao-tipo">
+            <Icone nome="galhos" tamanho={12} /> Bifurcação · {etapa.galhos.length} caminhos
+          </span>
+          <input
+            id={`titulo-${etapa.chave}`}
+            className="input"
+            value={etapa.titulo}
+            placeholder="Pergunta ou critério (ex.: Tipo de condômino)"
+            onChange={(e) => aoMudar({ titulo: e.target.value })}
+            aria-label={`Pergunta da bifurcação ${rotulo}`}
+          />
+        </div>
+        <ChipSetor setor={setor} />
+        <div className="bloco-acoes">
+          <button type="button" className="btn btn-fantasma btn-icone btn-sm" disabled={indice === 0} onClick={() => aoMover(-1)} aria-label={`Subir bifurcação ${rotulo}`} title="Subir">
+            <Icone nome="chevron-cima" tamanho={16} />
+          </button>
+          <button type="button" className="btn btn-fantasma btn-icone btn-sm" disabled={indice === total - 1} onClick={() => aoMover(1)} aria-label={`Descer bifurcação ${rotulo}`} title="Descer">
+            <Icone nome="chevron-baixo" tamanho={16} />
+          </button>
+          <button type="button" className="btn btn-fantasma btn-icone btn-sm" onClick={aoRemover} aria-label={`Remover bifurcação ${rotulo}`} title="Remover">
+            <Icone nome="lixeira" tamanho={16} />
+          </button>
+          <button type="button" className="btn btn-secundario btn-sm" onClick={aoAlternar} aria-expanded={aberta}>
+            {aberta ? "Fechar" : "Detalhar"}
+          </button>
+        </div>
+      </div>
+
+      {aberta && (
+        <div className="bloco-corpo">
+          <div className="linha-campos">
+            <div className="campo">
+              <label htmlFor={`setor-${etapa.chave}`}>Setor que decide</label>
+              <select
+                id={`setor-${etapa.chave}`}
+                className="select"
+                value={etapa.setorId ?? ""}
+                onChange={(e) => aoMudar({ setorId: e.target.value || null })}
+              >
+                <option value="">{setorProcesso.nome} (setor do processo)</option>
+                {setores
+                  .filter((s) => s.id !== setorProcesso.id)
+                  .map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.nome}
+                    </option>
+                  ))}
+              </select>
+            </div>
+            <div className="campo">
+              <label htmlFor={`resp-${etapa.chave}`}>Quem decide</label>
+              <input id={`resp-${etapa.chave}`} className="input" value={etapa.responsavel} onChange={(e) => aoMudar({ responsavel: e.target.value })} placeholder="Cargo ou função" />
+            </div>
+          </div>
+          <CampoMarkdown
+            rotulo="Como decidir"
+            valor={etapa.descricao}
+            aoMudar={(v) => aoMudar({ descricao: v })}
+            linhas={3}
+            placeholder="O que olhar para escolher o caminho (opcional)."
+          />
+        </div>
+      )}
+
+      <div className="galhos-editor">
+        {children}
+        <p className="suave galhos-ajuda">
+          {ultima
+            ? "Não há etapas depois desta bifurcação: cada caminho termina o processo."
+            : "Depois de qualquer caminho, o processo continua na etapa seguinte a esta bifurcação."}
+        </p>
+      </div>
     </div>
   );
 }

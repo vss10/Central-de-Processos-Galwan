@@ -45,6 +45,8 @@ type Etapa = {
   ferramentas?: string;
   setor?: string;
   sub?: string;
+  // Bifurcação: o título é a pergunta; cada galho tem as suas etapas.
+  galhos?: { titulo: string; descricao?: string; etapas: Etapa[] }[];
 };
 
 async function main() {
@@ -180,12 +182,20 @@ Este arquivo existe só para demonstrar como uma skill aparece anexada a um proc
         },
       });
       const etapaIds: string[] = [];
-      for (const [ordem, e] of v.etapas.entries()) {
-        const criada = await db.etapa.create({
+      const criarEtapa = async (e: Etapa, ordem: number, galhoId: string | null) => {
+        const versaoSub = e.sub
+          ? await db.versao.findFirst({
+              where: { processoId: ids[e.sub], criadoEm: { lte: v.criadoEm } },
+              orderBy: { numero: "desc" },
+              select: { numero: true },
+            })
+          : null;
+        return db.etapa.create({
           data: {
             versaoId: versao.id,
             ordem,
-            tipo: e.sub ? "SUBPROCESSO" : "TAREFA",
+            galhoId,
+            tipo: e.galhos ? "DECISAO" : e.sub ? "SUBPROCESSO" : "TAREFA",
             titulo: e.titulo,
             descricao: e.descricao ?? "",
             responsavel: e.responsavel ?? "",
@@ -193,9 +203,20 @@ Este arquivo existe só para demonstrar como uma skill aparece anexada a um proc
             ferramentas: e.ferramentas ?? "",
             setorId: e.setor ? setores[e.setor].id : null,
             subprocessoId: e.sub ? ids[e.sub] : null,
+            subprocessoVersao: versaoSub?.numero ?? null,
+            galhos: e.galhos
+              ? { create: e.galhos.map((g, i) => ({ ordem: i, titulo: g.titulo, descricao: g.descricao ?? "" })) }
+              : undefined,
           },
+          include: { galhos: { orderBy: { ordem: "asc" } } },
         });
+      };
+      for (const [ordem, e] of v.etapas.entries()) {
+        const criada = await criarEtapa(e, ordem, null);
         etapaIds.push(criada.id);
+        for (const [i, g] of (e.galhos ?? []).entries()) {
+          for (const [ordemNoGalho, x] of g.etapas.entries()) await criarEtapa(x, ordemNoGalho, criada.galhos[i].id);
+        }
       }
       for (const a of v.anexos ?? []) {
         await db.anexo.create({
@@ -431,6 +452,46 @@ Este arquivo existe só para demonstrar como uma skill aparece anexada a um proc
           { titulo: "Revogar acessos aos sistemas", setor: "TI", responsavel: "Suporte de TI", ferramentas: "Microsoft 365, TOTVS RM" },
           { titulo: "Recolher os equipamentos", setor: "TI", responsavel: "Suporte de TI" },
           { titulo: "Conduzir a conversa de desligamento", responsavel: "Business partner de RH" },
+        ],
+      },
+      {
+        autorId: rh.id,
+        criadoEm: new Date("2026-10-08T10:00:00"),
+        mudancas: "O processo passou a ter dois caminhos, conforme quem toma a iniciativa do desligamento.",
+        objetivo: "Desligar com respeito e sem deixar pontas soltas.",
+        gatilho: "Decisão de desligamento comunicada ao RH.",
+        resultado: "Desligamento formalizado, acessos revogados e processos transferidos.",
+        instrucoes: "Prazos e verbas seguem a legislação trabalhista e a política interna vigente — confirme sempre com o RH.",
+        etapas: [
+          { titulo: "Alinhar o desligamento com o gestor", responsavel: "Business partner de RH" },
+          {
+            titulo: "Quem tomou a iniciativa do desligamento?",
+            responsavel: "Business partner de RH",
+            galhos: [
+              {
+                titulo: "Pedido do colaborador",
+                descricao: "A pessoa pediu para sair.",
+                etapas: [
+                  { titulo: "Receber o pedido de desligamento por escrito", responsavel: "Business partner de RH" },
+                  { titulo: "Combinar a data de saída com o gestor", responsavel: "Business partner de RH" },
+                ],
+              },
+              {
+                titulo: "Decisão da empresa",
+                descricao: "O gestor decidiu pelo desligamento.",
+                etapas: [{ titulo: "Conduzir a conversa de desligamento", responsavel: "Business partner de RH" }],
+              },
+            ],
+          },
+          {
+            titulo: "Transferir os processos da pessoa na Central",
+            setor: "TI",
+            responsavel: "Administrador da Central",
+            descricao: "Em **Pessoas e acessos**, desative a pessoa e escolha quem assume os processos dela.",
+            ferramentas: "Central de Processos",
+          },
+          { titulo: "Revogar acessos aos sistemas", setor: "TI", responsavel: "Suporte de TI", ferramentas: "Microsoft 365, TOTVS RM" },
+          { titulo: "Recolher os equipamentos", setor: "TI", responsavel: "Suporte de TI" },
         ],
       },
     ],

@@ -23,7 +23,7 @@ export function CampoMarkdown({
   return (
     <div className="campo">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-        <label htmlFor={id} className="campo-rotulo" style={{ fontSize: 13, fontWeight: 600 }}>
+        <label htmlFor={previa ? undefined : id} id={`${id}-rotulo`} className="campo-rotulo" style={{ fontSize: 13, fontWeight: 600 }}>
           {rotulo}
         </label>
         <div className="visoes" style={{ padding: 2 }}>
@@ -36,7 +36,7 @@ export function CampoMarkdown({
         </div>
       </div>
       {previa ? (
-        <div className="input" style={{ minHeight: linhas * 24 + 18, padding: "10px 14px" }}>
+        <div className="input" role="region" aria-labelledby={`${id}-rotulo`} style={{ minHeight: linhas * 24 + 18, padding: "10px 14px" }}>
           {valor.trim() ? <Markdown texto={valor} /> : <span className="suave">Nada escrito ainda.</span>}
         </div>
       ) : (

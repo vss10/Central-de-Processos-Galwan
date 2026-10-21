@@ -18,7 +18,10 @@ export default async function PaginaEditar({ params }: { params: Promise<{ id: s
       versoes: {
         orderBy: { numero: "desc" },
         take: 1,
-        include: { etapas: { orderBy: { ordem: "asc" } }, anexos: { orderBy: { criadoEm: "asc" } } },
+        include: {
+          etapas: { orderBy: { ordem: "asc" }, include: { galhos: { orderBy: { ordem: "asc" } } } },
+          anexos: { orderBy: { criadoEm: "asc" } },
+        },
       },
     },
   });
@@ -28,11 +31,14 @@ export default async function PaginaEditar({ params }: { params: Promise<{ id: s
   const v = p.versoes[0];
   const subs = await resumosPorIds(v.etapas.flatMap((e) => (e.subprocessoId ? [e.subprocessoId] : [])));
 
+  // Ordenadas por posição: dentro de cada lugar (tronco ou galho) a ordem da lista é a do processo.
   const etapas: EtapaEd[] = v.etapas.map((e) => {
     const sub = e.subprocessoId ? subs.get(e.subprocessoId) : undefined;
     return {
       chave: e.id,
-      tipo: (sub ? "SUBPROCESSO" : "TAREFA") as TipoEtapa,
+      tipo: (e.tipo === "DECISAO" ? "DECISAO" : sub ? "SUBPROCESSO" : "TAREFA") as TipoEtapa,
+      galhoChave: e.galhoId,
+      galhos: e.galhos.map((g) => ({ chave: g.id, titulo: g.titulo, descricao: g.descricao })),
       titulo: sub?.titulo ?? e.titulo,
       descricao: e.descricao,
       responsavel: e.responsavel,

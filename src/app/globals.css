@@ -305,7 +305,8 @@ p {
   display: flex;
   align-items: center;
   gap: 10px;
-  width: min(460px, 100%);
+  flex: 0 1 460px;
+  min-width: 0;
   height: 40px;
   padding: 0 12px;
   border: 1px solid var(--linha);
@@ -646,7 +647,7 @@ p {
 }
 
 .grade-cartoes {
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
 }
 
 .pilha {
@@ -1179,18 +1180,22 @@ a.chip-setor:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* Fechado, o menu sai da tela e também do Tab (visibility), depois da animação. */
   .lateral {
     position: fixed;
     left: 0;
     top: 0;
     width: min(290px, 86vw);
     transform: translateX(-100%);
-    transition: transform 220ms ease;
+    visibility: hidden;
+    transition: transform 220ms ease, visibility 0s linear 220ms;
   }
 
   .lateral[data-aberta="true"] {
     transform: none;
+    visibility: visible;
     box-shadow: var(--sombra-forte);
+    transition: transform 220ms ease;
   }
 
   .barra-topo .botao-menu {
@@ -1250,4 +1255,48 @@ a.chip-setor:hover {
     animation-duration: 1ms !important;
     transition-duration: 1ms !important;
   }
+}
+
+/* ---------- Carregamento e páginas avulsas ---------- */
+
+.esqueleto {
+  background: linear-gradient(90deg, var(--linha-suave) 0%, #f6f7f9 50%, var(--linha-suave) 100%);
+  background-size: 200% 100%;
+  animation: brilho 1.4s ease-in-out infinite;
+}
+
+.esqueleto-pagina {
+  padding-top: 4px;
+}
+
+.esqueleto-grade {
+  display: grid;
+  gap: 14px;
+  margin-top: 32px;
+}
+
+.esqueleto-bloco {
+  height: 96px;
+  border: 1px solid var(--linha-suave);
+}
+
+@keyframes brilho {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .esqueleto {
+    animation: none;
+  }
+}
+
+.pagina-solta {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 64px 16px;
 }

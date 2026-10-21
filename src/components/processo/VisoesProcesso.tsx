@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { achatar, setoresDistintos } from "@/lib/arvore";
+import { LETRAS, achatar, prefixoGalho, setoresDistintos, type Escolhas } from "@/lib/arvore";
+import { estiloSetor } from "@/lib/cores";
 import type { NoEtapa } from "@/lib/tipos";
 import { Icone } from "../Icone";
 import { Vazio } from "../basicos";
@@ -16,15 +17,20 @@ const CHAVE_VISAO = "galwan:visao-processo";
 function numeracoesDeGrupos(etapas: NoEtapa[], prefixo = ""): string[] {
   return etapas.flatMap((e, i) => {
     const n = prefixo ? `${prefixo}.${i + 1}` : `${i + 1}`;
-    return e.sub && !e.sub.restrito ? [n, ...numeracoesDeGrupos(e.sub.etapas, n)] : [];
+    const doSub = e.sub && !e.sub.restrito ? [n, ...numeracoesDeGrupos(e.sub.etapas, n)] : [];
+    const dosGalhos = e.galhos.flatMap((g, gi) => numeracoesDeGrupos(g.etapas, prefixoGalho(n, gi)));
+    return [...doSub, ...dosGalhos];
   });
 }
 
 export function VisoesProcesso({ etapas }: { etapas: NoEtapa[] }) {
-  const passos = useMemo(() => achatar(etapas), [etapas]);
+  // Em cada bifurcação, o caminho mostrado no mapa, no percurso e na gaveta (o primeiro, se nada for escolhido).
+  const [escolhas, setEscolhas] = useState<Escolhas>({});
+  const passos = useMemo(() => achatar(etapas, escolhas), [etapas, escolhas]);
   const porNumeracao = useMemo(() => new Map(passos.map((p) => [p.numeracao, p.indice])), [passos]);
   const [visao, setVisao] = useState<Visao>("fluxo");
-  const [selecionado, setSelecionado] = useState<number | null>(null);
+  // Guardada pela numeração: trocar de caminho muda a lista de passos, não a etapa escolhida.
+  const [selecionada, setSelecionada] = useState<string | null>(null);
   const [recolhidos, setRecolhidos] = useState<Set<string>>(new Set());
 
   useEffect(() => {
@@ -50,7 +56,12 @@ export function VisoesProcesso({ etapas }: { etapas: NoEtapa[] }) {
     });
   }, []);
 
-  const fechar = useCallback(() => setSelecionado(null), []);
+  const escolher = useCallback((decisaoId: string, galhoId: string) => {
+    setEscolhas((atual) => (atual[decisaoId] === galhoId ? atual : { ...atual, [decisaoId]: galhoId }));
+  }, []);
+
+  const fechar = useCallback(() => setSelecionada(null), []);
+  const irPara = useCallback((indice: number) => setSelecionada(passos[indice]?.numeracao ?? null), [passos]);
 
   if (!etapas.length) {
     return (
@@ -60,21 +71,51 @@ export function VisoesProcesso({ etapas }: { etapas: NoEtapa[] }) {
     );
   }
 
+  const indiceSelecionado = selecionada !== null ? (porNumeracao.get(selecionada) ?? null) : null;
   const setores = setoresDistintos(passos);
   const passagens = passos.filter((p, i) => i > 0 && passos[i - 1].no.setor.id !== p.no.setor.id).length;
   const grupos = numeracoesDeGrupos(etapas);
+  const bifurcacoes = passos.filter((p) => p.no.tipo === "DECISAO");
 
   return (
     <>
       <div className="cartao cartao-corpo" style={{ marginBottom: 20 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 12 }}>
-          <span className="rotulo">Percurso entre setores</span>
+          <span className="rotulo">Percurso entre setores{bifurcacoes.length > 0 && " · caminho escolhido"}</span>
           <span className="suave">
             {passos.length} {passos.length === 1 ? "etapa" : "etapas"} · {setores.length}{" "}
             {setores.length === 1 ? "setor" : "setores"} · {passagens} {passagens === 1 ? "passagem" : "passagens"} entre
             setores
           </span>
         </div>
+        {bifurcacoes.length > 0 && (
+          <div className="caminhos">
+            {bifurcacoes.map((b) => {
+              const ativo = escolhas[b.no.id] ?? b.no.galhos[0]?.id;
+              return (
+                <div key={b.numeracao} className="caminho-escolha">
+                  <span className="caminho-pergunta">
+                    <Icone nome="galhos" tamanho={14} /> {b.numeracao} · {b.no.titulo}
+                  </span>
+                  <div className="visoes" role="group" aria-label={`Caminho em "${b.no.titulo}"`}>
+                    {b.no.galhos.map((g, gi) => (
+                      <button
+                        key={g.id}
+                        type="button"
+                        className="visao"
+                        aria-pressed={g.id === ativo}
+                        onClick={() => escolher(b.no.id, g.id)}
+                        style={estiloSetor(b.no.setor.cor)}
+                      >
+                        <b>{LETRAS[gi]}</b> {g.titulo}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
         <Percurso passos={passos} />
       </div>
 
@@ -103,10 +144,12 @@ export function VisoesProcesso({ etapas }: { etapas: NoEtapa[] }) {
         <>
           <Fluxo
             etapas={etapas}
-            selecionada={selecionado !== null ? passos[selecionado]?.numeracao ?? null : null}
-            aoSelecionar={(n) => setSelecionado(porNumeracao.get(n) ?? null)}
+            selecionada={selecionada}
+            aoSelecionar={setSelecionada}
             recolhidos={recolhidos}
             alternar={alternar}
+            escolhas={escolhas}
+            aoEscolher={escolher}
           />
           <div className="fluxo-fim">
             <span className="fluxo-fim-marca">
@@ -116,11 +159,18 @@ export function VisoesProcesso({ etapas }: { etapas: NoEtapa[] }) {
           </div>
         </>
       ) : (
-        <Raias passos={passos} selecionado={selecionado} aoSelecionar={setSelecionado} />
+        <Raias passos={passos} selecionado={indiceSelecionado} aoSelecionar={irPara} />
       )}
 
-      {selecionado !== null && passos[selecionado] && (
-        <GavetaEtapa passo={passos[selecionado]} total={passos.length} aoFechar={fechar} aoNavegar={setSelecionado} />
+      {indiceSelecionado !== null && passos[indiceSelecionado] && (
+        <GavetaEtapa
+          passo={passos[indiceSelecionado]}
+          total={passos.length}
+          aoFechar={fechar}
+          aoNavegar={irPara}
+          aoEscolher={escolher}
+          escolhido={escolhas[passos[indiceSelecionado].no.id]}
+        />
       )}
     </>
   );

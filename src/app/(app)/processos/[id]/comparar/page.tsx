@@ -28,6 +28,7 @@ const ROTULOS: Record<string, string> = {
   prazo: "Prazo",
   ferramentas: "Ferramentas",
   setor: "Setor que executa",
+  caminhos: "Caminhos da bifurcação",
 };
 
 async function carregarVersao(processoId: string, numero: number) {
@@ -41,6 +42,7 @@ async function carregarVersao(processoId: string, numero: number) {
         include: {
           setor: true,
           subprocesso: { select: { id: true, titulo: true, setor: true } },
+          galhos: { orderBy: { ordem: "asc" }, select: { id: true, titulo: true } },
         },
       },
     },
@@ -49,17 +51,34 @@ async function carregarVersao(processoId: string, numero: number) {
 
 type Versao = NonNullable<Awaited<ReturnType<typeof carregarVersao>>>;
 
+type EtapaVersao = Versao["etapas"][number];
+
+// Na ordem em que aparecem no processo: cada bifurcação seguida das etapas dos seus caminhos.
+function emOrdem(v: Versao) {
+  const lista: { e: EtapaVersao; caminho: string | null }[] = [];
+  const doLugar = (galhoId: string | null) => v.etapas.filter((e) => e.galhoId === galhoId);
+  for (const e of doLugar(null)) {
+    lista.push({ e, caminho: null });
+    for (const g of e.galhos) for (const x of doLugar(g.id)) lista.push({ e: x, caminho: g.titulo });
+  }
+  return lista;
+}
+
 function paraComparacao(v: Versao, setorDono: SetorMini): EtapaCmp[] {
   const usadas = new Map<string, number>();
-  return v.etapas.map((e) => {
+  return emOrdem(v).map(({ e, caminho }) => {
     const sub = e.subprocesso;
-    const base = sub ? `sub:${sub.id}` : `t:${normalizar(e.titulo).trim()}`;
+    const decisao = e.tipo === "DECISAO";
+    const propria = sub ? `sub:${sub.id}` : `${decisao ? "d" : "t"}:${normalizar(e.titulo).trim()}`;
+    // Etapas de um caminho são pareadas dentro do mesmo caminho (pelo nome dele).
+    const base = caminho ? `c:${normalizar(caminho).trim()}|${propria}` : propria;
     const n = (usadas.get(base) ?? 0) + 1;
     usadas.set(base, n);
     const setor = sub ? mini(sub.setor) : e.setor ? mini(e.setor) : setorDono;
+    const titulo = sub?.titulo ?? e.titulo;
     return {
       chave: `${base}#${n}`,
-      titulo: sub?.titulo ?? e.titulo,
+      titulo: caminho ? `Caminho “${caminho}” › ${titulo}` : decisao ? `Bifurcação: ${titulo}` : titulo,
       sub: !!sub,
       setor,
       campos: {
@@ -68,6 +87,7 @@ function paraComparacao(v: Versao, setorDono: SetorMini): EtapaCmp[] {
         prazo: e.prazo,
         ferramentas: e.ferramentas,
         setor: setor.nome,
+        caminhos: e.galhos.map((g) => g.titulo).join(" · "),
       },
       anexos: v.anexos.filter((a) => a.etapaId === e.id).map((a) => a.nome),
     };

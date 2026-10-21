@@ -16,14 +16,29 @@ const ICONE_ANEXO: Record<AnexoView["tipo"], NomeIcone> = {
 
 const PODE_VER = /\.(md|markdown|txt|json|ya?ml|csv)$/i;
 
+const LIMITE_PREVIA = 200_000;
+
 export function ListaAnexos({ anexos, vazio }: { anexos: AnexoView[]; vazio?: string }) {
   const [vendo, setVendo] = useState<{ nome: string; texto: string; md: boolean } | null>(null);
+  const [abrindo, setAbrindo] = useState<string | null>(null);
 
   if (!anexos.length) return vazio ? <p className="suave">{vazio}</p> : null;
 
   async function visualizar(a: AnexoView) {
-    const r = await fetch(`/api/anexos/${a.id}?ver=1`);
-    const texto = r.ok ? await r.text() : "Não foi possível abrir o arquivo.";
+    setAbrindo(a.id);
+    let texto: string;
+    try {
+      const r = await fetch(`/api/anexos/${a.id}?ver=1`);
+      texto = r.ok ? await r.text() : "Não foi possível abrir o arquivo. Use “Baixar” para obtê-lo.";
+    } catch {
+      texto = "Não foi possível falar com o servidor. Confira a conexão e tente de novo.";
+    } finally {
+      setAbrindo(null);
+    }
+    // Arquivos muito grandes travariam a tela: mostra o começo e indica o download.
+    if (texto.length > LIMITE_PREVIA) {
+      texto = `${texto.slice(0, LIMITE_PREVIA)}\n\n[…] Arquivo grande: mostrando só o começo. Use “Baixar” para ver o arquivo inteiro.`;
+    }
     setVendo({ nome: a.arquivoNome ?? a.nome, texto, md: /\.(md|markdown)$/i.test(a.arquivoNome ?? "") });
   }
 
@@ -46,8 +61,14 @@ export function ListaAnexos({ anexos, vazio }: { anexos: AnexoView[]; vazio?: st
             </div>
             <div className="grupo-botoes">
               {a.temArquivo && PODE_VER.test(a.arquivoNome ?? "") && (
-                <button type="button" className="btn btn-fantasma btn-sm" onClick={() => visualizar(a)}>
-                  <Icone nome="olho" tamanho={16} /> Ver
+                <button
+                  type="button"
+                  className="btn btn-fantasma btn-sm"
+                  onClick={() => visualizar(a)}
+                  disabled={abrindo === a.id}
+                  aria-label={`Ver ${a.nome}`}
+                >
+                  <Icone nome="olho" tamanho={16} /> {abrindo === a.id ? "Abrindo…" : "Ver"}
                 </button>
               )}
               {a.temArquivo && (

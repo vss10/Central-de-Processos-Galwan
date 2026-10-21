@@ -1,19 +1,22 @@
 "use server";
 
 import bcrypt from "bcryptjs";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "../db";
+import { estaBloqueado, limparFalhas, registrarFalha } from "../limite-login";
+import { destinoSeguro } from "../redirecionamento";
 import { apagarCookieSessao, exigirUsuario, gravarCookieSessao } from "../auth";
 
 export type EstadoForm = { erro?: string; ok?: string } | undefined;
 
-// Limite simples de tentativas por e-mail, em memória (suficiente para um único servidor).
-const tentativas = new Map<string, { n: number; desde: number }>();
-const JANELA_MS = 15 * 60 * 1000;
-const MAX_TENTATIVAS = 6;
+// Hash de uma senha qualquer: comparado quando o e-mail não existe, para que a resposta leve
+// o mesmo tempo e não revele quais e-mails estão cadastrados.
+const HASH_FICTICIO = bcrypt.hashSync("senha-ficticia-para-tempo-constante", 10);
 
-function destinoSeguro(para: unknown) {
-  return typeof para === "string" && para.startsWith("/") && !para.startsWith("//") ? para : "/";
+async function ipDaRequisicao() {
+  const h = await headers();
+  return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null;
 }
 
 export async function entrar(_: EstadoForm, form: FormData): Promise<EstadoForm> {
@@ -21,21 +24,19 @@ export async function entrar(_: EstadoForm, form: FormData): Promise<EstadoForm>
   const senha = String(form.get("senha") ?? "");
   if (!email || !senha) return { erro: "Informe e-mail e senha." };
 
-  const agora = Date.now();
-  const t = tentativas.get(email);
-  if (t && agora - t.desde < JANELA_MS && t.n >= MAX_TENTATIVAS) {
+  const ip = await ipDaRequisicao();
+  if (await estaBloqueado(email, ip)) {
     return { erro: "Muitas tentativas. Aguarde alguns minutos e tente de novo." };
   }
 
   const u = await db.usuario.findUnique({ where: { email } });
-  const valido = u && u.ativo && (await bcrypt.compare(senha, u.senhaHash));
-  if (!u || !valido) {
-    const atual = t && agora - t.desde < JANELA_MS ? t : { n: 0, desde: agora };
-    tentativas.set(email, { n: atual.n + 1, desde: atual.desde });
+  const confere = await bcrypt.compare(senha, u?.senhaHash ?? HASH_FICTICIO);
+  if (!u || !u.ativo || !confere) {
+    await registrarFalha(email, ip);
     return { erro: "E-mail ou senha incorretos." };
   }
 
-  tentativas.delete(email);
+  await limparFalhas(email);
   await db.usuario.update({ where: { id: u.id }, data: { ultimoAcesso: new Date() } });
   await gravarCookieSessao(u.id, u.versaoSessao);
   redirect(u.trocarSenha ? "/perfil?primeiro=1" : destinoSeguro(form.get("para")));

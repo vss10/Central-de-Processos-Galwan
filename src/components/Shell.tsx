@@ -23,6 +23,13 @@ export function Shell({ usuario, setores, children }: Props) {
   useEffect(() => setMenuAberto(false), [caminho]);
 
   useEffect(() => {
+    if (!menuAberto) return;
+    const tecla = (e: KeyboardEvent) => e.key === "Escape" && setMenuAberto(false);
+    document.addEventListener("keydown", tecla);
+    return () => document.removeEventListener("keydown", tecla);
+  }, [menuAberto]);
+
+  useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -46,7 +53,7 @@ export function Shell({ usuario, setores, children }: Props) {
 
   return (
     <div className="app">
-      <aside className="lateral" data-aberta={menuAberto}>
+      <aside className="lateral" id="menu-lateral" data-aberta={menuAberto}>
         <div className="lateral-topo">
           <Link href="/" aria-label="Início">
             <img src="/marca/logo-galwan-branco.png" alt="Galwan" />
@@ -77,6 +84,7 @@ export function Shell({ usuario, setores, children }: Props) {
               <div className="nav-grupo">Administração</div>
               {item("/admin/usuarios", "usuarios", "Pessoas e acessos")}
               {item("/admin/setores", "setores", "Setores")}
+              {item("/admin/registro", "historico", "Registro de atividades")}
             </>
           )}
         </nav>
@@ -97,11 +105,13 @@ export function Shell({ usuario, setores, children }: Props) {
             type="button"
             className="btn btn-fantasma btn-icone botao-menu"
             onClick={() => setMenuAberto((a) => !a)}
-            aria-label="Abrir menu"
+            aria-label={menuAberto ? "Fechar menu" : "Abrir menu"}
+            aria-expanded={menuAberto}
+            aria-controls="menu-lateral"
           >
             <Icone nome="menu" />
           </button>
-          <button type="button" className="busca-gatilho" onClick={() => setBuscaAberta(true)}>
+          <button type="button" className="busca-gatilho" onClick={() => setBuscaAberta(true)} aria-keyshortcuts="Control+K">
             <Icone nome="busca" />
             <span>Buscar processo, código ou assunto…</span>
             <kbd className="tecla">Ctrl K</kbd>

@@ -122,6 +122,14 @@ const ICONES = {
     />
   ),
   lixeira: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" />,
+  galhos: (
+    <>
+      <path d="M12 21v-8" />
+      <path d="m12 13-5.5-5.5" />
+      <path d="m12 13 5.5-5.5" />
+      <path d="M3.5 3.5h4v4h-4zM16.5 3.5h4v4h-4z" />
+    </>
+  ),
   subprocesso: (
     <>
       <path d="M8 8h13v13H8z" />

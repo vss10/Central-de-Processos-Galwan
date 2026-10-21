@@ -2,7 +2,7 @@
 
 export type Papel = "ADMIN" | "GESTOR" | "MEMBRO";
 export type Visibilidade = "SETOR" | "PUBLICO";
-export type TipoEtapa = "TAREFA" | "SUBPROCESSO";
+export type TipoEtapa = "TAREFA" | "SUBPROCESSO" | "DECISAO";
 export type TipoAnexo = "SKILL" | "MODELO" | "DOCUMENTO" | "LINK";
 
 export const ROTULO_PAPEL: Record<Papel, string> = {
@@ -67,10 +67,19 @@ export type NoSub = {
   titulo: string;
   resumo: string;
   setor: SetorMini;
-  versao: number;
+  versao: number; // versão mostrada (a vigente, ou a da época numa versão antiga do pai)
+  versaoVigente: number;
   restrito: boolean;
   ciclo: boolean;
   arquivado: boolean;
+  etapas: NoEtapa[];
+};
+
+// Um caminho de uma bifurcação, com as etapas próprias dele.
+export type NoGalho = {
+  id: string;
+  titulo: string;
+  descricao: string;
   etapas: NoEtapa[];
 };
 
@@ -86,6 +95,7 @@ export type NoEtapa = {
   setor: SetorMini;
   anexos: AnexoView[];
   sub: NoSub | null;
+  galhos: NoGalho[]; // só nas bifurcações (DECISAO)
 };
 
 // Formato que o editor envia ao salvar uma versão.
@@ -99,7 +109,11 @@ export type EtapaEntrada = {
   ferramentas: string;
   setorId: string | null;
   subprocessoId: string | null;
+  galhoChave: string | null; // em qual galho a etapa está (vazio = tronco do processo)
+  galhos: GalhoEntrada[]; // só nas bifurcações
 };
+
+export type GalhoEntrada = { chave: string; titulo: string; descricao: string };
 
 export type AnexoEntrada = {
   chave: string;
@@ -116,6 +130,7 @@ export type AnexoEntrada = {
 
 export type ProcessoEntrada = {
   processoId: string | null;
+  versaoBase: number | null;
   setorId: string | null;
   titulo: string;
   resumo: string;

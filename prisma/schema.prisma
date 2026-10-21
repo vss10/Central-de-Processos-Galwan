@@ -116,8 +116,8 @@ model Versao {
 model Etapa {
   id            String  @id @default(cuid())
   versaoId      String
-  ordem         Int
-  tipo          String // TAREFA | SUBPROCESSO
+  ordem         Int // posição dentro do lugar onde está: o processo ou um galho
+  tipo          String // TAREFA | SUBPROCESSO | DECISAO (bifurcação em galhos)
   titulo        String
   descricao     String  @default("") // markdown
   responsavel   String  @default("") // papel ou cargo que executa
@@ -125,14 +125,35 @@ model Etapa {
   ferramentas   String  @default("") // sistemas, skills do Claude etc.
   setorId       String? // setor que executa; vazio = setor do processo
   subprocessoId String?
+  // versão do subprocesso vigente quando esta versão foi registrada: congela o histórico
+  subprocessoVersao Int?
+  galhoId       String? // vazio = etapa do tronco do processo; preenchido = etapa dentro de um galho
 
   versao      Versao    @relation(fields: [versaoId], references: [id], onDelete: Cascade)
   setor       Setor?    @relation(fields: [setorId], references: [id], onDelete: SetNull)
   subprocesso Processo? @relation("Subprocesso", fields: [subprocessoId], references: [id], onDelete: SetNull)
   anexos      Anexo[]
+  galho       Galho?    @relation("EtapasDoGalho", fields: [galhoId], references: [id], onDelete: Cascade)
+  galhos      Galho[]   @relation("GalhosDaDecisao") // só em etapas DECISAO
 
   @@index([versaoId])
   @@index([subprocessoId])
+  @@index([galhoId])
+}
+
+// Um dos caminhos de uma bifurcação (etapa DECISAO). Cada galho tem as suas etapas; depois da
+// bifurcação, o processo continua com as etapas seguintes do tronco (se houver).
+model Galho {
+  id        String @id @default(cuid())
+  decisaoId String
+  ordem     Int
+  titulo    String // ex.: "Pessoa jurídica"
+  descricao String @default("") // quando seguir por este caminho
+
+  decisao Etapa   @relation("GalhosDaDecisao", fields: [decisaoId], references: [id], onDelete: Cascade)
+  etapas  Etapa[] @relation("EtapasDoGalho")
+
+  @@index([decisaoId])
 }
 
 model Anexo {
@@ -155,6 +176,7 @@ model Anexo {
   enviadoPor Usuario @relation(fields: [enviadoPorId], references: [id])
 
   @@index([versaoId])
+  @@index([arquivo])
 }
 
 // Arquivo recebido pelo servidor antes de ser vinculado a uma versão.
@@ -171,7 +193,10 @@ model Upload {
 
 model Evento {
   id         String   @id @default(cuid())
-  tipo       String // CRIOU | NOVA_VERSAO | ACESSO | RESPONSAVEL | ARQUIVOU | REATIVOU
+  // Processos: CRIOU | NOVA_VERSAO | ACESSO | RESPONSAVEL | ARQUIVOU | REATIVOU
+  // Administração (sem processo): PESSOA_CRIADA | PESSOA_ALTERADA | PESSOA_DESATIVADA |
+  //   PESSOA_REATIVADA | SENHA_REDEFINIDA | SETOR_CRIADO | SETOR_ALTERADO
+  tipo       String
   descricao  String
   processoId String?
   usuarioId  String
@@ -181,4 +206,12 @@ model Evento {
   usuario  Usuario   @relation(fields: [usuarioId], references: [id])
 
   @@index([criadoEm])
+}
+
+// Tentativas de login malsucedidas, por e-mail e por IP. Fica no banco para valer depois
+// de reiniciar o servidor e entre várias instâncias.
+model TentativaLogin {
+  chave      String   @id // "email:<e-mail>" ou "ip:<endereço>"
+  tentativas Int      @default(0)
+  desde      DateTime @default(now())
 }

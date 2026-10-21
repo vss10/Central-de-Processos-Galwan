@@ -340,6 +340,7 @@ export default async function PaginaProcesso({
             setorId: p.setorId,
             setorNome: p.setor.nome,
             responsavelId: p.responsavel.id,
+            responsavelNome: p.responsavel.ativo ? p.responsavel.nome : `${p.responsavel.nome} (inativo)`,
             compartilhadoCom: p.compartilhamentos.map((c) => c.setorId),
           }}
           setores={await listarSetores()}

@@ -20,9 +20,12 @@ export function EscolherProcesso({
   const [itens, setItens] = useState<ItemBusca[] | null>(null);
   const [termo, setTermo] = useState("");
   const [setor, setSetor] = useState<string | null>(null);
+  const [falhou, setFalhou] = useState(false);
 
   useEffect(() => {
-    carregarItensBusca(true).then(setItens);
+    carregarItensBusca(true)
+      .then(setItens)
+      .catch(() => setFalhou(true));
   }, []);
 
   const setores = useMemo(() => {
@@ -47,7 +50,7 @@ export function EscolherProcesso({
         placeholder="Buscar por título, código ou assunto…"
         value={termo}
         onChange={(e) => setTermo(e.target.value)}
-        autoFocus
+        aria-label="Buscar processo para encaixar"
       />
       {setores.length > 1 && (
         <div className="filtros" style={{ margin: "12px 0 0" }}>
@@ -97,7 +100,11 @@ export function EscolherProcesso({
             <Icone nome="busca" /> Nenhum processo encontrado.
           </li>
         )}
-        {!itens && <li className="suave">Carregando…</li>}
+        {!itens && (
+          <li className="suave" role="status">
+            {falhou ? "Não foi possível carregar os processos. Feche e tente de novo." : "Carregando…"}
+          </li>
+        )}
       </ul>
     </Modal>
   );

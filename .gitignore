@@ -9,6 +9,7 @@ prisma/*.db
 prisma/*.db-journal
 storage/uploads/*
 !storage/uploads/.gitkeep
+backups/
 
 .env
 .env.local

@@ -108,6 +108,7 @@ export function EditorAnexos({
             <input
               className="input"
               placeholder="Nome (ex.: Skill de minuta de adesão)"
+              aria-label="Nome do anexo"
               value={a.nome}
               onChange={(e) => atualizar(a.chave, { nome: e.target.value })}
             />
@@ -121,6 +122,8 @@ export function EditorAnexos({
               <input
                 className="input"
                 placeholder="https://"
+                aria-label="Endereço do link"
+                inputMode="url"
                 value={a.url ?? ""}
                 onChange={(e) => atualizar(a.chave, { url: e.target.value })}
               />
@@ -129,6 +132,7 @@ export function EditorAnexos({
               <input
                 className="input"
                 placeholder="Para que serve (opcional)"
+                aria-label="Para que serve o anexo"
                 value={a.descricao}
                 onChange={(e) => atualizar(a.chave, { descricao: e.target.value })}
               />

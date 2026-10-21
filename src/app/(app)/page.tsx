@@ -14,7 +14,7 @@ export default async function Inicio() {
     listarProcessos(u, { arquivado: false }),
     db.setor.findMany({ orderBy: [{ ordem: "asc" }, { nome: "asc" }] }),
     db.evento.findMany({
-      where: { processo: filtroVisiveis(u) },
+      where: { processoId: { not: null }, processo: filtroVisiveis(u) },
       include: {
         usuario: { select: { nome: true } },
         processo: { select: { id: true, titulo: true, codigo: true, setor: { select: { cor: true } } } },

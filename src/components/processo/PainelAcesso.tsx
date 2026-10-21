@@ -16,6 +16,7 @@ type Props = {
     setorId: string;
     setorNome: string;
     responsavelId: string;
+    responsavelNome: string;
     compartilhadoCom: string[];
   };
   setores: SetorMini[];
@@ -23,24 +24,36 @@ type Props = {
   usadoEm: number;
 };
 
+type Secao = "acesso" | "responsavel" | "arquivo";
+
 export function PainelAcesso({ processo, setores, pessoas, usadoEm }: Props) {
   const router = useRouter();
   const [pendente, iniciar] = useTransition();
   const [visibilidade, setVisibilidade] = useState(processo.visibilidade);
   const [compartilhados, setCompartilhados] = useState(new Set(processo.compartilhadoCom));
   const [responsavel, setResponsavel] = useState(processo.responsavelId);
-  const [mensagem, setMensagem] = useState<{ tipo: "sucesso" | "erro"; texto: string } | null>(null);
+  // A mensagem aparece na seção da ação, perto do botão que a pessoa acabou de usar.
+  const [mensagem, setMensagem] = useState<{ secao: Secao; tipo: "sucesso" | "erro"; texto: string } | null>(null);
+  const [confirmarArquivo, setConfirmarArquivo] = useState(false);
+  const responsavelNaLista = pessoas.some((x) => x.id === processo.responsavelId);
 
   const outros = setores.filter((s) => s.id !== processo.setorId);
 
-  function executar(acao: () => Promise<{ ok: true } | { ok: false; erro: string }>, sucesso: string) {
+  function executar(secao: Secao, acao: () => Promise<{ ok: true } | { ok: false; erro: string }>, sucesso: string) {
     setMensagem(null);
     iniciar(async () => {
-      const r = await acao();
-      setMensagem(r.ok ? { tipo: "sucesso", texto: sucesso } : { tipo: "erro", texto: r.erro });
+      const r = await acao().catch(() => ({ ok: false as const, erro: "Não foi possível falar com o servidor. Tente de novo." }));
+      setMensagem(r.ok ? { secao, tipo: "sucesso", texto: sucesso } : { secao, tipo: "erro", texto: r.erro });
       if (r.ok) router.refresh();
     });
   }
+
+  const aviso = (secao: Secao) =>
+    mensagem?.secao === secao && (
+      <div className={`aviso ${mensagem.tipo}`} role={mensagem.tipo === "erro" ? "alert" : "status"}>
+        <Icone nome={mensagem.tipo === "sucesso" ? "check" : "alerta"} /> {mensagem.texto}
+      </div>
+    );
 
   function alternarSetor(id: string) {
     setCompartilhados((atual) => {
@@ -53,11 +66,6 @@ export function PainelAcesso({ processo, setores, pessoas, usadoEm }: Props) {
 
   return (
     <div className="pilha" style={{ maxWidth: 860 }}>
-      {mensagem && (
-        <div className={`aviso ${mensagem.tipo}`} role="status">
-          <Icone nome={mensagem.tipo === "sucesso" ? "check" : "alerta"} /> {mensagem.texto}
-        </div>
-      )}
 
       <section className="cartao cartao-corpo pilha">
         <div>
@@ -120,6 +128,7 @@ export function PainelAcesso({ processo, setores, pessoas, usadoEm }: Props) {
             disabled={pendente}
             onClick={() =>
               executar(
+                "acesso",
                 () => atualizarAcesso(processo.id, visibilidade, visibilidade === "SETOR" ? [...compartilhados] : []),
                 "Acesso atualizado.",
               )
@@ -128,6 +137,7 @@ export function PainelAcesso({ processo, setores, pessoas, usadoEm }: Props) {
             Salvar acesso
           </button>
         </div>
+        {aviso("acesso")}
       </section>
 
       <section className="cartao cartao-corpo pilha">
@@ -142,6 +152,7 @@ export function PainelAcesso({ processo, setores, pessoas, usadoEm }: Props) {
           <div className="campo" style={{ flex: "1 1 280px" }}>
             <label htmlFor="responsavel">Responsável</label>
             <select id="responsavel" className="select" value={responsavel} onChange={(e) => setResponsavel(e.target.value)}>
+              {!responsavelNaLista && <option value={processo.responsavelId}>{processo.responsavelNome} · atual</option>}
               {pessoas.map((x) => (
                 <option key={x.id} value={x.id}>
                   {x.nome} · {x.setor}
@@ -153,11 +164,12 @@ export function PainelAcesso({ processo, setores, pessoas, usadoEm }: Props) {
             type="button"
             className="btn btn-secundario"
             disabled={pendente || responsavel === processo.responsavelId}
-            onClick={() => executar(() => transferirResponsavel(processo.id, responsavel), "Responsável atualizado.")}
+            onClick={() => executar("responsavel", () => transferirResponsavel(processo.id, responsavel), "Responsável atualizado.")}
           >
             Transferir responsabilidade
           </button>
         </div>
+        {aviso("responsavel")}
       </section>
 
       <section className="cartao cartao-corpo pilha">
@@ -170,21 +182,41 @@ export function PainelAcesso({ processo, setores, pessoas, usadoEm }: Props) {
             {usadoEm > 0 && !processo.arquivado && ` Atenção: ele é usado como etapa em ${usadoEm} processo(s).`}
           </p>
         </div>
-        <div>
-          <button
-            type="button"
-            className={processo.arquivado ? "btn btn-secundario" : "btn btn-perigo"}
-            disabled={pendente}
-            onClick={() =>
-              executar(
-                () => arquivarProcesso(processo.id, !processo.arquivado),
-                processo.arquivado ? "Processo reativado." : "Processo arquivado.",
-              )
-            }
-          >
-            <Icone nome="arquivar" tamanho={16} /> {processo.arquivado ? "Reativar processo" : "Arquivar processo"}
-          </button>
+        <div className="grupo-botoes">
+          {confirmarArquivo ? (
+            <>
+              <button
+                type="button"
+                className="btn btn-perigo"
+                disabled={pendente}
+                autoFocus
+                onClick={() => {
+                  setConfirmarArquivo(false);
+                  executar("arquivo", () => arquivarProcesso(processo.id, true), "Processo arquivado.");
+                }}
+              >
+                <Icone nome="arquivar" tamanho={16} /> Confirmar arquivamento
+              </button>
+              <button type="button" className="btn btn-fantasma" onClick={() => setConfirmarArquivo(false)}>
+                Manter ativo
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className={processo.arquivado ? "btn btn-secundario" : "btn btn-perigo"}
+              disabled={pendente}
+              onClick={() =>
+                processo.arquivado
+                  ? executar("arquivo", () => arquivarProcesso(processo.id, false), "Processo reativado.")
+                  : setConfirmarArquivo(true)
+              }
+            >
+              <Icone nome="arquivar" tamanho={16} /> {processo.arquivado ? "Reativar processo" : "Arquivar processo"}
+            </button>
+          )}
         </div>
+        {aviso("arquivo")}
       </section>
     </div>
   );

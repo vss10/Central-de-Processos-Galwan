@@ -1102,6 +1102,10 @@
   line-height: 1.2;
 }
 
+.exec-seletor {
+  display: none;
+}
+
 .exec-acoes {
   display: flex;
   justify-content: space-between;
@@ -1284,7 +1288,8 @@
 .bloco-num {
   display: grid;
   place-items: center;
-  width: 28px;
+  min-width: 28px;
+  padding: 0 4px;
   height: 28px;
   flex: none;
   border: 2px solid var(--c);
@@ -1342,7 +1347,7 @@
 
 .adicionar-blocos {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
   margin-top: 14px;
 }
@@ -1717,6 +1722,33 @@
     display: none;
   }
 
+  .exec-seletor {
+    display: grid;
+    gap: 6px;
+  }
+
+  /* Ações sempre à mão no celular, numa linha só. */
+  .exec-acoes {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    margin: 0 calc(-1 * clamp(16px, 4vw, 56px));
+    padding: 12px clamp(16px, 4vw, 56px) calc(12px + env(safe-area-inset-bottom));
+    background: var(--branco);
+    border-top: 1px solid var(--linha-suave);
+    box-shadow: 0 -6px 18px rgba(0, 33, 66, 0.06);
+    flex-wrap: nowrap;
+  }
+
+  .exec-acoes .btn {
+    height: 44px;
+    padding: 0 14px;
+  }
+
+  .exec-acoes .grupo-botoes {
+    flex-wrap: nowrap;
+  }
+
   .exec-cartao {
     padding: 22px 20px 24px;
   }
@@ -1785,4 +1817,399 @@
   .grade-documentacao {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* Prazo/observação que o processo pai define para um subprocesso encaixado. */
+.nota-encaixe {
+  margin-bottom: 14px;
+  align-items: flex-start;
+}
+
+.nota-encaixe .md {
+  margin-top: 4px;
+}
+
+.nota-encaixe .md > :last-child {
+  margin-bottom: 0;
+}
+
+/* Aviso "etapa removida · Desfazer" no editor. */
+.desfazer {
+  align-items: center;
+  margin-top: 12px;
+}
+
+.desfazer > span {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Editor no celular: as ações da etapa descem para uma linha própria. */
+@media (max-width: 600px) {
+  .bloco-cabeca {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .bloco-titulo {
+    flex-basis: calc(100% - 80px);
+  }
+
+  .bloco-cabeca > .bloco-acoes {
+    flex: 1 0 100%;
+    justify-content: flex-end;
+    padding-top: 4px;
+    border-top: 1px solid var(--linha-suave);
+  }
+
+  /* Cabeçalho do caminho: nome na linha de cima, ações embaixo. */
+  .galho-cabeca {
+    flex-wrap: wrap;
+  }
+
+  .galho-nome {
+    flex-basis: calc(100% - 40px);
+  }
+
+  .galho-cabeca > .bloco-acoes {
+    flex: 1 0 100%;
+    justify-content: flex-end;
+  }
+
+  /* Barra de salvar: o aviso ocupa a linha de cima, os botões a de baixo. */
+  .editor-barra > div:first-child {
+    flex-basis: 100%;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  .editor-barra .grupo-botoes {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
+
+/* ---------- Bifurcações (galhos) ---------- */
+
+/* Visões do processo: a etapa de decisão e, abaixo, os caminhos. */
+.bifurcacao {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.galhos {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-left: 18px;
+  border-left: 2px dashed color-mix(in srgb, var(--c) 45%, white);
+}
+
+.galho {
+  background: var(--branco);
+  border: 1px solid var(--linha-suave);
+}
+
+.galho[data-ativo] {
+  border-color: color-mix(in srgb, var(--c) 45%, white);
+  box-shadow: var(--sombra);
+}
+
+.galho-topo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 14px;
+  text-align: left;
+  background: color-mix(in srgb, var(--c) 5%, white);
+  border: 0;
+  border-bottom: 1px solid var(--linha-suave);
+}
+
+.galho-topo:hover {
+  background: color-mix(in srgb, var(--c) 9%, white);
+}
+
+.galho-letra {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--branco);
+  background: var(--azul);
+}
+
+.galho[data-ativo] .galho-letra {
+  background: var(--azul-profundo);
+}
+
+.galho-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.galho-info strong {
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.galho-estado {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.galho[data-ativo] .galho-estado {
+  color: var(--azul);
+}
+
+.galho-corpo {
+  padding: 14px;
+}
+
+.galho-vazio {
+  margin: 0;
+  padding: 12px 14px;
+  font-size: 13px;
+}
+
+.galho-fim {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  border-top: 1px solid var(--linha-suave);
+}
+
+/* Seletor do caminho mostrado no percurso e no mapa. */
+.caminhos {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--linha-suave);
+}
+
+.caminho-escolha {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.caminho-pergunta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  min-width: 0;
+}
+
+.caminho-escolha .visoes {
+  flex-wrap: wrap;
+}
+
+.caminho-escolha .visao b {
+  color: var(--azul);
+}
+
+.caminho-galho {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px;
+  font-weight: 600;
+  background: #e8eaef;
+}
+
+/* Lista de caminhos na gaveta e no modo passo a passo. */
+.opcoes-galho {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.opcao-galho {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  text-align: left;
+  background: var(--branco);
+  border: 1px solid var(--linha);
+}
+
+button.opcao-galho {
+  transition: border-color var(--transicao), background var(--transicao);
+}
+
+button.opcao-galho:hover {
+  border-color: var(--azul);
+  background: color-mix(in srgb, var(--azul) 4%, white);
+}
+
+.opcao-galho[aria-pressed="true"] {
+  border-color: var(--azul);
+  background: color-mix(in srgb, var(--azul) 6%, white);
+}
+
+.opcao-galho[aria-pressed="true"] .galho-estado {
+  color: var(--azul);
+}
+
+.exec-grupo-galho {
+  --c: var(--azul);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.exec-escolha-aviso {
+  align-self: center;
+  font-size: 14px;
+}
+
+/* Editor: a bifurcação com os caminhos e as etapas de cada um. */
+.bloco[data-tipo="DECISAO"] {
+  background: color-mix(in srgb, var(--c) 3%, white);
+}
+
+.bloco-decisao-tipo {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding-left: 8px;
+}
+
+.galhos-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 14px 14px 46px;
+}
+
+.galho-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--branco);
+  border: 1px solid var(--linha);
+}
+
+.galho-cabeca {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.galho-nome {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.galho-quando {
+  font-size: 13.5px;
+}
+
+.galho-adicionar {
+  gap: 6px;
+}
+
+.galho-novo {
+  align-self: flex-start;
+}
+
+.galhos-ajuda {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.adicionar.decisao .adicionar-icone {
+  background: var(--branco);
+  color: var(--azul);
+  border: 1px solid var(--azul);
+}
+
+.previa-bloco.decisao {
+  font-weight: 600;
+}
+
+.previa-galhos {
+  list-style: none;
+  margin: 4px 0 0 18px;
+  padding: 0 0 0 10px;
+  border-left: 2px dashed var(--linha);
+  font-size: 12.5px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+@media (max-width: 900px) {
+  .adicionar-blocos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .galhos {
+    padding-left: 10px;
+  }
+
+  .galhos-editor {
+    padding: 4px 8px 12px;
+  }
+
+  .galho-editor {
+    padding: 8px;
+  }
+
+  .galho-editor .bloco-acoes {
+    flex-wrap: wrap;
+  }
+
+  .galho-editor .bloco-titulo {
+    flex-basis: calc(100% - 96px);
+  }
+
+  .galho-estado {
+    display: none;
+  }
+
+  .opcao-galho .galho-estado {
+    display: inline-flex;
+  }
+}
+
+.exec-pendente {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 6px 8px;
+  border: 1px dashed var(--linha);
+  font-size: 12.5px;
 }

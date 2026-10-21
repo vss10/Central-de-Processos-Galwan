@@ -2,11 +2,23 @@
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { filtroVisiveis, podeVer, type QuemAcessa } from "./permissoes";
-import type { AnexoView, NoEtapa, NoSub, ProcessoResumo, SetorMini, TipoAnexo, TipoEtapa, Visibilidade } from "./tipos";
+import {
+  PROFUNDIDADE_MAXIMA,
+  chaveVersao,
+  mini,
+  montarNos,
+  paraAnexoView,
+  versoesPendentes,
+  estruturar,
+  type Acervo,
+  type EtapaPlana,
+  type ModoArvore,
+} from "./montar-arvore";
+import type { ProcessoResumo, SetorMini, Visibilidade } from "./tipos";
+
+export { mini, paraAnexoView };
 
 const selectSetor = { id: true, nome: true, slug: true, sigla: true, cor: true } satisfies Prisma.SetorSelect;
-
-export const mini = (s: SetorMini): SetorMini => ({ id: s.id, nome: s.nome, slug: s.slug, sigla: s.sigla, cor: s.cor });
 
 const includeResumo = {
   setor: { select: selectSetor },
@@ -20,6 +32,7 @@ const includeResumo = {
         orderBy: { ordem: "asc" },
         select: {
           tipo: true,
+          galhoId: true,
           setor: { select: selectSetor },
           subprocesso: { select: { setor: { select: selectSetor } } },
         },
@@ -31,13 +44,15 @@ const includeResumo = {
 type ProcessoComResumo = Prisma.ProcessoGetPayload<{ include: typeof includeResumo }>;
 
 function paraResumo(p: ProcessoComResumo): ProcessoResumo {
-  const etapas = p.versoes[0]?.etapas ?? [];
+  const todas = p.versoes[0]?.etapas ?? [];
+  // Blocos e contagem pelo tronco; setores envolvidos considerando também os galhos.
+  const etapas = todas.filter((e) => !e.galhoId);
   const envolvidos = new Map<string, SetorMini>([[p.setor.id, mini(p.setor)]]);
   const blocos: ProcessoResumo["blocos"] = [];
-  for (const e of etapas) {
+  for (const e of todas) {
     const s = (e.tipo === "SUBPROCESSO" ? e.subprocesso?.setor : e.setor) ?? p.setor;
     if (!envolvidos.has(s.id)) envolvidos.set(s.id, mini(s));
-    blocos.push({ cor: s.cor, sub: e.tipo === "SUBPROCESSO" });
+    if (!e.galhoId) blocos.push({ cor: s.cor, sub: e.tipo === "SUBPROCESSO" });
   }
   return {
     id: p.id,
@@ -53,7 +68,7 @@ function paraResumo(p: ProcessoComResumo): ProcessoResumo {
     versao: p.versaoAtual,
     atualizadoEm: p.atualizadoEm.toISOString(),
     totalEtapas: etapas.length,
-    totalSubprocessos: etapas.filter((e) => e.tipo === "SUBPROCESSO").length,
+    totalSubprocessos: todas.filter((e) => e.tipo === "SUBPROCESSO").length,
     setoresEnvolvidos: [...envolvidos.values()],
     compartilhadoCom: p.compartilhamentos.map((c) => c.setorId),
     blocos,
@@ -87,90 +102,58 @@ export async function listarSetores(): Promise<SetorMini[]> {
 
 // ---------------------------------------------------------------------------
 // Árvore de etapas: o processo com seus subprocessos "encaixados", recursivamente.
+// A carga é feita por nível (uma consulta para todos os subprocessos do nível), e a
+// montagem fica em montar-arvore.ts.
 
 const includeEtapas = {
   orderBy: { ordem: "asc" },
   include: {
     setor: { select: selectSetor },
     anexos: { orderBy: { criadoEm: "asc" } },
-    subprocesso: { select: { id: true } },
+    galhos: { select: { id: true, titulo: true, descricao: true, ordem: true } },
   },
 } satisfies Prisma.Versao$etapasArgs;
 
-type EtapaCarregada = Prisma.EtapaGetPayload<{ include: typeof includeEtapas.include }>;
-type AnexoCarregado = EtapaCarregada["anexos"][number];
+const selectProcessoArvore = {
+  id: true,
+  codigo: true,
+  titulo: true,
+  resumo: true,
+  setorId: true,
+  visibilidade: true,
+  arquivado: true,
+  versaoAtual: true,
+  setor: { select: selectSetor },
+  compartilhamentos: { select: { setorId: true } },
+} satisfies Prisma.ProcessoSelect;
 
-export function paraAnexoView(a: AnexoCarregado): AnexoView {
-  return {
-    id: a.id,
-    tipo: a.tipo as TipoAnexo,
-    nome: a.nome,
-    descricao: a.descricao,
-    arquivoNome: a.arquivoNome,
-    mime: a.mime,
-    tamanho: a.tamanho,
-    url: a.url,
-    temArquivo: !!a.arquivo,
-  };
-}
+// `raiz`: as etapas da versão em lista única (tronco e galhos), para achar todos os encaixes.
+async function carregarAcervo(u: QuemAcessa, raiz: EtapaPlana[], modo: ModoArvore): Promise<Acervo> {
+  const acervo: Acervo = { processos: new Map(), versoes: new Map() };
+  let nivel = raiz;
+  // Um nível a mais que a profundidade máxima: o último só precisa do cabeçalho do processo.
+  for (let i = 0; i <= PROFUNDIDADE_MAXIMA && nivel.length; i++) {
+    const novos = [...new Set(nivel.flatMap((e) => (e.subprocessoId ? [e.subprocessoId] : [])))].filter(
+      (id) => !acervo.processos.has(id),
+    );
+    if (novos.length) {
+      const processos = await db.processo.findMany({ where: { id: { in: novos } }, select: selectProcessoArvore });
+      for (const p of processos) acervo.processos.set(p.id, p);
+    }
 
-const PROFUNDIDADE_MAXIMA = 6;
-
-async function montarEtapas(
-  u: QuemAcessa,
-  etapas: EtapaCarregada[],
-  setorDono: SetorMini,
-  caminho: string[],
-): Promise<NoEtapa[]> {
-  const nos: NoEtapa[] = [];
-  for (const e of etapas) {
-    const base = {
-      id: e.id,
-      ordem: e.ordem,
-      tipo: e.tipo as TipoEtapa,
-      titulo: e.titulo,
-      descricao: e.descricao,
-      responsavel: e.responsavel,
-      prazo: e.prazo,
-      ferramentas: e.ferramentas,
-      anexos: e.anexos.map(paraAnexoView),
-    };
-    if (e.tipo === "SUBPROCESSO" && e.subprocessoId) {
-      const sub = await carregarSub(u, e.subprocessoId, caminho);
-      nos.push({ ...base, titulo: sub?.titulo ?? e.titulo, setor: sub?.setor ?? setorDono, sub });
-    } else {
-      nos.push({ ...base, tipo: "TAREFA", setor: e.setor ? mini(e.setor) : setorDono, sub: null });
+    const pendentes = versoesPendentes(u, nivel, modo, acervo);
+    if (!pendentes.length) break;
+    const versoes = await db.versao.findMany({
+      where: { OR: pendentes.map((v) => ({ processoId: v.processoId, numero: v.numero })) },
+      select: { processoId: true, numero: true, etapas: includeEtapas },
+    });
+    nivel = [];
+    for (const v of versoes) {
+      acervo.versoes.set(chaveVersao(v.processoId, v.numero), estruturar(v.etapas));
+      nivel.push(...v.etapas);
     }
   }
-  return nos;
-}
-
-async function carregarSub(u: QuemAcessa, processoId: string, caminho: string[]): Promise<NoSub | null> {
-  const p = await db.processo.findUnique({
-    where: { id: processoId },
-    include: {
-      setor: { select: selectSetor },
-      compartilhamentos: { select: { setorId: true } },
-      versoes: { orderBy: { numero: "desc" }, take: 1, include: { etapas: includeEtapas } },
-    },
-  });
-  if (!p) return null;
-  const restrito = !podeVer(u, p);
-  const ciclo = caminho.includes(p.id) || caminho.length >= PROFUNDIDADE_MAXIMA;
-  const versao = p.versoes[0];
-  return {
-    processoId: p.id,
-    codigo: p.codigo,
-    titulo: p.titulo,
-    resumo: restrito ? "" : p.resumo,
-    setor: mini(p.setor),
-    versao: p.versaoAtual,
-    restrito,
-    ciclo,
-    arquivado: p.arquivado,
-    etapas:
-      restrito || ciclo || !versao ? [] : await montarEtapas(u, versao.etapas, mini(p.setor), [...caminho, p.id]),
-  };
+  return acervo;
 }
 
 export async function carregarProcesso(u: QuemAcessa, id: string, numeroVersao?: number) {
@@ -207,7 +190,9 @@ export async function carregarProcesso(u: QuemAcessa, id: string, numeroVersao?:
   });
   if (!versao) return null;
 
-  const etapas = await montarEtapas(u, versao.etapas, mini(p.setor), [p.id]);
+  const modo: ModoArvore = numero === p.versaoAtual ? "vigente" : "historico";
+  const acervo = await carregarAcervo(u, versao.etapas, modo);
+  const etapas = montarNos(u, estruturar(versao.etapas), mini(p.setor), [p.id], modo, acervo);
   return { proibido: false as const, processo: p, versao, etapas, anexosGerais: versao.anexos.map(paraAnexoView) };
 }
 
@@ -253,22 +238,30 @@ export async function listarOndeEUsado(u: QuemAcessa, processoId: string) {
 }
 
 // Verdadeiro se `alvoId` aparece em qualquer nível da versão vigente de `origemId`.
-export async function contemProcesso(origemId: string, alvoId: string, visitados = new Set<string>()): Promise<boolean> {
-  if (origemId === alvoId) return true;
-  if (visitados.has(origemId)) return false;
-  visitados.add(origemId);
-  const p = await db.processo.findUnique({
-    where: { id: origemId },
-    select: {
-      versoes: {
-        orderBy: { numero: "desc" },
-        take: 1,
-        select: { etapas: { where: { subprocessoId: { not: null } }, select: { subprocessoId: true } } },
+// Percorre a árvore por nível, com uma consulta por nível.
+export async function contemProcesso(origemId: string, alvoId: string): Promise<boolean> {
+  const visitados = new Set<string>();
+  let nivel = [origemId];
+  while (nivel.length) {
+    if (nivel.includes(alvoId)) return true;
+    nivel.forEach((id) => visitados.add(id));
+    const processos = await db.processo.findMany({
+      where: { id: { in: nivel } },
+      select: {
+        versoes: {
+          orderBy: { numero: "desc" },
+          take: 1,
+          select: { etapas: { where: { subprocessoId: { not: null } }, select: { subprocessoId: true } } },
+        },
       },
-    },
-  });
-  for (const e of p?.versoes[0]?.etapas ?? []) {
-    if (e.subprocessoId && (await contemProcesso(e.subprocessoId, alvoId, visitados))) return true;
+    });
+    const proximos = new Set<string>();
+    for (const p of processos) {
+      for (const e of p.versoes[0]?.etapas ?? []) {
+        if (e.subprocessoId && !visitados.has(e.subprocessoId)) proximos.add(e.subprocessoId);
+      }
+    }
+    nivel = [...proximos];
   }
   return false;
 }
