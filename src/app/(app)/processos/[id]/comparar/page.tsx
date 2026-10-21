@@ -4,6 +4,7 @@ import { exigirUsuario } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { estiloSetor } from "@/lib/cores";
 import { dataHora, normalizar } from "@/lib/formatos";
+import { TIPO_IMAGEM } from "@/lib/imagens";
 import { podeVer } from "@/lib/permissoes";
 import { mini } from "@/lib/processos";
 import type { SetorMini } from "@/lib/tipos";
@@ -36,7 +37,7 @@ async function carregarVersao(processoId: string, numero: number) {
     where: { processoId_numero: { processoId, numero } },
     include: {
       autor: { select: { nome: true } },
-      anexos: { select: { nome: true, etapaId: true } },
+      anexos: { where: { tipo: { not: TIPO_IMAGEM } }, select: { nome: true, etapaId: true } },
       etapas: {
         orderBy: { ordem: "asc" },
         include: {

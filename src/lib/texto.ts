@@ -3,6 +3,7 @@
 export function previaTexto(md: string, max = 160) {
   const limpo = md
     .replace(/```[\s\S]*?```/g, " ")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
     .replace(/\[[ xX]\]\s*/g, "")
     .replace(/[#>*_`~|]/g, "")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")

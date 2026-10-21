@@ -171,6 +171,13 @@ const ICONES = {
     </>
   ),
   bandeira: <path d="M5 21V4h13l-2.5 4.5L18 13H5" />,
+  imagem: (
+    <>
+      <path d="M3 5h18v14H3z" />
+      <path d="m3 16 5-5 4 4 3-3 6 6" />
+      <circle cx="16" cy="9" r="1.5" />
+    </>
+  ),
   ferramenta: (
     <>
       <path d="M7 7h10v10H7z" />

@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { exigirUsuario } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { TIPO_IMAGEM } from "@/lib/imagens";
 import { podeEditar } from "@/lib/permissoes";
 import { listarSetores, resumosPorIds } from "@/lib/processos";
 import { EditorProcesso, type EtapaEd } from "@/components/editor/EditorProcesso";
@@ -20,7 +21,7 @@ export default async function PaginaEditar({ params }: { params: Promise<{ id: s
         take: 1,
         include: {
           etapas: { orderBy: { ordem: "asc" }, include: { galhos: { orderBy: { ordem: "asc" } } } },
-          anexos: { orderBy: { criadoEm: "asc" } },
+          anexos: { where: { tipo: { not: TIPO_IMAGEM } }, orderBy: { criadoEm: "asc" } },
         },
       },
     },

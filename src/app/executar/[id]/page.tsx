@@ -19,6 +19,7 @@ export default async function PaginaExecutar({ params }: { params: Promise<{ id:
       codigo={dados.processo.codigo}
       titulo={dados.versao.titulo}
       versao={dados.versao.numero}
+      instrucoes={dados.versao.instrucoes}
       etapas={dados.etapas}
     />
   );

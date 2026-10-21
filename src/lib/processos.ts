@@ -1,6 +1,7 @@
 // Consultas de leitura dos processos, já filtradas pelas permissões de quem acessa.
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
+import { TIPO_IMAGEM } from "./imagens";
 import { filtroVisiveis, podeVer, type QuemAcessa } from "./permissoes";
 import {
   PROFUNDIDADE_MAXIMA,
@@ -109,7 +110,7 @@ const includeEtapas = {
   orderBy: { ordem: "asc" },
   include: {
     setor: { select: selectSetor },
-    anexos: { orderBy: { criadoEm: "asc" } },
+    anexos: { where: { tipo: { not: TIPO_IMAGEM } }, orderBy: { criadoEm: "asc" } },
     galhos: { select: { id: true, titulo: true, descricao: true, ordem: true } },
   },
 } satisfies Prisma.Versao$etapasArgs;
@@ -185,7 +186,7 @@ export async function carregarProcesso(u: QuemAcessa, id: string, numeroVersao?:
     include: {
       autor: { select: { id: true, nome: true } },
       etapas: includeEtapas,
-      anexos: { where: { etapaId: null }, orderBy: { criadoEm: "asc" } },
+      anexos: { where: { etapaId: null, tipo: { not: TIPO_IMAGEM } }, orderBy: { criadoEm: "asc" } },
     },
   });
   if (!versao) return null;

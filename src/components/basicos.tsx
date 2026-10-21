@@ -5,8 +5,10 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { estiloSetor } from "@/lib/cores";
 import { iniciais } from "@/lib/formatos";
+import { chaveDaUrl } from "@/lib/imagens";
 import type { ProcessoResumo, SetorMini, Visibilidade } from "@/lib/tipos";
 import { Icone } from "./Icone";
+import { ImagemPrint } from "./ImagemPrint";
 
 export function ChipSetor({ setor, link = false }: { setor: Pick<SetorMini, "nome" | "cor" | "slug">; link?: boolean }) {
   if (link) {
@@ -113,7 +115,14 @@ export function Markdown({ texto }: { texto: string }) {
     <div className="md">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
-        components={{ a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noreferrer noopener" /> }}
+        components={{
+          a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noreferrer noopener" />,
+          // Só prints guardados na Central; imagem de outro endereço não é carregada.
+          img: ({ src, alt }) => {
+            const chave = chaveDaUrl(src);
+            return chave ? <ImagemPrint chave={chave} legenda={alt ?? ""} /> : <span className="suave">[imagem externa não exibida]</span>;
+          },
+        }}
       >
         {texto}
       </ReactMarkdown>

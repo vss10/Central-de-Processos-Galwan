@@ -141,6 +141,50 @@ describe("auditoria da administração", () => {
   });
 });
 
+describe("prints no texto", () => {
+  const chave = "c".repeat(32);
+  const comPrint = (k: string) => [
+    { chave: "e1", tipo: "TAREFA" as const, titulo: "Anexar a ficha", descricao: `Clique em Anexar:\n![Botão Anexar](/api/imagens/${k})`, responsavel: "", prazo: "", ferramentas: "", setorId: null, subprocessoId: null, galhoChave: null, galhos: [] },
+  ];
+  const prints = (versaoId: string) => m.db.anexo.count({ where: { versaoId, tipo: "IMAGEM", arquivo: chave } });
+
+  it("o print enviado vira anexo da versão, fora da lista de anexos, e passa para a versão seguinte", async () => {
+    atual = ana;
+    await m.db.upload.create({ data: { chave, nome: "print.png", mime: "image/png", tamanho: 1000, usuarioId: ana.id } });
+    const r = await m.salvarProcesso(entrada({ titulo: "Com print", etapas: comPrint(chave) }));
+    expect(r.ok).toBe(true);
+    const id = r.ok ? r.id : "";
+    const v1 = await m.db.versao.findFirstOrThrow({ where: { processoId: id, numero: 1 } });
+    expect(await prints(v1.id)).toBe(1);
+
+    const { carregarProcesso } = await import("@/lib/processos");
+    const lido = await carregarProcesso(ana, id);
+    if (!lido || lido.proibido) throw new Error("processo não carregado");
+    expect([lido.anexosGerais.length, lido.etapas[0].anexos.length]).toEqual([0, 0]);
+
+    // Bruno não enviou o arquivo, mas o print já é deste processo.
+    atual = bruno;
+    const v2 = await m.salvarProcesso(entrada({ processoId: id, versaoBase: 1, mudancas: "ajuste", etapas: comPrint(chave) }));
+    expect(v2.ok).toBe(true);
+    const versao2 = await m.db.versao.findFirstOrThrow({ where: { processoId: id, numero: 2 } });
+    expect(await prints(versao2.id)).toBe(1);
+  });
+
+  it("recusa print que a pessoa não enviou e que não é do processo", async () => {
+    atual = bruno;
+    const r = await m.salvarProcesso(entrada({ etapas: comPrint("d".repeat(32)) }));
+    expect(r).toEqual({ ok: false, erro: expect.stringContaining("prints do texto não foi encontrado") });
+  });
+
+  it("recusa arquivo que não é imagem citado como print", async () => {
+    atual = ana;
+    const pdf = "e".repeat(32);
+    await m.db.upload.create({ data: { chave: pdf, nome: "contrato.pdf", mime: "application/pdf", tamanho: 1000, usuarioId: ana.id } });
+    const r = await m.salvarProcesso(entrada({ etapas: comPrint(pdf) }));
+    expect(r.ok).toBe(false);
+  });
+});
+
 describe("bifurcação ao salvar", () => {
   const etapa = (chave: string, extra: Partial<ProcessoEntrada["etapas"][number]> = {}): ProcessoEntrada["etapas"][number] => ({
     chave,

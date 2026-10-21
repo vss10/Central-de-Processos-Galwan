@@ -5,6 +5,7 @@ import { percursoSetores, type Passo } from "@/lib/arvore";
 import { estiloSetor } from "@/lib/cores";
 import type { NoEtapa } from "@/lib/tipos";
 import { listaFerramentas, previaTexto } from "@/lib/texto";
+import { contarPrints } from "@/lib/imagens";
 import { Icone } from "../Icone";
 import { ChipSetor } from "../basicos";
 
@@ -24,6 +25,7 @@ export function CaixaEtapa({
   bloqueado?: Passo["bloqueado"];
 }) {
   const ferramentas = listaFerramentas(no.ferramentas);
+  const prints = contarPrints(no.descricao);
   return (
     <button
       type="button"
@@ -57,7 +59,7 @@ export function CaixaEtapa({
       )}
       {!compacta && no.descricao && <div className="caixa-desc">{previaTexto(no.descricao)}</div>}
       {compacta && no.responsavel && <div className="suave">{no.responsavel}</div>}
-      {(ferramentas.length > 0 || no.anexos.length > 0) && (
+      {(ferramentas.length > 0 || no.anexos.length > 0 || prints > 0) && (
         <div className="caixa-rodape">
           {ferramentas.slice(0, compacta ? 1 : 4).map((f) => (
             <span key={f} className="ferramenta">
@@ -68,6 +70,11 @@ export function CaixaEtapa({
           {no.anexos.length > 0 && (
             <span className="anexo-contagem">
               <Icone nome="arquivo" tamanho={14} /> {no.anexos.length}
+            </span>
+          )}
+          {prints > 0 && (
+            <span className="anexo-contagem" title={`${prints} ${prints === 1 ? "print" : "prints"} nas instruções`}>
+              <Icone nome="imagem" tamanho={14} /> {prints}
             </span>
           )}
         </div>

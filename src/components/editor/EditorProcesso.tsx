@@ -23,6 +23,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { salvarProcesso } from "@/lib/acoes/processos";
 import { LETRAS } from "@/lib/arvore";
 import { estiloSetor } from "@/lib/cores";
+import { MARCADOR_ENVIO } from "@/lib/imagens";
 import type { EtapaEntrada, GalhoEntrada, SetorMini } from "@/lib/tipos";
 import { Icone } from "../Icone";
 import { ChipSetor, MiniBlocos } from "../basicos";
@@ -264,6 +265,7 @@ export function EditorProcesso({ processoId, codigo, numeroVersao, setores, pode
       return setErro(galho ? `Dê um título à etapa ${n} do caminho "${galho.titulo}".` : `Dê um título à etapa ${n}.`);
     }
     if (dados.anexos.some((a) => a.enviando)) return setErro("Aguarde o envio dos arquivos terminar.");
+    if (JSON.stringify(dados).includes(MARCADOR_ENVIO)) return setErro("Aguarde o envio dos prints terminar.");
     if (dados.anexos.some((a) => a.erro)) return setErro("Remova os anexos que falharam no envio antes de salvar.");
     if (!novo && dados.mudancas.trim().length < 3) {
       document.getElementById("mudancas")?.focus();

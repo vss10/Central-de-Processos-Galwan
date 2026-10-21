@@ -7,6 +7,7 @@ import { db } from "../db";
 import { exigirUsuario } from "../auth";
 import { podeEditar, podeVer } from "../permissoes";
 import { contemProcesso } from "../processos";
+import { MIMES_IMAGEM, TAMANHO_MAXIMO_IMAGEM, TIPO_IMAGEM, chavesCitadas } from "../imagens";
 import type { ProcessoEntrada, Resultado } from "../tipos";
 
 const texto = (max: number) => z.string().trim().max(max);
@@ -172,6 +173,30 @@ export async function salvarProcesso(bruto: ProcessoEntrada): Promise<Resultado<
     if (!upload && !jaVinculado) return { ok: false, erro: `O arquivo de "${a.nome}" não foi encontrado.` };
   }
 
+  // Prints colados no texto: mesma regra dos anexos — enviados por quem salva ou já deste processo.
+  const textos = [
+    e.objetivo,
+    e.gatilho,
+    e.resultado,
+    e.instrucoes,
+    ...e.etapas.flatMap((et) => [et.descricao, ...et.galhos.map((g) => g.descricao)]),
+  ];
+  const prints: { chave: string; nome: string; mime: string; tamanho: number | null }[] = [];
+  for (const chave of chavesCitadas(textos)) {
+    const upload = await db.upload.findFirst({ where: { chave, usuarioId: u.id } });
+    const anterior =
+      !upload && e.processoId
+        ? await db.anexo.findFirst({ where: { arquivo: chave, tipo: TIPO_IMAGEM, versao: { processoId: e.processoId } } })
+        : null;
+    const mime = upload?.mime ?? anterior?.mime ?? "";
+    const tamanho = upload?.tamanho ?? anterior?.tamanho ?? null;
+    if ((!upload && !anterior) || !MIMES_IMAGEM.includes(mime)) {
+      return { ok: false, erro: "Um dos prints do texto não foi encontrado. Cole a imagem de novo e salve." };
+    }
+    if ((tamanho ?? 0) > TAMANHO_MAXIMO_IMAGEM) return { ok: false, erro: "Um dos prints passa de 10 MB." };
+    prints.push({ chave, nome: upload?.nome ?? anterior?.arquivoNome ?? "print", mime, tamanho });
+  }
+
   const gravar = () => db.$transaction(async (tx) => {
     let processoId: string;
     let numero: number;
@@ -262,6 +287,21 @@ export async function salvarProcesso(bruto: ProcessoEntrada): Promise<Resultado<
           mime: a.arquivo ? a.mime : null,
           tamanho: a.arquivo ? a.tamanho : null,
           url: a.url || null,
+          enviadoPorId: u.id,
+        })),
+      });
+    }
+
+    if (prints.length) {
+      await tx.anexo.createMany({
+        data: prints.map((p) => ({
+          versaoId: versao.id,
+          tipo: TIPO_IMAGEM,
+          nome: "Print",
+          arquivo: p.chave,
+          arquivoNome: p.nome,
+          mime: p.mime,
+          tamanho: p.tamanho,
           enviadoPorId: u.id,
         })),
       });

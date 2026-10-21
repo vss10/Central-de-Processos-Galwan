@@ -6,18 +6,18 @@ import { achatar, type Escolhas, type Passo } from "@/lib/arvore";
 import { estiloSetor } from "@/lib/cores";
 import type { NoEtapa } from "@/lib/tipos";
 import { Icone } from "../Icone";
-import { ChipSetor } from "../basicos";
+import { ChipSetor, Markdown } from "../basicos";
 import { atalhoPermitido } from "../useCamada";
 import { CaminhoSub, DetalheEtapa, temContexto } from "./GavetaEtapa";
 import { Percurso } from "./pecas";
 
-type Props = { processoId: string; codigo: string; titulo: string; versao: number; etapas: NoEtapa[] };
+type Props = { processoId: string; codigo: string; titulo: string; versao: number; instrucoes: string; etapas: NoEtapa[] };
 
 // Identifica a etapa pelo lugar e pelo registro: se um subprocesso encaixado mudar, as marcações
 // antigas deixam de valer em vez de apontar para outra etapa.
 const marca = (p: Passo) => `${p.numeracao}:${p.no.id}`;
 
-export function Executor({ processoId, codigo, titulo, versao, etapas }: Props) {
+export function Executor({ processoId, codigo, titulo, versao, instrucoes, etapas }: Props) {
   const chave = `galwan:execucao:${processoId}:v${versao}`;
   // Caminho escolhido em cada bifurcação. Até a escolha, a lista de passos termina na bifurcação.
   const [escolhas, setEscolhas] = useState<Escolhas>({});
@@ -28,6 +28,7 @@ export function Executor({ processoId, codigo, titulo, versao, etapas }: Props) 
   const [final, setFinal] = useState(false);
   const [carregado, setCarregado] = useState(false);
   const [confirmarRecomeco, setConfirmarRecomeco] = useState(false);
+  const [verInstrucoes, setVerInstrucoes] = useState(true);
 
   // progresso fica salvo neste navegador
   useEffect(() => {
@@ -259,6 +260,21 @@ export function Executor({ processoId, codigo, titulo, versao, etapas }: Props) 
             </div>
             <Percurso passos={passos} atual={final ? undefined : atual} />
           </div>
+
+          {instrucoes.trim() && (
+            <section className="exec-instrucoes">
+              <button type="button" className="exec-instrucoes-cabeca" aria-expanded={verInstrucoes} onClick={() => setVerInstrucoes((v) => !v)}>
+                <Icone nome="documento" tamanho={16} />
+                <span>Instruções gerais do processo</span>
+                <Icone nome={verInstrucoes ? "chevron-cima" : "chevron-baixo"} tamanho={16} />
+              </button>
+              {verInstrucoes && (
+                <div className="exec-instrucoes-corpo">
+                  <Markdown texto={instrucoes} />
+                </div>
+              )}
+            </section>
+          )}
 
           {final ? (
             <article className="exec-cartao exec-final" style={estiloSetor("#21ab73")}>
