@@ -37,7 +37,9 @@ export function Shell({ usuario, setores, children }: Props) {
 
   const ativo = (href: string) => {
     if (href === "/") return caminho === "/";
-    if (href === "/processos") return caminho.startsWith("/processos") && caminho !== "/processos/novo";
+    if (href === "/processos") {
+      return caminho.startsWith("/processos") && caminho !== "/processos/novo" && !caminho.startsWith("/processos/importar");
+    }
     return caminho.startsWith(href);
   };
   const item = (href: string, icone: NomeIcone, rotulo: string) => (
@@ -63,6 +65,7 @@ export function Shell({ usuario, setores, children }: Props) {
           {item("/", "inicio", "Início")}
           {item("/processos", "processos", "Todos os processos")}
           {item("/processos/novo", "mais", "Documentar processo")}
+          {item("/processos/importar", "importar", "Importar processo")}
 
           <div className="nav-grupo">Setores</div>
           {setores.map((s) => (

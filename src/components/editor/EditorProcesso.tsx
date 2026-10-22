@@ -81,6 +81,8 @@ type Props = {
   setores: SetorMini[];
   podeEscolherSetor: boolean;
   inicial: DadosEditor;
+  // Veio de um arquivo de importação: nada está salvo ainda, então sair pede confirmação.
+  importacao?: { origem: string; avisos: string[] };
 };
 
 // Um erro de validação aponta para o campo (`campo` é o id dele); sem campo, fica só na barra.
@@ -156,14 +158,14 @@ function focarBloco(chave: string) {
   (raiz?.querySelector<HTMLElement>(".bloco-cabeca .input") ?? raiz?.querySelector<HTMLElement>(".bloco-alca"))?.focus();
 }
 
-export function EditorProcesso({ processoId, codigo, numeroVersao, setores, podeEscolherSetor, inicial }: Props) {
+export function EditorProcesso({ processoId, codigo, numeroVersao, setores, podeEscolherSetor, inicial, importacao }: Props) {
   const router = useRouter();
   const [dados, setDados] = useState<DadosEditor>(inicial);
   const [abertas, setAbertas] = useState<Set<string>>(() => new Set());
   const [escolhendo, setEscolhendo] = useState<{ trocar: string | null; galho: string | null; posicao?: number } | null>(null);
   const [inserindo, setInserindo] = useState<{ lugar: string | null; posicao: number } | null>(null);
   const [erro, setErro] = useState<Erro | null>(null);
-  const [alterado, setAlterado] = useState(false);
+  const [alterado, setAlterado] = useState(Boolean(importacao));
   const [removida, setRemovida] = useState<Removida | null>(null);
   // Etapa que acabou de mudar de lugar: o fundo pisca uma vez para o olho acompanhar.
   const [movida, setMovida] = useState<string | null>(null);
@@ -652,6 +654,25 @@ export function EditorProcesso({ processoId, codigo, numeroVersao, setores, pode
             : "A versão atual fica guardada no histórico. Ajuste o que mudou na forma de fazer e conte o motivo da mudança."
         }
       />
+
+      {importacao && (
+        <div className="aviso atencao editor-importado" role="status">
+          <Icone nome="importar" tamanho={18} />
+          <div>
+            <p>
+              Processo importado de <b>{importacao.origem}</b>. Revise as etapas e clique em <b>Salvar processo</b>: até lá, nada
+              foi gravado. Este rascunho fica disponível por 24 horas.
+            </p>
+            {importacao.avisos.length > 0 && (
+              <ul>
+                {importacao.avisos.map((a) => (
+                  <li key={a}>{a}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="editor">
         <div>

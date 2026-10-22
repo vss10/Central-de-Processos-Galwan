@@ -63,6 +63,13 @@ const ICONES = {
       <path d="M14 3v4h4" />
     </>
   ),
+  importar: (
+    <>
+      <path d="M12 3v11" />
+      <path d="m7.5 9.5 4.5 4.5 4.5-4.5" />
+      <path d="M4 15v5h16v-5" />
+    </>
+  ),
   documento: (
     <>
       <path d="M5 3h14v18H5z" />
