@@ -1,23 +1,48 @@
 import type { CSSProperties } from "react";
 
-// Paleta das "caixinhas" de setor. Começa pelas cores institucionais e auxiliares do
-// design system Galwan e estende com tons de mesma luminosidade para distinguir setores.
-// As cores aparecem como faixa, marcador e fundo suave — o texto continua em azul-institucional.
+// Paleta das cores de setor. Fica de fora quem já é cor de interface (azul-institucional do
+// texto e dos botões, azul-profundo e vermelho-institucional dos fios): um setor com essas cores
+// se confundiria com a própria tela. As cores aparecem como faixa, marcador e fundo suave.
 export const PALETA_SETORES = [
-  { nome: "Azul institucional", cor: "#1c3b66" },
   { nome: "Azul claro", cor: "#29a3d9" },
   { nome: "Verde", cor: "#21ab73" },
-  { nome: "Vermelho institucional", cor: "#a90a12" },
   { nome: "Âmbar", cor: "#d98a14" },
+  { nome: "Azul aço", cor: "#4a6fa5" },
   { nome: "Violeta", cor: "#6e4fa8" },
   { nome: "Petróleo", cor: "#0f8088" },
   { nome: "Bronze", cor: "#9a6b2f" },
   { nome: "Ardósia", cor: "#5b6b7f" },
-  { nome: "Azul profundo", cor: "#002142" },
   { nome: "Magenta", cor: "#b83f7a" },
-  { nome: "Oliva", cor: "#6f8a2a" },
+  { nome: "Oliva", cor: "#5f7724" },
 ] as const;
 
+const HEX = /^#[0-9a-f]{6}$/i;
+
+// Luminância relativa da WCAG 2.
+function canal(cor: string, i: number) {
+  const v = parseInt(cor.slice(1 + i * 2, 3 + i * 2), 16) / 255;
+  return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+}
+
+function luminancia(cor: string) {
+  return 0.2126 * canal(cor, 0) + 0.7152 * canal(cor, 1) + 0.0722 * canal(cor, 2);
+}
+
+const LUMINANCIA_AZUL_PROFUNDO = luminancia("#002142");
+
+// Texto ou ícone pintado sobre a cor cheia do setor: o que contrastar mais entre branco e
+// azul-profundo (sobre o verde, azul-profundo, como o design system pede). Comparar os dois, e não
+// só testar se o branco chega a 4,5:1, acerta também as cores de meio-tom cadastradas no admin,
+// em que nenhum dos dois chega lá.
+export function textoSobre(cor: string) {
+  const l = luminancia(cor);
+  const comBranco = 1.05 / (l + 0.05);
+  const comAzulProfundo = (l + 0.05) / (LUMINANCIA_AZUL_PROFUNDO + 0.05);
+  return comBranco >= comAzulProfundo ? "var(--branco)" : "var(--azul-profundo)";
+}
+
 export function estiloSetor(cor: string): CSSProperties {
-  return { ["--c" as string]: cor } as CSSProperties;
+  // Cor que já vem como variável CSS (ex.: var(--verde)) não tem como ser medida aqui.
+  if (!HEX.test(cor)) return { ["--c" as string]: cor } as CSSProperties;
+  return { ["--c" as string]: cor, ["--c-texto" as string]: textoSobre(cor) } as CSSProperties;
 }

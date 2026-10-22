@@ -161,4 +161,23 @@ describe("passos e percurso entre setores", () => {
       ["COM", 1],
     ]);
   });
+
+  it("cada trecho sabe onde começa e termina, e o subprocesso restrito não conta como etapa conhecida", () => {
+    const acervo: Acervo = {
+      processos: new Map([
+        ["fin1", proc("fin1", FIN, 1, { visibilidade: "PUBLICO" })],
+        ["jur1", proc("jur1", JUR, 1)],
+      ]),
+      versoes: new Map([
+        [chaveVersao("fin1", 1), [tarefa("cobrar"), tarefa("conferir")]],
+        [chaveVersao("jur1", 1), [tarefa("minuta")]],
+      ]),
+    };
+    const nos = montarNos(membroCom, [tarefa("vender"), encaixe("jur1", 1), encaixe("fin1", 1)], COM, ["raiz"], "vigente", acervo);
+    expect(percursoSetores(achatar(nos))).toEqual([
+      { setor: COM, passos: 1, inicio: 0, primeira: "1", ultima: "1", restritos: 0 },
+      { setor: JUR, passos: 1, inicio: 1, primeira: "2", ultima: "2", restritos: 1 },
+      { setor: FIN, passos: 2, inicio: 2, primeira: "3.1", ultima: "3.2", restritos: 0 },
+    ]);
+  });
 });

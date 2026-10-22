@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dividir, inserirEm, juntar, limparLegenda, normalizar, type Bloco } from "@/lib/blocos";
+import { dividir, inserirEm, juntar, limparLegenda, normalizar, semPrintPendente, type Bloco } from "@/lib/blocos";
 
 const A = "a".repeat(32);
 const B = "b".repeat(32);
@@ -62,6 +62,42 @@ describe("remover print e legenda", () => {
     const bs = dividir(`antes\n![](/api/imagens/${A})\ndepois`, novoId);
     const sem = normalizar(bs.filter((b) => b.tipo !== "print"), novoId);
     expect(forma(sem)).toEqual(["t:antes\ndepois"]);
+  });
+
+  it("print removido sai do texto salvo, mas fica no lugar para desfazer", () => {
+    const bs = dividir(`antes\n![x](/api/imagens/${A})\ndepois`, novoId);
+    const removido = bs.map((b) => (b.tipo === "print" ? { ...b, tipo: "removido" as const } : b));
+    expect(juntar(removido)).toBe("antes\ndepois");
+    expect(normalizar(removido, novoId).map((b) => b.tipo)).toEqual(["texto", "removido", "texto"]);
+    const desfeito = removido.map((b) => (b.tipo === "removido" ? { ...b, tipo: "print" as const } : b));
+    expect(juntar(desfeito)).toBe(`antes\n![x](/api/imagens/${A})\ndepois`);
+  });
+
+  it("print que falhou ao subir vira um marcador que impede salvar", () => {
+    const [t] = dividir("", novoId);
+    const bs = inserirEm([t], t.id, 0, [{ id: "f1", tipo: "falhou", previa: "blob:...", erro: "Sem conexão." }], novoId);
+    expect(juntar(bs)).toContain("(print não enviado f1");
+  });
+
+  it("marcador de print pendente que volta ao editor sem a prévia sai do texto, sem virar texto cru", () => {
+    const [t] = dividir("antes\ndepois", novoId);
+    const pendentes = inserirEm(
+      inserirEm([t], t.id, "antes\n".length, [{ id: "f1", tipo: "falhou", previa: "blob:...", erro: "Sem conexão." }], novoId),
+      t.id,
+      0,
+      [{ id: "e1", tipo: "enviando", previa: "blob:..." }],
+      novoId,
+    );
+    const salvo = juntar(pendentes);
+    expect(salvo).toContain("(print não enviado f1");
+    expect(salvo).toContain("(enviando print e1");
+    expect(semPrintPendente(salvo)).toBe("antes\ndepois");
+    expect(forma(dividir(salvo, novoId))).toEqual(["t:antes\ndepois"]);
+  });
+
+  it("texto que só cita o marcador no meio da linha continua como está", () => {
+    const md = "Se aparecer (print não enviado …), tente de novo.";
+    expect(semPrintPendente(md)).toBe(md);
   });
 
   it("legenda não pode quebrar a sintaxe", () => {

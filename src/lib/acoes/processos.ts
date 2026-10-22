@@ -115,7 +115,7 @@ export async function salvarProcesso(bruto: ProcessoEntrada): Promise<Resultado<
   for (const et of e.etapas) {
     if (et.tipo !== "DECISAO") continue;
     const nome = et.titulo || "sem título";
-    if (et.galhoChave) return { ok: false, erro: `A bifurcação "${nome}" está dentro de um galho — isso não é permitido.` };
+    if (et.galhoChave) return { ok: false, erro: `A bifurcação "${nome}" está dentro de um caminho de outra bifurcação, e isso não é permitido.` };
     if (et.titulo.length < 2) return { ok: false, erro: "Toda bifurcação precisa de uma pergunta ou critério (ex.: \"Tipo de condômino\")." };
     if (et.galhos.length < 2) return { ok: false, erro: `A bifurcação "${nome}" precisa de pelo menos dois caminhos.` };
     for (const [j, g] of et.galhos.entries()) {
@@ -136,15 +136,15 @@ export async function salvarProcesso(bruto: ProcessoEntrada): Promise<Resultado<
     if (et.setorId && !setoresValidos.has(et.setorId)) return { ok: false, erro: `${etapaN}: setor inválido.` };
     if (et.tipo === "TAREFA" && et.titulo.length < 2) return { ok: false, erro: `${etapaN}: dê um título.` };
     if (et.tipo === "SUBPROCESSO") {
-      if (!et.subprocessoId) return { ok: false, erro: `${etapaN}: escolha o processo a encaixar.` };
+      if (!et.subprocessoId) return { ok: false, erro: `${etapaN}: escolha o subprocesso a encaixar.` };
       if (et.subprocessoId === e.processoId) return { ok: false, erro: "Um processo não pode conter ele mesmo." };
       const sub = await db.processo.findUnique({
         where: { id: et.subprocessoId },
         include: { compartilhamentos: { select: { setorId: true } } },
       });
-      if (!sub) return { ok: false, erro: `${etapaN}: o processo encaixado não existe mais.` };
+      if (!sub) return { ok: false, erro: `${etapaN}: o subprocesso não existe mais.` };
       if (!podeVer(u, sub) && !subsAnteriores.has(sub.id)) {
-        return { ok: false, erro: `${etapaN}: você não tem acesso ao processo encaixado.` };
+        return { ok: false, erro: `${etapaN}: você não tem acesso a este subprocesso.` };
       }
       if (e.processoId && (await contemProcesso(sub.id, e.processoId))) {
         return {
@@ -381,7 +381,7 @@ export async function atualizarAcesso(
         usuarioId: u.id,
         descricao:
           visibilidade === "PUBLICO"
-            ? "tornou o processo público para toda a Galwan"
+            ? "abriu o processo para toda a Galwan"
             : alvo.length
               ? `compartilhou com ${alvo.map((s) => s.nome).join(", ")}`
               : `restringiu o acesso ao setor ${p.setor.nome}`,

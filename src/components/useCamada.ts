@@ -45,7 +45,7 @@ export function useCamada(
         return;
       }
       if (e.key !== "Tab") return;
-      const itens = [...raiz.querySelectorAll<HTMLElement>(FOCAVEIS)].filter((el) => el.offsetParent !== null);
+      const itens = [...raiz.querySelectorAll<HTMLElement>(FOCAVEIS)].filter((el) => el.offsetParent !== null && el.tabIndex >= 0);
       if (!itens.length) return e.preventDefault();
       const [inicio, fim] = [itens[0], itens[itens.length - 1]];
       const dentro = raiz.contains(document.activeElement);
@@ -67,6 +67,21 @@ export function useCamada(
       if (anterior?.isConnected) anterior.focus();
     };
   }, [ref, focoInicial, travarRolagem]);
+}
+
+// Para uma camada que já existe na página e só abre e fecha (o menu lateral do celular): o foco
+// fica preso nela enquanto este componente estiver montado.
+export function PrenderFoco({
+  alvo,
+  aoFechar,
+  focoInicial,
+}: {
+  alvo: RefObject<HTMLElement | null>;
+  aoFechar: () => void;
+  focoInicial?: string;
+}) {
+  useCamada(alvo, aoFechar, { focoInicial });
+  return null;
 }
 
 // Atalhos de página (setas para trocar de etapa etc.) não devem agir enquanto a pessoa

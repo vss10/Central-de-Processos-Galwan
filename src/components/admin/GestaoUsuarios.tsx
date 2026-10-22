@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { atualizarUsuario, criarUsuario, desativarUsuario, reativarUsuario, redefinirSenha } from "@/lib/acoes/admin";
 import { relativo, normalizar } from "@/lib/formatos";
-import { ROTULO_PAPEL, type Papel, type SetorMini } from "@/lib/tipos";
+import { DESCRICAO_PAPEL, ROTULO_PAPEL, type Papel, type SetorMini } from "@/lib/tipos";
 import { Icone } from "../Icone";
 import { Avatar, ChipSetor } from "../basicos";
 import { Modal } from "../Modal";
@@ -98,10 +98,9 @@ export function GestaoUsuarios({ usuarios, setores, adminId }: { usuarios: Pesso
 
   return (
     <>
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 16 }}>
+      <div className="barra-filtro">
         <input
           className="input"
-          style={{ flex: "1 1 300px" }}
           placeholder="Buscar por nome, e-mail, setor ou cargo…"
           aria-label="Buscar pessoas"
           value={termo}
@@ -130,8 +129,8 @@ export function GestaoUsuarios({ usuarios, setores, adminId }: { usuarios: Pesso
                 <td>
                   <div className="pessoa">
                     <Avatar nome={u.nome} />
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 600 }}>
+                    <div className="pessoa-texto">
+                      <div className="pessoa-titulo">
                         {u.nome} {!u.ativo && <span className="selo arquivado">Inativo</span>}
                       </div>
                       <div className="suave">
@@ -148,26 +147,26 @@ export function GestaoUsuarios({ usuarios, setores, adminId }: { usuarios: Pesso
                 <td>{u.processos}</td>
                 <td className="suave">{u.ultimoAcesso ? relativo(u.ultimoAcesso) : "nunca"}</td>
                 <td>
-                  <div className="grupo-botoes" style={{ justifyContent: "flex-end", flexWrap: "nowrap" }}>
+                  <div className="grupo-botoes acoes-linha">
                     <button type="button" className="btn btn-fantasma btn-sm" onClick={() => abrirEdicao(u)}>
                       <Icone nome="editar" tamanho={15} /> Editar
                     </button>
                     {u.ativo && (
                       <button type="button" className="btn btn-fantasma btn-sm" onClick={() => resetar(u)} disabled={pendente}>
-                        Nova senha
+                        Gerar senha provisória
                       </button>
                     )}
                     {u.ativo && u.id !== adminId && (
                       <button
                         type="button"
-                        className="btn btn-perigo btn-sm"
+                        className="btn btn-fantasma btn-perigo-discreto btn-sm"
                         onClick={() => {
                           setErro(null);
                           setNovoResponsavel("");
                           setDesligando(u);
                         }}
                       >
-                        Desativar
+                        Desativar acesso
                       </button>
                     )}
                     {!u.ativo && (
@@ -198,7 +197,7 @@ export function GestaoUsuarios({ usuarios, setores, adminId }: { usuarios: Pesso
             </>
           }
         >
-          <div className="pilha" style={{ gap: 14 }}>
+          <div className="pilha compacta">
             {erro && (
               <div className="aviso erro">
                 <Icone nome="alerta" /> {erro}
@@ -239,8 +238,7 @@ export function GestaoUsuarios({ usuarios, setores, adminId }: { usuarios: Pesso
               <input id="u-cargo" className="input" value={f.cargo} onChange={(e) => mudar({ cargo: e.target.value })} placeholder="Opcional" />
             </div>
             <p className="suave">
-              <b>Membro</b> vê e documenta processos do setor. <b>Gestor</b> também edita qualquer processo do setor e
-              controla o acesso. <b>Administrador</b> gerencia tudo.
+              <DescricaoPapeis />
             </p>
           </div>
         </Modal>
@@ -261,7 +259,7 @@ export function GestaoUsuarios({ usuarios, setores, adminId }: { usuarios: Pesso
             </>
           }
         >
-          <div className="pilha" style={{ gap: 14 }}>
+          <div className="pilha compacta">
             {erro && (
               <div className="aviso erro">
                 <Icone nome="alerta" /> {erro}
@@ -274,7 +272,9 @@ export function GestaoUsuarios({ usuarios, setores, adminId }: { usuarios: Pesso
             {desligando.processos > 0 && (
               <div className="campo">
                 <label htmlFor="novo-resp">
-                  Quem assume os {desligando.processos} processo(s) sob responsabilidade dela?
+                  {desligando.processos === 1
+                    ? "Quem assume o processo sob responsabilidade dela?"
+                    : `Quem assume os ${desligando.processos} processos sob responsabilidade dela?`}
                 </label>
                 <select id="novo-resp" className="select" value={novoResponsavel} onChange={(e) => setNovoResponsavel(e.target.value)}>
                   <option value="">Escolha uma pessoa…</option>
@@ -302,18 +302,17 @@ export function GestaoUsuarios({ usuarios, setores, adminId }: { usuarios: Pesso
             </button>
           }
         >
-          <div className="pilha" style={{ gap: 12 }}>
+          <div className="pilha compacta">
             <p>
               Envie estes dados para <b>{senha.nome}</b> por um canal seguro. No primeiro acesso a pessoa define a própria
               senha. Esta senha não será mostrada de novo.
             </p>
-            <div className="cartao cartao-corpo" style={{ fontSize: 16 }}>
+            <div className="cartao cartao-corpo senha-provisoria">
               <div>
                 <span className="rotulo">Login</span> <b>{senha.email}</b>
               </div>
-              <div style={{ marginTop: 6 }}>
-                <span className="rotulo">Senha</span>{" "}
-                <code style={{ fontSize: 18, fontWeight: 700, letterSpacing: "0.06em" }}>{senha.senha}</code>
+              <div>
+                <span className="rotulo">Senha</span> <code>{senha.senha}</code>
               </div>
             </div>
             <button
@@ -326,6 +325,20 @@ export function GestaoUsuarios({ usuarios, setores, adminId }: { usuarios: Pesso
           </div>
         </Modal>
       )}
+    </>
+  );
+}
+
+// Uma frase por papel, com o nome em negrito, na ordem do seletor. A mesma na página e no cadastro.
+export function DescricaoPapeis() {
+  return (
+    <>
+      {(["MEMBRO", "GESTOR", "ADMIN"] as Papel[]).map((p, i) => (
+        <span key={p}>
+          {i > 0 && " "}
+          <b>{ROTULO_PAPEL[p]}</b> {DESCRICAO_PAPEL[p]}
+        </span>
+      ))}
     </>
   );
 }

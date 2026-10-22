@@ -1,8 +1,18 @@
 /* Central de Processos Galwan — base visual.
    Tokens do design system "Galwan - Design System": azul-institucional dominante,
-   vermelho-institucional só como fio/marcador, Titillium Web, cantos retos. */
+   vermelho-institucional só como fio/marcador, Titillium Web, cantos retos.
+
+   Com transform, filter, backdrop-filter ou contain num ancestral, o position: fixed passa a ser
+   cortado por ele. Por isso o modal, o Marcar print e o print ampliado vão por portal no body, e
+   toda camada fixa nova (modal, painel, menu) também vai por createPortal(..., document.body).
+   A gaveta da etapa e o menu do celular não estão em portal: nada disso nos ancestrais deles
+   (.app, .principal, .conteudo). */
 
 :root {
+  /* Pontos de quebra (media query não lê variável, então ficam só anotados aqui):
+     1280px, 1100px, 900px (o menu vira gaveta) e 600px (celular estreito), mais
+     (pointer: coarse), que aumenta os alvos de toque em qualquer largura. */
+
   --azul: #1c3b66;
   --azul-profundo: #002142;
   --azul-claro: #29a3d9;
@@ -18,14 +28,61 @@
   --pagina: #f2f3f6;
   --linha: var(--cinza);
   --linha-suave: #e7e8ed;
-  --foco: var(--azul-claro);
+  --linha-forte: #aeb6c4;
+  --fundo-sutil: #fafbfc;
+  --fundo-neutro: #eef0f4;
+  --trilho: #e8eaef;
+  --ambar: #d98a14;
+  --ink-placeholder: var(--ink-soft);
+  --foco: var(--azul);
 
   --fonte: var(--font-titillium), "Titillium Web", Calibri, system-ui, sans-serif;
   --raio: 2px;
   --sombra: 0 1px 2px rgba(0, 33, 66, 0.05), 0 4px 14px rgba(0, 33, 66, 0.06);
+  --sombra-leve: 0 1px 3px rgba(0, 33, 66, 0.15);
+  --sombra-hover: 0 10px 28px rgba(0, 33, 66, 0.12);
   --sombra-forte: 0 18px 48px rgba(0, 33, 66, 0.22);
   --transicao: 160ms cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  /* Tipo: piso de 12px para qualquer informação e nada de meio pixel. 14px em botões, tabelas e
+     avisos; 15px em listas e telas densas; 16px onde se lê (painel da etapa, Executar, .md). O
+     título encolhe no celular redefinindo --fs-titulo nos blocos de 900px e 600px. */
+  --fs-mini: 12px;
+  --fs-label: 13px;
+  --fs-meta: 13px;
+  --fs-controle: 14px;
+  --fs-corpo: 15px;
+  --fs-leitura: 16px;
+  --fs-item: 16px;
+  --fs-lead: 18px;
+  --fs-secao: 20px;
+  --fs-titulo: 30px;
+
+  --e-1: 4px;
+  --e-2: 8px;
+  --e-3: 12px;
+  --e-4: 16px;
+  --e-5: 24px;
+  --e-6: 32px;
+  --e-7: 48px;
+
+  --z-topo: 20;
+  --z-menu: 30;
+  --z-gaveta: 90;
+  --z-modal: 100;
+  --z-print: 130;
+  --z-marcar: 140;
+
   --lateral: 252px;
+  --altura-topo: 64px;
+  --respiro-x: 32px;
+  --respiro-fim: 80px;
+  --indice-exec: 320px;
+
+  /* Pilha do subprocesso, o único deslocamento de sombra da interface: quanto cada folha de trás
+     se desloca e a fresta clara entre uma folha e outra. */
+  --desloca: 5px;
+  --fresta: 1px;
 }
 
 *,
@@ -36,12 +93,15 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  /* O elemento focado com Tab não fica escondido sob o topo fixo nem sob as barras de ação. */
+  scroll-padding-top: calc(var(--altura-topo) + var(--e-4));
+  scroll-padding-bottom: 96px;
 }
 
 body {
   margin: 0;
   font-family: var(--fonte);
-  font-size: 15px;
+  font-size: var(--fs-corpo);
   line-height: 1.55;
   color: var(--ink);
   background: var(--pagina);
@@ -65,6 +125,11 @@ button {
   cursor: pointer;
 }
 
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--azul);
+}
+
 h1,
 h2,
 h3,
@@ -83,6 +148,15 @@ p {
   outline-offset: 2px;
 }
 
+/* Sobre o azul da lateral, do herói, dos topos e do print ampliado, o contorno de foco é branco. */
+.lateral,
+.heroi,
+.exec-topo,
+.print-ampliado,
+.login-marca {
+  --foco: var(--branco);
+}
+
 ::selection {
   background: color-mix(in srgb, var(--azul-claro) 30%, white);
 }
@@ -96,10 +170,34 @@ p {
   white-space: nowrap;
 }
 
+/* Texto que depende do ponteiro: "clique" com mouse, "toque" na tela de toque (bloco pointer: coarse). */
+.so-no-toque {
+  display: none;
+}
+
+/* Primeiro Tab de qualquer página: pula o menu e a busca. */
+.pular-conteudo {
+  position: fixed;
+  top: var(--e-3);
+  left: var(--e-3);
+  z-index: calc(var(--z-menu) + 1);
+  padding: var(--e-2) var(--e-4);
+  background: var(--azul);
+  color: var(--branco);
+  font-weight: 600;
+  transform: translateY(calc(-100% - var(--e-6)));
+}
+
+.pular-conteudo:focus {
+  transform: none;
+  --foco: var(--branco);
+  outline-offset: -4px;
+}
+
 /* ---------- Tipografia ---------- */
 
 .rotulo {
-  font-size: 12px;
+  font-size: var(--fs-label);
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -107,12 +205,16 @@ p {
 }
 
 .titulo-pagina {
-  font-size: 34px;
+  font-size: var(--fs-titulo);
   font-weight: 300;
   letter-spacing: -0.01em;
 }
 
+/* Contraste de peso da marca: título Light com uma palavra em Bold. Sem esta regra, o <b>
+   dentro de um título de peso 300 sai só "bolder", que dá 400. */
 .titulo-pagina b,
+.proc-cabeca h1 b,
+.heroi h1 b,
 .destaque {
   font-weight: 700;
 }
@@ -126,7 +228,7 @@ p {
 }
 
 .titulo-secao {
-  font-size: 20px;
+  font-size: var(--fs-secao);
   font-weight: 600;
 }
 
@@ -134,13 +236,19 @@ p {
   color: var(--ink-muted);
 }
 
+/* Texto de apoio logo abaixo do título da página. */
+.cabecalho-apoio {
+  margin-top: var(--e-3);
+  max-width: 720px;
+}
+
 .suave {
   color: var(--ink-soft);
-  font-size: 13px;
+  font-size: var(--fs-meta);
 }
 
 .codigo {
-  font-size: 12px;
+  font-size: var(--fs-mini);
   font-weight: 600;
   letter-spacing: 0.06em;
   color: var(--ink-muted);
@@ -159,12 +267,13 @@ p {
   position: sticky;
   top: 0;
   height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   background: var(--azul);
   color: var(--branco);
   overflow: hidden;
-  z-index: 30;
+  z-index: var(--z-menu);
 }
 
 .lateral::after {
@@ -191,7 +300,7 @@ p {
 
 .lateral-nome {
   margin-top: 6px;
-  font-size: 11px;
+  font-size: var(--fs-mini);
   font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -208,7 +317,7 @@ p {
 
 .nav-grupo {
   margin: 18px 10px 6px;
-  font-size: 11px;
+  font-size: var(--fs-mini);
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -223,7 +332,7 @@ p {
   padding: 9px 10px;
   border-radius: var(--raio);
   color: rgba(255, 255, 255, 0.86);
-  font-size: 14.5px;
+  font-size: var(--fs-corpo);
   transition: background var(--transicao), color var(--transicao);
 }
 
@@ -259,13 +368,13 @@ p {
   flex: none;
   margin: 0 4px 0 4px;
   background: var(--c);
-  outline: 1.5px solid rgba(255, 255, 255, 0.6);
+  outline: 1.5px solid rgba(255, 255, 255, 0.85);
   outline-offset: 1px;
 }
 
 .nav-contagem {
   margin-left: auto;
-  font-size: 12px;
+  font-size: var(--fs-mini);
   color: rgba(255, 255, 255, 0.55);
   font-variant-numeric: tabular-nums;
 }
@@ -283,17 +392,17 @@ p {
   flex-direction: column;
 }
 
+/* Fundo opaco, sem backdrop-filter: com ele, qualquer camada fixa dentro da barra seria cortada. */
 .barra-topo {
   position: sticky;
   top: 0;
-  z-index: 20;
+  z-index: var(--z-topo);
   display: flex;
   align-items: center;
   gap: 14px;
-  height: 64px;
-  padding: 0 32px;
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(10px);
+  height: var(--altura-topo);
+  padding: 0 var(--respiro-x);
+  background: var(--branco);
   border-bottom: 1px solid var(--linha-suave);
 }
 
@@ -336,7 +445,7 @@ p {
   border: 1px solid var(--linha);
   border-bottom-width: 2px;
   border-radius: var(--raio);
-  font-size: 11px;
+  font-size: var(--fs-mini);
   font-weight: 600;
   color: var(--ink-muted);
   background: var(--branco);
@@ -353,7 +462,18 @@ p {
   width: 100%;
   max-width: 1320px;
   margin: 0 auto;
-  padding: 32px 32px 80px;
+  padding: var(--e-6) var(--respiro-x) var(--respiro-fim);
+}
+
+/* Recebe o foco pelo "Pular para o conteúdo"; o contorno em volta da página inteira só atrapalha. */
+.conteudo:focus {
+  outline: none;
+}
+
+/* Véu do menu do celular: entre o topo e o menu. As duas classes, e não só .menu-fundo: a regra de
+   .gaveta-fundo vem depois no arquivo e, com o mesmo peso, poria o véu por cima do menu. */
+.gaveta-fundo.menu-fundo {
+  z-index: calc(var(--z-menu) - 1);
 }
 
 .cabecalho-pagina {
@@ -371,7 +491,7 @@ p {
   gap: 6px;
   flex-wrap: wrap;
   margin-bottom: 10px;
-  font-size: 13px;
+  font-size: var(--fs-meta);
   color: var(--ink-soft);
 }
 
@@ -390,7 +510,7 @@ p {
   flex: none;
   background: var(--azul-profundo);
   color: var(--branco);
-  font-size: 12px;
+  font-size: var(--fs-mini);
   font-weight: 700;
   letter-spacing: 0.04em;
 }
@@ -398,7 +518,7 @@ p {
 .avatar.pequeno {
   width: 24px;
   height: 24px;
-  font-size: 10px;
+  font-size: var(--fs-mini);
 }
 
 .pessoa {
@@ -410,14 +530,14 @@ p {
 
 .pessoa-nome {
   font-weight: 600;
-  font-size: 14px;
+  font-size: var(--fs-controle);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .pessoa-info {
-  font-size: 12px;
+  font-size: var(--fs-mini);
   color: rgba(255, 255, 255, 0.65);
 }
 
@@ -432,7 +552,7 @@ p {
   padding: 0 16px;
   border: 1px solid transparent;
   border-radius: var(--raio);
-  font-size: 14px;
+  font-size: var(--fs-controle);
   font-weight: 600;
   white-space: nowrap;
   transition: background var(--transicao), border-color var(--transicao), color var(--transicao),
@@ -443,9 +563,24 @@ p {
   transform: translateY(1px);
 }
 
-.btn:disabled {
+.btn:disabled,
+.btn[aria-disabled="true"] {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+/* aria-disabled em vez de disabled onde o foco pode estar no botão (Anterior/Próxima do painel):
+   desabilitado, ele perderia o foco para o BODY. Sem hover nem clique afundando. */
+.btn[aria-disabled="true"]:active {
+  transform: none;
+}
+
+.btn-primario[aria-disabled="true"]:hover {
+  background: var(--azul);
+}
+
+.btn-secundario[aria-disabled="true"]:hover {
+  border-color: var(--linha);
 }
 
 .btn-primario {
@@ -477,6 +612,19 @@ p {
   color: var(--ink);
 }
 
+/* Ação destrutiva que ainda pede confirmação (Desativar acesso, Arquivar processo): discreta em
+   repouso, vermelha só quando apontada ou focada. O botão que confirma é o .btn-perigo. */
+.btn-perigo-discreto:hover:not(:disabled),
+.btn-perigo-discreto:focus-visible {
+  background: color-mix(in srgb, var(--vermelho) 6%, white);
+  color: var(--vermelho);
+}
+
+.btn-secundario.btn-perigo-discreto:hover:not(:disabled),
+.btn-secundario.btn-perigo-discreto:focus-visible {
+  border-color: color-mix(in srgb, var(--vermelho) 45%, white);
+}
+
 .btn-perigo {
   background: var(--branco);
   border-color: color-mix(in srgb, var(--vermelho) 45%, white);
@@ -501,7 +649,7 @@ p {
 .btn-sm {
   height: 32px;
   padding: 0 11px;
-  font-size: 13px;
+  font-size: var(--fs-meta);
 }
 
 .btn-icone {
@@ -531,14 +679,56 @@ p {
 
 .campo > label,
 .campo > .campo-rotulo {
-  font-size: 13px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   color: var(--ink);
 }
 
 .campo-ajuda {
-  font-size: 12.5px;
+  font-size: var(--fs-meta);
   color: var(--ink-soft);
+}
+
+.campo-rotulo {
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* Rótulo do campo de texto com "Inserir print" e Escrever/Visualizar: quebra em vez de vazar. */
+.campo-cabeca {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-2);
+}
+
+.campo-ferramentas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.campo-previa {
+  padding: 10px 14px;
+}
+
+/* Erro no próprio campo, logo abaixo dele, com o fio vermelho que marca o ponto. */
+.campo-erro {
+  display: flex;
+  gap: var(--e-2);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--vermelho);
+}
+
+.campo-erro::before {
+  content: "";
+  flex: none;
+  width: 3px;
+  background: var(--vermelho);
 }
 
 .input,
@@ -550,7 +740,7 @@ p {
   border: 1px solid var(--linha);
   border-radius: var(--raio);
   background: var(--branco);
-  font-size: 14.5px;
+  font-size: var(--fs-corpo);
   transition: border-color var(--transicao), box-shadow var(--transicao);
 }
 
@@ -563,20 +753,59 @@ p {
 .input:hover,
 .select:hover,
 .textarea:hover {
-  border-color: #b9bcc7;
+  border-color: var(--linha-forte);
 }
 
+/* Borda de 1px mais sombra de 1px: 2px de azul, nítidos contra a borda cinza. */
 .input:focus,
 .select:focus,
 .textarea:focus {
   outline: none;
   border-color: var(--azul);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--azul-claro) 25%, transparent);
+  box-shadow: 0 0 0 1px var(--azul);
 }
 
 .input::placeholder,
 .textarea::placeholder {
-  color: #8a97a8;
+  color: var(--ink-placeholder);
+}
+
+/* Depois de :focus, para a borda de erro continuar quando o erro leva o foco ao campo. */
+.input[aria-invalid="true"],
+.textarea[aria-invalid="true"],
+.select[aria-invalid="true"] {
+  border-color: var(--vermelho);
+  box-shadow: 0 0 0 1px var(--vermelho);
+}
+
+/* 16px porque o foco vai até 9px para fora da amostra e o anel da escolhida até 5px: com menos,
+   o foco numa cor encosta no anel da vizinha escolhida. */
+.cores-setor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-4);
+}
+
+.cor-opcao {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  background: var(--c);
+  color: var(--c-texto, var(--branco));
+}
+
+/* A escolhida tem marca de check, além do anel; o anel é sombra para o contorno ficar
+   livre para o foco do teclado. */
+.cor-opcao[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--branco), 0 0 0 5px var(--azul);
+}
+
+/* O anel de seleção ocupa de 2 a 5px; o foco fica por fora dele, com folga branca entre os dois. */
+.cor-opcao:focus-visible {
+  outline-offset: 7px;
 }
 
 .linha-campos {
@@ -592,7 +821,23 @@ p {
   padding: 12px 14px;
   border-left: 3px solid var(--azul-claro);
   background: color-mix(in srgb, var(--azul-claro) 9%, white);
-  font-size: 14px;
+  font-size: var(--fs-controle);
+}
+
+/* Sem flex: none, o ícone encolhe ao lado de um texto longo; a margem o alinha à 1ª linha. */
+.aviso > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.aviso a {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.aviso-registrada {
+  margin-bottom: var(--e-4);
 }
 
 .aviso.erro {
@@ -607,8 +852,8 @@ p {
 }
 
 .aviso.atencao {
-  border-left-color: #d98a14;
-  background: color-mix(in srgb, #d98a14 10%, white);
+  border-left-color: var(--ambar);
+  background: color-mix(in srgb, var(--ambar) 10%, white);
 }
 
 /* ---------- Cartões e superfícies ---------- */
@@ -656,6 +901,22 @@ p {
   gap: 18px;
 }
 
+.pilha.campos {
+  gap: var(--e-4);
+}
+
+.pilha.compacta {
+  gap: var(--e-3);
+}
+
+.pilha.justa {
+  gap: var(--e-2);
+}
+
+.grupo-botoes.justo {
+  gap: 6px;
+}
+
 .vazio {
   display: flex;
   flex-direction: column;
@@ -669,8 +930,30 @@ p {
 }
 
 .vazio h3 {
-  font-size: 20px;
+  font-size: var(--fs-secao);
   color: var(--ink);
+}
+
+.vazio.compacto {
+  padding: 28px;
+}
+
+.vazio > .btn {
+  margin-top: var(--e-2);
+}
+
+/* Página não encontrada e erro, dentro do sistema. */
+.pagina-aviso {
+  margin-top: var(--e-5);
+}
+
+.pagina-aviso > p {
+  max-width: 520px;
+}
+
+.pagina-aviso > .grupo-botoes {
+  justify-content: center;
+  margin-top: var(--e-2);
 }
 
 /* ---------- Selos e chips ---------- */
@@ -680,9 +963,9 @@ p {
   align-items: center;
   gap: 5px;
   height: 22px;
-  padding: 0 8px;
+  padding: 0 var(--e-2);
   border-radius: var(--raio);
-  font-size: 11.5px;
+  font-size: var(--fs-mini);
   font-weight: 600;
   letter-spacing: 0.03em;
   white-space: nowrap;
@@ -690,24 +973,23 @@ p {
   color: var(--ink);
 }
 
-.selo.publico {
+/* O verde da marca só para o que está valendo ou foi feito: a versão vigente e a etapa concluída. */
+.selo.vigente,
+.selo.concluida {
   background: color-mix(in srgb, var(--verde) 14%, white);
   color: #0f5c3c;
 }
 
-.selo.compartilhado {
-  background: color-mix(in srgb, var(--azul-claro) 14%, white);
-  color: #0d5577;
-}
-
 .selo.arquivado {
-  background: #eceef2;
+  background: var(--fundo-neutro);
   color: var(--ink-soft);
 }
 
+/* Acesso e "Exemplo" não são estado nem setor: neutros, com ícone e texto. */
+.selo.acesso,
 .selo.exemplo {
-  background: color-mix(in srgb, #d98a14 14%, white);
-  color: #7a4a05;
+  background: var(--fundo-neutro);
+  color: var(--ink-muted);
 }
 
 .selo.versao {
@@ -725,8 +1007,8 @@ p {
   border-radius: var(--raio);
   background: color-mix(in srgb, var(--c) 11%, white);
   border: 1px solid color-mix(in srgb, var(--c) 26%, white);
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: var(--fs-meta);
+  font-weight: 400;
   color: var(--ink);
   white-space: nowrap;
 }
@@ -743,6 +1025,15 @@ a.chip-setor:hover {
   border-color: var(--c);
 }
 
+/* "→ Jurídico": a seta toma o lugar do quadrado de cor. */
+.chip-setor[data-passa] {
+  gap: 5px;
+}
+
+.chip-setor[data-passa]::before {
+  display: none;
+}
+
 .pontos-setores {
   display: inline-flex;
   align-items: center;
@@ -756,12 +1047,18 @@ a.chip-setor:hover {
   background: var(--c);
 }
 
+/* Contagem do processo (ContagemProcesso): cada parte fica inteira e a linha só quebra no " · "
+   entre elas. */
+.contagem-processo > span {
+  white-space: nowrap;
+}
+
 .tag {
   display: inline-block;
   padding: 1px 7px;
-  font-size: 12px;
+  font-size: var(--fs-mini);
   color: var(--ink-muted);
-  background: #eef0f4;
+  background: var(--fundo-neutro);
   border-radius: var(--raio);
 }
 
@@ -782,7 +1079,7 @@ a.chip-setor:hover {
   align-items: center;
   gap: 8px;
   padding: 12px 14px;
-  font-size: 14.5px;
+  font-size: var(--fs-corpo);
   font-weight: 600;
   color: var(--ink-soft);
   white-space: nowrap;
@@ -808,10 +1105,43 @@ a.chip-setor:hover {
 }
 
 .aba .contagem {
-  font-size: 11px;
+  font-size: var(--fs-mini);
   padding: 0 6px;
-  background: #e9ebf0;
+  background: var(--trilho);
   color: var(--ink-muted);
+}
+
+/* Abas que rolam para o lado: o degradê avisa que há mais à direita. */
+.abas[data-mais] {
+  -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent);
+  mask-image: linear-gradient(90deg, #000 85%, transparent);
+}
+
+.aba-curto {
+  display: none;
+}
+
+/* Abas do processo com os controles de visão à direita. O fio fica nas próprias abas: se os
+   controles não couberem na linha, descem para baixo delas, alinhados à direita, e continuam
+   lidos como parte da aba Etapas. */
+.abas-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-2) var(--e-4);
+  margin-bottom: 24px;
+}
+
+.abas-linha .abas {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  margin-bottom: 0;
+}
+
+/* Para dentro: o overflow-x das abas cortaria o contorno em cima e embaixo. */
+.abas .aba:focus-visible {
+  outline-offset: -2px;
 }
 
 /* ---------- Tabela ---------- */
@@ -819,19 +1149,19 @@ a.chip-setor:hover {
 .tabela {
   width: 100%;
   border-collapse: collapse;
-  font-size: 14px;
+  font-size: var(--fs-controle);
 }
 
 .tabela th {
   padding: 10px 16px;
   text-align: left;
-  font-size: 11.5px;
+  font-size: var(--fs-mini);
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-soft);
   border-bottom: 1px solid var(--linha);
-  background: #fafbfc;
+  background: var(--fundo-sutil);
 }
 
 .tabela td {
@@ -846,7 +1176,13 @@ a.chip-setor:hover {
 
 .tabela tr.inativo td {
   color: var(--ink-soft);
-  background: #fafafb;
+  background: var(--fundo-sutil);
+}
+
+/* Registro de atividades: o "o que mudou" de uma versão, inteiro, abaixo da frase. */
+.registro-nota {
+  max-width: 72ch;
+  margin-top: var(--e-1);
 }
 
 .rolagem-x {
@@ -858,7 +1194,7 @@ a.chip-setor:hover {
 .modal-fundo {
   position: fixed;
   inset: 0;
-  z-index: 100;
+  z-index: var(--z-modal);
   display: grid;
   place-items: start center;
   padding: 9vh 16px 16px;
@@ -870,6 +1206,7 @@ a.chip-setor:hover {
 .modal {
   width: min(560px, 100%);
   max-height: 82vh;
+  max-height: 82dvh;
   display: flex;
   flex-direction: column;
   background: var(--branco);
@@ -892,7 +1229,7 @@ a.chip-setor:hover {
 }
 
 .modal-cabeca h2 {
-  font-size: 20px;
+  font-size: var(--fs-secao);
   font-weight: 600;
 }
 
@@ -907,13 +1244,13 @@ a.chip-setor:hover {
   gap: 10px;
   padding: 14px 22px;
   border-top: 1px solid var(--linha-suave);
-  background: #fafbfc;
+  background: var(--fundo-sutil);
 }
 
 .gaveta-fundo {
   position: fixed;
   inset: 0;
-  z-index: 90;
+  z-index: var(--z-gaveta);
   background: rgba(0, 33, 66, 0.28);
   animation: aparecer 140ms ease-out;
 }
@@ -923,7 +1260,7 @@ a.chip-setor:hover {
   top: 0;
   right: 0;
   bottom: 0;
-  z-index: 91;
+  z-index: calc(var(--z-gaveta) + 1);
   width: min(520px, 100vw);
   display: flex;
   flex-direction: column;
@@ -958,7 +1295,7 @@ a.chip-setor:hover {
   height: 52px;
   border: none;
   border-bottom: 1px solid var(--linha-suave);
-  font-size: 17px;
+  font-size: var(--fs-lead);
   padding: 0 20px 0 48px;
   box-shadow: none;
 }
@@ -1000,11 +1337,85 @@ a.chip-setor:hover {
   font-weight: 600;
 }
 
+.paleta-item[data-ativo="true"] .suave {
+  color: var(--ink-muted);
+}
+
+.paleta-faixa {
+  flex: none;
+  width: 96px;
+}
+
+.paleta-item-texto {
+  flex: 1;
+  min-width: 0;
+}
+
+.paleta-item-trecho {
+  display: -webkit-box;
+  margin-top: 2px;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+}
+
+/* O termo buscado, onde ele bateu: título, código, setor, trecho do resumo ou palavra-chave. */
+.realce {
+  padding: 0 1px;
+  background: color-mix(in srgb, var(--azul-claro) 22%, white);
+  color: inherit;
+}
+
+/* Sem resultados, a lista fica vazia e sem respiro: o estado (carregando, vazio, erro) vem logo
+   abaixo dela, fora do listbox. */
+.paleta-lista:empty {
+  padding: 0;
+}
+
+.paleta-esqueletos {
+  padding: var(--e-2);
+}
+
+.paleta-esqueleto {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 12px 12px 15px;
+}
+
+.paleta-esqueleto .esqueleto {
+  display: block;
+  height: 12px;
+  width: 38%;
+}
+
+.paleta-esqueleto .esqueleto:first-child {
+  height: 16px;
+  width: 62%;
+}
+
+.paleta-vazio {
+  margin: var(--e-2);
+  border: none;
+}
+
+.paleta-rodape {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-2) var(--e-4);
+  padding: 10px 20px;
+  border-top: 1px solid var(--linha-suave);
+  background: var(--fundo-sutil);
+  font-size: var(--fs-mini);
+}
+
 /* ---------- Markdown ---------- */
 
 .md {
-  font-size: 15px;
-  line-height: 1.65;
+  font-size: var(--fs-leitura);
+  line-height: 1.55;
   color: var(--ink);
   overflow-wrap: anywhere;
 }
@@ -1021,15 +1432,15 @@ a.chip-setor:hover {
 }
 
 .md h1 {
-  font-size: 22px;
+  font-size: var(--fs-secao);
 }
 
 .md h2 {
-  font-size: 19px;
+  font-size: var(--fs-lead);
 }
 
 .md h3 {
-  font-size: 16px;
+  font-size: var(--fs-item);
 }
 
 .md ul,
@@ -1055,14 +1466,14 @@ a.chip-setor:hover {
 .md code {
   padding: 1px 5px;
   font-size: 0.9em;
-  background: #eef0f4;
+  background: var(--fundo-neutro);
   font-family: ui-monospace, Consolas, monospace;
 }
 
 .md pre {
   padding: 12px 14px;
   overflow-x: auto;
-  background: #f4f5f8;
+  background: var(--pagina);
   border-left: 3px solid var(--linha);
 }
 
@@ -1080,7 +1491,7 @@ a.chip-setor:hover {
 
 .md table {
   border-collapse: collapse;
-  font-size: 14px;
+  font-size: var(--fs-controle);
 }
 
 .md th,
@@ -1090,14 +1501,78 @@ a.chip-setor:hover {
   text-align: left;
 }
 
+/* Lista de tarefas: caixa quadrada no lugar do marcador. No Executar ela se marca, com o texto
+   inteiro do item como rótulo; no painel e na documentação fica desabilitada. */
+.md ul.contains-task-list {
+  padding-left: 0;
+  list-style: none;
+}
+
+.md li.task-list-item {
+  position: relative;
+  padding-left: 28px;
+}
+
+.md li.task-list-item > label {
+  display: block;
+  cursor: pointer;
+}
+
+.md li[data-marcado] > label {
+  color: var(--ink-muted);
+}
+
+.md li.task-list-item ul.contains-task-list {
+  margin-top: 0.25em;
+}
+
 .md input[type="checkbox"] {
-  margin-right: 6px;
+  appearance: none;
+  position: absolute;
+  left: 0;
+  top: 3px;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border: 2px solid var(--azul);
+  border-radius: 0;
+  background: var(--branco) center / 14px no-repeat;
+  cursor: pointer;
+}
+
+/* Contorno azul-profundo também quando marcada: o verde sobre o branco não chega a 3:1. */
+.md input[type="checkbox"]:checked {
+  border-color: var(--azul-profundo);
+  background-color: var(--verde);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23002142' stroke-width='2.5' stroke-linecap='square'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+}
+
+/* Fora do Executar a lista não se marca: no lugar da caixa fica um quadrado do tamanho de um
+   marcador de lista, que não se lê como controle (o painel da etapa diz onde marcar). */
+.md li.task-list-item:has(> input:disabled) {
+  padding-left: 20px;
+}
+
+.md input[type="checkbox"]:disabled {
+  top: calc(0.775em - 5px);
+  left: 2px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--ink-soft);
+  background-image: none;
+  cursor: default;
+}
+
+.md input[type="checkbox"]:disabled:checked {
+  border-color: var(--ink-soft);
+  background-color: var(--ink-soft);
 }
 
 /* ---------- Login ---------- */
 
 .login {
   min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(380px, 0.9fr);
   background: var(--branco);
@@ -1132,7 +1607,12 @@ a.chip-setor:hover {
   margin-left: -20px;
 }
 
+.login-marca .rotulo {
+  color: rgba(255, 255, 255, 0.7);
+}
+
 .login-manchete {
+  margin-top: 14px;
   font-size: clamp(34px, 4.4vw, 58px);
   font-weight: 200;
   line-height: 1.05;
@@ -1147,7 +1627,7 @@ a.chip-setor:hover {
 .login-apoio {
   margin-top: 18px;
   max-width: 460px;
-  font-size: 18px;
+  font-size: var(--fs-lead);
   font-weight: 300;
   color: rgba(255, 255, 255, 0.82);
 }
@@ -1167,106 +1647,41 @@ a.chip-setor:hover {
   max-width: 380px;
 }
 
-/* ---------- Responsivo ---------- */
-
-@media (max-width: 1100px) {
-  .grade-3 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.login-form .apoio {
+  margin-top: 14px;
 }
 
-@media (max-width: 900px) {
-  .app {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  /* Fechado, o menu sai da tela e também do Tab (visibility), depois da animação. */
-  .lateral {
-    position: fixed;
-    left: 0;
-    top: 0;
-    width: min(290px, 86vw);
-    transform: translateX(-100%);
-    visibility: hidden;
-    transition: transform 220ms ease, visibility 0s linear 220ms;
-  }
-
-  .lateral[data-aberta="true"] {
-    transform: none;
-    visibility: visible;
-    box-shadow: var(--sombra-forte);
-    transition: transform 220ms ease;
-  }
-
-  .barra-topo .botao-menu {
-    display: inline-flex;
-  }
-
-  .barra-topo {
-    padding: 0 16px;
-  }
-
-  .conteudo {
-    padding: 22px 16px 64px;
-  }
-
-  .titulo-pagina {
-    font-size: 27px;
-  }
-
-  .grade-2,
-  .grade-3 {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .login {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .login-marca {
-    min-height: 300px;
-    padding: 32px 24px;
-  }
-
-  .busca-gatilho .tecla {
-    display: none;
-  }
-}
-
-@media (max-width: 600px) {
-  .topo-acoes .btn-primario span {
-    display: none;
-  }
-
-  .topo-acoes .btn-primario {
-    width: 36px;
-    padding: 0;
-  }
-
-  .barra-topo {
-    gap: 8px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 1ms !important;
-    transition-duration: 1ms !important;
-  }
+.login-form .btn-primario {
+  height: 46px;
 }
 
 /* ---------- Carregamento e páginas avulsas ---------- */
 
 .esqueleto {
-  background: linear-gradient(90deg, var(--linha-suave) 0%, #f6f7f9 50%, var(--linha-suave) 100%);
+  background: linear-gradient(90deg, var(--linha-suave) 0%, var(--fundo-sutil) 50%, var(--linha-suave) 100%);
   background-size: 200% 100%;
   animation: brilho 1.4s ease-in-out infinite;
 }
 
 .esqueleto-pagina {
   padding-top: 4px;
+}
+
+.esqueleto-trilha {
+  width: 120px;
+  height: 12px;
+}
+
+.esqueleto-titulo {
+  width: min(520px, 80%);
+  height: 34px;
+  margin-top: 14px;
+}
+
+.esqueleto-marcador {
+  width: 52px;
+  height: 3px;
+  margin-top: 14px;
 }
 
 .esqueleto-grade {
@@ -1289,16 +1704,14 @@ a.chip-setor:hover {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .esqueleto {
-    animation: none;
-  }
-}
-
 .pagina-solta {
   max-width: 560px;
   margin: 0 auto;
   padding: 64px 16px;
+}
+
+.pagina-solta .vazio {
+  margin-top: 32px;
 }
 
 /* ---------- Prints no texto das instruções ---------- */
@@ -1321,7 +1734,7 @@ a.chip-setor:hover {
 
 .print-botao:hover {
   border-color: var(--azul-claro);
-  box-shadow: 0 8px 22px rgba(0, 33, 66, 0.14);
+  box-shadow: var(--sombra-hover);
 }
 
 .print-botao img {
@@ -1334,7 +1747,7 @@ a.chip-setor:hover {
 .print-legenda {
   display: block;
   margin-top: 5px;
-  font-size: 12.5px;
+  font-size: var(--fs-meta);
   color: var(--ink-soft);
 }
 
@@ -1343,7 +1756,7 @@ a.chip-setor:hover {
   align-items: center;
   gap: 6px;
   padding: 8px 12px;
-  font-size: 13px;
+  font-size: var(--fs-meta);
   color: var(--ink-soft);
   border: 1px dashed var(--linha);
 }
@@ -1351,7 +1764,7 @@ a.chip-setor:hover {
 .print-ampliado {
   position: fixed;
   inset: 0;
-  z-index: 130;
+  z-index: var(--z-print);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1366,13 +1779,14 @@ a.chip-setor:hover {
 .print-ampliado img {
   max-width: 100%;
   max-height: calc(100vh - 120px);
+  max-height: calc(100dvh - 120px);
   background: var(--branco);
   box-shadow: var(--sombra-forte);
 }
 
 .print-ampliado-legenda {
   color: var(--branco);
-  font-size: 14px;
+  font-size: var(--fs-controle);
 }
 
 .print-fechar {
@@ -1394,7 +1808,7 @@ a.chip-setor:hover {
 
 .editor-blocos:focus-within {
   border-color: var(--azul);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--azul-claro) 25%, transparent);
+  box-shadow: 0 0 0 1px var(--azul);
 }
 
 .trecho-texto {
@@ -1404,7 +1818,7 @@ a.chip-setor:hover {
   padding: 10px 12px;
   border: none;
   background: transparent;
-  font-size: 14.5px;
+  font-size: var(--fs-corpo);
   line-height: 1.55;
   resize: none;
   overflow: hidden;
@@ -1415,13 +1829,13 @@ a.chip-setor:hover {
 }
 
 .trecho-texto::placeholder {
-  color: #8a97a8;
+  color: var(--ink-placeholder);
 }
 
 .bloco-print {
   margin: 4px 12px;
   padding: 10px;
-  background: #f6f7f9;
+  background: var(--pagina);
   border: 1px solid var(--linha-suave);
 }
 
@@ -1439,7 +1853,8 @@ a.chip-setor:hover {
   max-height: 360px;
 }
 
-.bloco-print[data-enviando] img {
+.bloco-print[data-estado="enviando"] img,
+.bloco-print[data-estado="falhou"] img {
   opacity: 0.45;
 }
 
@@ -1448,7 +1863,7 @@ a.chip-setor:hover {
   inset: 0;
   display: grid;
   place-items: center;
-  font-size: 13px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   color: var(--ink);
 }
@@ -1464,7 +1879,67 @@ a.chip-setor:hover {
   flex: 1;
   min-height: 32px;
   padding: 4px 10px;
-  font-size: 13.5px;
+  font-size: var(--fs-meta);
+}
+
+/* Envio que falhou: a prévia fica esmaecida, com o motivo e as duas saídas ao lado. */
+.bloco-print-falha {
+  flex-wrap: wrap;
+}
+
+.bloco-print-falha > span {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  flex: 1 1 240px;
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--vermelho);
+}
+
+.bloco-print-falha > span > svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.bloco-print-removido {
+  margin: 4px 12px;
+}
+
+/* No lugar do que saiu (etapa, print, anexo): neutra e tracejada, como um espaço vago. */
+.desfazer-aqui {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: var(--e-2) var(--e-2) var(--e-2) var(--e-3);
+  background: var(--fundo-neutro);
+  border: 1px dashed var(--linha-forte);
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+}
+
+.desfazer-aqui > svg {
+  flex: none;
+}
+
+.desfazer-aqui > span {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Anexos no editor: área de soltar arquivo e o botão de link lado a lado. */
+.anexo-adicionar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+}
+
+.btn.anexo-link {
+  height: auto;
+}
+
+.arquivo-erro {
+  color: var(--vermelho);
 }
 
 /* Tela de marcação do print */
@@ -1472,7 +1947,7 @@ a.chip-setor:hover {
 .marcar-fundo {
   position: fixed;
   inset: 0;
-  z-index: 140;
+  z-index: var(--z-marcar);
   display: grid;
   place-items: center;
   padding: 16px;
@@ -1485,6 +1960,7 @@ a.chip-setor:hover {
   flex-direction: column;
   width: min(1200px, 100%);
   max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
   background: var(--branco);
   border-top: 3px solid var(--azul);
   box-shadow: var(--sombra-forte);
@@ -1509,6 +1985,7 @@ a.chip-setor:hover {
 .marcar-cor {
   width: 28px;
   height: 28px;
+  background: var(--c);
   border: 2px solid var(--branco);
   outline: 1px solid var(--linha);
 }
@@ -1518,7 +1995,23 @@ a.chip-setor:hover {
 }
 
 .marcar-ajuda {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-1) var(--e-4);
+  min-height: 38px;
   padding: 6px 16px 0;
+}
+
+.marcar-proximo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-1);
+  color: var(--ink);
+}
+
+.marcar-erro {
+  padding: 8px 12px;
 }
 
 .marcar-area {
@@ -1528,12 +2021,17 @@ a.chip-setor:hover {
   place-items: center;
   padding: 12px 16px;
   overflow: auto;
-  background: #eef0f4;
+  background: var(--fundo-neutro);
+}
+
+.marcar-tela:not([data-pronta]) {
+  visibility: hidden;
 }
 
 .marcar-tela {
   max-width: 100%;
   max-height: calc(100vh - 230px);
+  max-height: calc(100dvh - 230px);
   background: var(--branco);
   box-shadow: var(--sombra);
   cursor: crosshair;
@@ -1548,4 +2046,207 @@ a.chip-setor:hover {
   gap: 10px;
   padding: 12px 16px;
   border-top: 1px solid var(--linha-suave);
+}
+
+/* ---------- Responsivo ----------
+   Um bloco por ponto de quebra, do maior para o menor, depois o toque, o alto contraste e o
+   movimento reduzido. Com a mesma especificidade vence o que vem depois: assim o celular
+   estreito ganha da tela média, e o toque ganha de todos. */
+
+@media (max-width: 1100px) {
+  .grade-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  :root {
+    --respiro-x: 16px;
+    --respiro-fim: 64px;
+    --fs-titulo: 26px;
+  }
+
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Fechado, o menu sai da tela e também do Tab (visibility), depois da animação. */
+  .lateral {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: min(290px, 86vw);
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform 220ms ease, visibility 0s linear 220ms;
+  }
+
+  .lateral[data-aberta="true"] {
+    transform: none;
+    visibility: visible;
+    box-shadow: var(--sombra-forte);
+    transition: transform 220ms ease;
+  }
+
+  /* flex: none porque, sem isso, a busca ao lado espreme o único acesso ao menu para 20px. */
+  .barra-topo .botao-menu {
+    display: inline-flex;
+    flex: none;
+  }
+
+  .conteudo {
+    padding-top: 22px;
+  }
+
+  .grade-2,
+  .grade-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .login {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .login-marca {
+    min-height: 300px;
+    padding: 32px 24px;
+  }
+
+  .busca-gatilho .tecla {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  :root {
+    --fs-titulo: 24px;
+  }
+
+  .aba-longo {
+    display: none;
+  }
+
+  .aba-curto {
+    display: inline;
+  }
+
+  /* Complemento que sai da tela no celular e continua no nome do botão ("Mapa por setores"). */
+  .some-no-celular {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .abas-linha {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .topo-acoes .btn-primario span {
+    display: none;
+  }
+
+  .topo-acoes .btn-primario {
+    width: 36px;
+    padding: 0;
+  }
+
+  .barra-topo {
+    gap: 8px;
+  }
+}
+
+@media (pointer: coarse) {
+  /* Sem teclado físico, as teclas não ajudam. */
+  .paleta-rodape {
+    display: none;
+  }
+
+  .so-com-mouse {
+    display: none;
+  }
+
+  .so-no-toque {
+    display: inline;
+  }
+
+  /* Toque: cada item marcável vira um alvo de 44px. O <label> só existe no Executar, então o
+     painel e a documentação não mudam. */
+  .md li.task-list-item > label {
+    padding-block: 10px;
+  }
+
+  .md li.task-list-item > label > input[type="checkbox"] {
+    top: 13px;
+  }
+
+  /* Toque (celular, tablet, notebook com tela de toque): alvos de 44px sem mudar nada no mouse.
+     Campos a 16px porque, abaixo disso, o Safari do iPhone dá zoom ao focar. No fim do arquivo
+     para vencer as regras de mesmo peso declaradas acima (.trecho-texto, .bloco-print-barra). */
+  .btn-sm {
+    height: 44px;
+  }
+
+  .btn-icone,
+  .btn-icone.btn-sm {
+    width: 44px;
+    height: 44px;
+  }
+
+  .cor-opcao {
+    width: 44px;
+    height: 44px;
+  }
+
+  .input,
+  .select,
+  .textarea,
+  .trecho-texto,
+  .bloco-print-barra .input {
+    font-size: 16px;
+  }
+}
+
+@media (forced-colors: active) {
+  .md input[type="checkbox"] {
+    appearance: auto;
+  }
+
+  /* Alto contraste do Windows: sombras e fundos somem, e com eles o estado selecionado. */
+  [aria-pressed="true"],
+  [aria-current="page"],
+  [aria-current="step"],
+  .caixa[data-selecionada="true"],
+  .galho[data-ativo] {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Nada se desloca: transições curtas e só de cor e opacidade (o menu do celular, por exemplo,
+     aparece sem deslizar), e o que entrava deslizando ou subindo só aparece, num fade curto. */
+  *,
+  *::before,
+  *::after {
+    animation-duration: 120ms !important;
+    transition-duration: 120ms !important;
+    transition-property: opacity, color, background-color, border-color, box-shadow, outline-color, visibility !important;
+  }
+
+  .modal,
+  .gaveta {
+    animation-name: aparecer;
+  }
+
+  .btn:active {
+    transform: none;
+  }
+
+  .esqueleto {
+    animation: none;
+  }
 }

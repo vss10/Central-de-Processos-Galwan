@@ -1,6 +1,7 @@
 import { exigirUsuario } from "@/lib/auth";
 import { listarProcessos, listarSetores } from "@/lib/processos";
 import { Biblioteca } from "@/components/Biblioteca";
+import { CabecalhoPagina } from "@/components/basicos";
 
 export const metadata = { title: "Processos" };
 
@@ -11,17 +12,14 @@ export default async function PaginaProcessos({ searchParams }: { searchParams: 
 
   return (
     <>
-      <div className="cabecalho-pagina">
-        <div>
-          <h1 className="titulo-pagina">
+      <CabecalhoPagina
+        titulo={
+          <>
             Todos os <b>processos</b>
-          </h1>
-          <span className="marcador" />
-          <p className="apoio" style={{ marginTop: 12 }}>
-            Os processos do seu setor, os compartilhados com ele e os públicos para toda a Galwan.
-          </p>
-        </div>
-      </div>
+          </>
+        }
+        apoio="Os processos do seu setor, os compartilhados com ele e os abertos para toda a Galwan."
+      />
       <Biblioteca processos={processos} setores={setores} usuarioId={u.id} setorUsuario={u.setorId} filtroInicial={filtro} />
     </>
   );

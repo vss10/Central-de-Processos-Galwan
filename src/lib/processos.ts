@@ -15,7 +15,8 @@ import {
   type EtapaPlana,
   type ModoArvore,
 } from "./montar-arvore";
-import type { ProcessoResumo, SetorMini, Visibilidade } from "./tipos";
+import { numerosDoProcesso, numerosRestrito } from "./arvore";
+import type { NumerosProcesso, ProcessoResumo, SetorMini, Visibilidade } from "./tipos";
 
 export { mini, paraAnexoView };
 
@@ -25,36 +26,11 @@ const includeResumo = {
   setor: { select: selectSetor },
   responsavel: { select: { id: true, nome: true } },
   compartilhamentos: { select: { setorId: true } },
-  versoes: {
-    orderBy: { numero: "desc" },
-    take: 1,
-    select: {
-      etapas: {
-        orderBy: { ordem: "asc" },
-        select: {
-          tipo: true,
-          galhoId: true,
-          setor: { select: selectSetor },
-          subprocesso: { select: { setor: { select: selectSetor } } },
-        },
-      },
-    },
-  },
 } satisfies Prisma.ProcessoInclude;
 
 type ProcessoComResumo = Prisma.ProcessoGetPayload<{ include: typeof includeResumo }>;
 
-function paraResumo(p: ProcessoComResumo): ProcessoResumo {
-  const todas = p.versoes[0]?.etapas ?? [];
-  // Blocos e contagem pelo tronco; setores envolvidos considerando também os galhos.
-  const etapas = todas.filter((e) => !e.galhoId);
-  const envolvidos = new Map<string, SetorMini>([[p.setor.id, mini(p.setor)]]);
-  const blocos: ProcessoResumo["blocos"] = [];
-  for (const e of todas) {
-    const s = (e.tipo === "SUBPROCESSO" ? e.subprocesso?.setor : e.setor) ?? p.setor;
-    if (!envolvidos.has(s.id)) envolvidos.set(s.id, mini(s));
-    if (!e.galhoId) blocos.push({ cor: s.cor, sub: e.tipo === "SUBPROCESSO" });
-  }
+function paraResumo(p: ProcessoComResumo, numeros: NumerosProcesso): ProcessoResumo {
   return {
     id: p.id,
     codigo: p.codigo,
@@ -68,12 +44,25 @@ function paraResumo(p: ProcessoComResumo): ProcessoResumo {
     responsavel: p.responsavel,
     versao: p.versaoAtual,
     atualizadoEm: p.atualizadoEm.toISOString(),
-    totalEtapas: etapas.length,
-    totalSubprocessos: todas.filter((e) => e.tipo === "SUBPROCESSO").length,
-    setoresEnvolvidos: [...envolvidos.values()],
     compartilhadoCom: p.compartilhamentos.map((c) => c.setorId),
-    blocos,
+    numeros,
   };
+}
+
+// Os números de cada resumo saem da árvore vigente montada como na página do processo
+// (carregarAcervo e montarNos), para o cartão nunca divergir do cabeçalho. As árvores da lista
+// inteira dividem um acervo só: uma consulta para as versões da lista e depois uma por nível.
+async function resumir(u: QuemAcessa, lista: ProcessoComResumo[]): Promise<ProcessoResumo[]> {
+  const visiveis = lista.filter((p) => podeVer(u, p));
+  const acervo: Acervo = { processos: new Map(lista.map((p) => [p.id, p])), versoes: new Map() };
+  const versoes = await versoesResumidas(visiveis.map((p) => ({ processoId: p.id, numero: p.versaoAtual })));
+  for (const v of versoes) acervo.versoes.set(chaveVersao(v.processoId, v.numero), estruturar(v.etapas));
+  await carregarAcervo(u, versoes.flatMap((v) => v.etapas), "vigente", acervo, versoesResumidas);
+  return lista.map((p) => {
+    if (!podeVer(u, p)) return paraResumo(p, numerosRestrito(mini(p.setor)));
+    const raiz = acervo.versoes.get(chaveVersao(p.id, p.versaoAtual)) ?? [];
+    return paraResumo(p, numerosDoProcesso(montarNos(u, raiz, mini(p.setor), [p.id], "vigente", acervo)));
+  });
 }
 
 export async function listarProcessos(
@@ -87,14 +76,15 @@ export async function listarProcessos(
     orderBy: opcoes.orderBy ?? { atualizadoEm: "desc" },
     take: opcoes.take,
   });
-  return lista.map(paraResumo);
+  return resumir(u, lista);
 }
 
-// Resumos sem filtro de acesso — só para mostrar no editor os blocos que já estão encaixados.
-export async function resumosPorIds(ids: string[]) {
+// Os subprocessos já encaixados no processo que o editor abriu. A lista não passa pelo filtro de
+// acesso, porque o editor precisa de todos eles; o que a pessoa não pode ver vem como restrito.
+export async function resumosPorIds(u: QuemAcessa, ids: string[]) {
   if (!ids.length) return new Map<string, ProcessoResumo>();
   const lista = await db.processo.findMany({ where: { id: { in: ids } }, include: includeResumo });
-  return new Map(lista.map((p) => [p.id, paraResumo(p)]));
+  return new Map((await resumir(u, lista)).map((p) => [p.id, p]));
 }
 
 export async function listarSetores(): Promise<SetorMini[]> {
@@ -115,6 +105,45 @@ const includeEtapas = {
   },
 } satisfies Prisma.Versao$etapasArgs;
 
+// Para as listas, que só precisam dos números: sem anexos nem textos. Os anexos vinham numa
+// consulta com `etapaId IN (...)` e filtro de negação, que o Prisma não consegue dividir quando a
+// lista passa de 999 etapas (o limite de parâmetros do SQLite), e a tela de lista quebrava.
+const selectEtapasResumo = {
+  orderBy: { ordem: "asc" },
+  select: {
+    id: true,
+    ordem: true,
+    tipo: true,
+    titulo: true,
+    setor: { select: selectSetor },
+    subprocessoId: true,
+    subprocessoVersao: true,
+    galhoId: true,
+    galhos: { select: { id: true, titulo: true, descricao: true, ordem: true } },
+  },
+} satisfies Prisma.Versao$etapasArgs;
+
+type ChaveVersao = { processoId: string; numero: number };
+type VersaoCarregada = ChaveVersao & { etapas: EtapaPlana[] };
+type BuscarVersoes = (chaves: ChaveVersao[]) => Promise<VersaoCarregada[]>;
+
+const versoesCompletas: BuscarVersoes = async (chaves) =>
+  chaves.length
+    ? db.versao.findMany({ where: { OR: chaves }, select: { processoId: true, numero: true, etapas: includeEtapas } })
+    : [];
+
+const versoesResumidas: BuscarVersoes = async (chaves) => {
+  if (!chaves.length) return [];
+  const versoes = await db.versao.findMany({
+    where: { OR: chaves },
+    select: { processoId: true, numero: true, etapas: selectEtapasResumo },
+  });
+  return versoes.map((v) => ({
+    ...v,
+    etapas: v.etapas.map((e) => ({ ...e, descricao: "", responsavel: "", prazo: "", ferramentas: "", anexos: [] })),
+  }));
+};
+
 const selectProcessoArvore = {
   id: true,
   codigo: true,
@@ -129,8 +158,15 @@ const selectProcessoArvore = {
 } satisfies Prisma.ProcessoSelect;
 
 // `raiz`: as etapas da versão em lista única (tronco e galhos), para achar todos os encaixes.
-async function carregarAcervo(u: QuemAcessa, raiz: EtapaPlana[], modo: ModoArvore): Promise<Acervo> {
-  const acervo: Acervo = { processos: new Map(), versoes: new Map() };
+// `acervo` pode já vir com processos e versões carregados (os resumos de uma lista), e `buscar`
+// diz quanto de cada etapa carregar.
+async function carregarAcervo(
+  u: QuemAcessa,
+  raiz: EtapaPlana[],
+  modo: ModoArvore,
+  acervo: Acervo = { processos: new Map(), versoes: new Map() },
+  buscar: BuscarVersoes = versoesCompletas,
+): Promise<Acervo> {
   let nivel = raiz;
   // Um nível a mais que a profundidade máxima: o último só precisa do cabeçalho do processo.
   for (let i = 0; i <= PROFUNDIDADE_MAXIMA && nivel.length; i++) {
@@ -144,10 +180,7 @@ async function carregarAcervo(u: QuemAcessa, raiz: EtapaPlana[], modo: ModoArvor
 
     const pendentes = versoesPendentes(u, nivel, modo, acervo);
     if (!pendentes.length) break;
-    const versoes = await db.versao.findMany({
-      where: { OR: pendentes.map((v) => ({ processoId: v.processoId, numero: v.numero })) },
-      select: { processoId: true, numero: true, etapas: includeEtapas },
-    });
+    const versoes = await buscar(pendentes);
     nivel = [];
     for (const v of versoes) {
       acervo.versoes.set(chaveVersao(v.processoId, v.numero), estruturar(v.etapas));

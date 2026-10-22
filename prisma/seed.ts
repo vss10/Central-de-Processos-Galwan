@@ -11,7 +11,7 @@ const db = new PrismaClient();
 
 const SETORES = [
   { nome: "Comercial", sigla: "COM", cor: "#29a3d9", descricao: "Relacionamento com interessados e condôminos na adesão ao condomínio." },
-  { nome: "Jurídico", sigla: "JUR", cor: "#1c3b66", descricao: "Contratos, documentação e segurança jurídica dos condomínios." },
+  { nome: "Jurídico", sigla: "JUR", cor: "#4a6fa5", descricao: "Contratos, documentação e segurança jurídica dos condomínios." },
   { nome: "Financeiro", sigla: "FIN", cor: "#21ab73", descricao: "Cadastros, cobranças, pagamentos e prestação de contas." },
   { nome: "Obra", sigla: "OBR", cor: "#d98a14", descricao: "Execução, acompanhamento e qualidade das obras." },
   { nome: "Suprimentos", sigla: "SUP", cor: "#9a6b2f", descricao: "Compras, cotações e relacionamento com fornecedores." },

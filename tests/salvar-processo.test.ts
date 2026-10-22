@@ -240,6 +240,6 @@ describe("bifurcação ao salvar", () => {
     atual = ana;
     const dentro = { ...decisao(["x", "y"]), chave: "d2", galhoChave: "a" };
     const r = await m.salvarProcesso(entrada({ etapas: [decisao(["a", "b"]), dentro] }));
-    expect(r).toEqual({ ok: false, erro: expect.stringContaining("dentro de um galho") });
+    expect(r).toEqual({ ok: false, erro: expect.stringContaining("dentro de um caminho de outra bifurcação") });
   });
 });

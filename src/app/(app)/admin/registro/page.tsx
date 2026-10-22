@@ -3,7 +3,8 @@ import type { Prisma } from "@prisma/client";
 import { exigirAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { dataHora } from "@/lib/formatos";
-import { Vazio } from "@/components/basicos";
+import { fraseDoEvento } from "@/lib/texto";
+import { CabecalhoPagina, Vazio } from "@/components/basicos";
 
 export const metadata = { title: "Registro de atividades" };
 
@@ -46,18 +47,14 @@ export default async function PaginaRegistro({
 
   return (
     <>
-      <div className="cabecalho-pagina">
-        <div>
-          <h1 className="titulo-pagina">
+      <CabecalhoPagina
+        titulo={
+          <>
             Registro de <b>atividades</b>
-          </h1>
-          <span className="marcador" />
-          <p className="apoio" style={{ marginTop: 12, maxWidth: 720 }}>
-            Tudo o que foi feito na Central, com data e autor: versões e acessos dos processos, e as ações de
-            administração (cadastro e desativação de pessoas, senhas provisórias, setores).
-          </p>
-        </div>
-      </div>
+          </>
+        }
+        apoio="Tudo o que foi feito na Central, com data e autor: versões e acessos dos processos, e as ações de administração (cadastro e desativação de pessoas, senhas provisórias, setores)."
+      />
 
       <nav className="abas" aria-label="Filtrar registro">
         {(Object.keys(FILTROS) as Filtro[]).map((f) => (
@@ -78,24 +75,30 @@ export default async function PaginaRegistro({
               </tr>
             </thead>
             <tbody>
-              {eventos.map((e) => (
-                <tr key={e.id}>
-                  <td style={{ whiteSpace: "nowrap" }}>{dataHora(e.criadoEm)}</td>
-                  <td>
-                    <b>{e.usuario.nome}</b>
-                    <div className="suave">{e.usuario.email}</div>
-                  </td>
-                  <td>
-                    {e.descricao}
-                    {e.processo && (
-                      <>
-                        {" "}
-                        em <Link href={`/processos/${e.processo.id}`}>{e.processo.codigo} · {e.processo.titulo}</Link>
-                      </>
-                    )}
-                  </td>
-                </tr>
-              ))}
+              {eventos.map((e) => {
+                const f = fraseDoEvento(e.tipo, e.descricao, true);
+                const processo = e.processo && (
+                  <Link href={`/processos/${e.processo.id}`}>
+                    {e.processo.codigo} · {e.processo.titulo}
+                  </Link>
+                );
+                return (
+                  <tr key={e.id}>
+                    <td className="sem-quebra">{dataHora(e.criadoEm)}</td>
+                    <td>
+                      <b>{e.usuario.nome}</b>
+                      <div className="suave">{e.usuario.email}</div>
+                    </td>
+                    <td>
+                      {f.verbo}
+                      {f.tituloNaFrase && processo && <> {processo}</>}
+                      {f.complemento}
+                      {!f.tituloNaFrase && processo && <div>{processo}</div>}
+                      {f.nota && <div className="suave registro-nota">{f.nota}</div>}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -104,7 +107,7 @@ export default async function PaginaRegistro({
       )}
 
       {paginas > 1 && (
-        <div style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "flex-end", marginTop: 16 }}>
+        <div className="paginacao">
           {pagina > 1 && (
             <Link className="btn btn-fantasma btn-sm" href={link(filtro, pagina - 1)}>
               Mais recentes

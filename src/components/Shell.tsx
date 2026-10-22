@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { sair } from "@/lib/acoes/sessao";
 import { estiloSetor } from "@/lib/cores";
 import { Icone, type NomeIcone } from "./Icone";
 import { Avatar } from "./basicos";
 import { BuscaRapida } from "./BuscaRapida";
+import { PrenderFoco } from "./useCamada";
 
 type Props = {
   usuario: { nome: string; email: string; papel: string; setor: string; cargo: string };
@@ -19,15 +20,9 @@ export function Shell({ usuario, setores, children }: Props) {
   const caminho = usePathname();
   const [menuAberto, setMenuAberto] = useState(false);
   const [buscaAberta, setBuscaAberta] = useState(false);
+  const lateral = useRef<HTMLElement>(null);
 
   useEffect(() => setMenuAberto(false), [caminho]);
-
-  useEffect(() => {
-    if (!menuAberto) return;
-    const tecla = (e: KeyboardEvent) => e.key === "Escape" && setMenuAberto(false);
-    document.addEventListener("keydown", tecla);
-    return () => document.removeEventListener("keydown", tecla);
-  }, [menuAberto]);
 
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
@@ -53,9 +48,13 @@ export function Shell({ usuario, setores, children }: Props) {
 
   return (
     <div className="app">
-      <aside className="lateral" id="menu-lateral" data-aberta={menuAberto}>
+      <a href="#conteudo" className="pular-conteudo">
+        Pular para o conteúdo
+      </a>
+      <aside ref={lateral} className="lateral" id="menu-lateral" data-aberta={menuAberto}>
         <div className="lateral-topo">
-          <Link href="/" aria-label="Início">
+          {/* Fora do Tab: o "Início" do menu, logo abaixo, leva ao mesmo lugar. */}
+          <Link href="/" aria-label="Início" tabIndex={-1}>
             <img src="/marca/logo-galwan-branco.png" alt="Galwan" />
           </Link>
           <div className="lateral-nome">Central de Processos</div>
@@ -91,7 +90,7 @@ export function Shell({ usuario, setores, children }: Props) {
         <div className="lateral-rodape">
           <Link href="/perfil" className="pessoa">
             <Avatar nome={usuario.nome} />
-            <span style={{ minWidth: 0 }}>
+            <span className="pessoa-texto">
               <div className="pessoa-nome">{usuario.nome}</div>
               <div className="pessoa-info">{usuario.setor}</div>
             </span>
@@ -117,8 +116,8 @@ export function Shell({ usuario, setores, children }: Props) {
             <kbd className="tecla">Ctrl K</kbd>
           </button>
           <div className="topo-acoes">
-            <Link href="/processos/novo" className="btn btn-primario btn-sm">
-              <Icone nome="mais" tamanho={16} /> <span>Novo processo</span>
+            <Link href="/processos/novo" className="btn btn-primario btn-sm" aria-label="Documentar processo">
+              <Icone nome="mais" tamanho={16} /> <span>Documentar processo</span>
             </Link>
             <form action={sair}>
               <button className="btn btn-fantasma btn-icone btn-sm" title="Sair" aria-label="Sair">
@@ -127,10 +126,17 @@ export function Shell({ usuario, setores, children }: Props) {
             </form>
           </div>
         </header>
-        <main className="conteudo">{children}</main>
+        <main id="conteudo" className="conteudo" tabIndex={-1}>
+          {children}
+        </main>
       </div>
 
-      {menuAberto && <div className="gaveta-fundo" style={{ zIndex: 25 }} onClick={() => setMenuAberto(false)} />}
+      {menuAberto && (
+        <>
+          <div className="gaveta-fundo menu-fundo" onClick={() => setMenuAberto(false)} />
+          <PrenderFoco alvo={lateral} aoFechar={() => setMenuAberto(false)} focoInicial=".nav-item" />
+        </>
+      )}
       {buscaAberta && <BuscaRapida aoFechar={() => setBuscaAberta(false)} />}
     </div>
   );

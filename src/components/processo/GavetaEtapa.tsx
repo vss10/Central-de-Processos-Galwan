@@ -1,30 +1,83 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import {
+  Children,
+  createContext,
+  isValidElement,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ComponentProps,
+} from "react";
+import type { Components, ExtraProps } from "react-markdown";
 import { atalhoPermitido, useCamada } from "../useCamada";
 import { LETRAS, type Passo } from "@/lib/arvore";
 import { estiloSetor } from "@/lib/cores";
 import { Icone } from "../Icone";
 import { ChipSetor, Markdown } from "../basicos";
 import { ListaAnexos } from "../ListaAnexos";
-import { listaFerramentas } from "@/lib/texto";
+import { avisoRestrito, contarTarefas, listaFerramentas } from "@/lib/texto";
 
-// Na bifurcação, `aoEscolher` transforma a lista de caminhos em botões de escolha.
+// Lista de tarefas que se marca (no Executar). Cada item é identificado pela posição dele no
+// texto, que não muda dentro de uma versão.
+export type Marcaveis = { marcados: number[]; alternar: (posicao: number) => void };
+
+// Os itens da lista leem as marcações pelo contexto, e não por uma função criada a cada
+// renderização: com identidade estável, marcar um item não o desmonta, e o foco fica na caixa.
+const MarcaveisContexto = createContext<Marcaveis | null>(null);
+
+// A caixa que o markdown gera vem sem posição no texto; quem a desenha é o item.
+function SemCaixa({ node: _node, ...props }: ComponentProps<"input"> & ExtraProps) {
+  return props.type === "checkbox" ? null : <input {...props} />;
+}
+
+function ItemTarefa({ node, children, ...props }: ComponentProps<"li"> & ExtraProps) {
+  const marcaveis = useContext(MarcaveisContexto);
+  const posicao = node?.position?.start.offset;
+  if (!marcaveis || !String(props.className ?? "").includes("task-list-item") || posicao === undefined) {
+    return <li {...props}>{children}</li>;
+  }
+  // O texto inteiro do item é o rótulo da caixa; uma sublista fica fora dele, para o clique nela
+  // não marcar o item de cima.
+  const partes = Children.toArray(children);
+  const sublistas = partes.filter((c) => isValidElement(c) && (c.type === "ul" || c.type === "ol"));
+  const marcado = marcaveis.marcados.includes(posicao);
+  return (
+    <li {...props} data-marcado={marcado || undefined}>
+      <label>
+        <input type="checkbox" checked={marcado} onChange={() => marcaveis.alternar(posicao)} />
+        {partes.filter((c) => !sublistas.includes(c))}
+      </label>
+      {sublistas}
+    </li>
+  );
+}
+
+const COMPONENTES_TAREFA: Components = { input: SemCaixa, li: ItemTarefa };
+
+// Na bifurcação, `aoEscolher` (só no Executar) transforma a lista de caminhos em botões de
+// escolha; no painel da etapa, ela só descreve os caminhos, porque o caminho se escolhe no
+// cabeçalho. Com `marcaveis` (Executar), a lista de tarefas de "Como fazer" se marca e mostra a
+// contagem.
 export function DetalheEtapa({
   passo,
   escolhido,
   aoEscolher,
-  textoEscolha = "Seguir por este caminho",
+  marcaveis,
 }: {
   passo: Passo;
   escolhido?: string;
   aoEscolher?: (galhoId: string) => void;
-  textoEscolha?: string;
+  marcaveis?: Marcaveis;
 }) {
   const { no, bloqueado } = passo;
   const ferramentas = listaFerramentas(no.ferramentas);
   const decisao = no.tipo === "DECISAO";
+  const tarefas = contarTarefas(no.descricao);
   return (
     <>
       {decisao && (
@@ -43,7 +96,15 @@ export function DetalheEtapa({
                     <span className="suave">{n ? `${n} ${n === 1 ? "etapa própria" : "etapas próprias"}` : "Sem etapas próprias"}</span>
                   </span>
                   {aoEscolher && (
-                    <span className="galho-estado">{ativo ? <><Icone nome="check" tamanho={14} /> Escolhido</> : textoEscolha}</span>
+                    <span className="galho-estado">
+                      {ativo ? (
+                        <>
+                          <Icone nome="check" tamanho={14} /> Escolhido
+                        </>
+                      ) : (
+                        <Icone nome="seta-direita" tamanho={20} />
+                      )}
+                    </span>
                   )}
                 </>
               );
@@ -64,11 +125,8 @@ export function DetalheEtapa({
       )}
       {bloqueado === "restrito" && no.sub && (
         <div className="aviso">
-          <Icone nome="cadeado" />
-          <span>
-            Esta etapa é conduzida pelo setor <b>{no.sub.setor.nome}</b> ({no.sub.codigo}). O passo a passo dela não
-            está compartilhado com o seu setor — peça acesso ao responsável pelo processo.
-          </span>
+          <Icone nome="cadeado" tamanho={16} />
+          <span>{avisoRestrito(no.sub.setor.nome, no.sub.codigo)}</span>
         </div>
       )}
       {bloqueado === "ciclo" && (
@@ -99,8 +157,20 @@ export function DetalheEtapa({
       )}
       {no.descricao && (
         <section className="det-secao">
-          <h3 className="rotulo">{decisao ? "Como decidir" : "Como fazer"}</h3>
-          <Markdown texto={no.descricao} />
+          <div className="det-secao-cabeca">
+            <h3 className="rotulo">{decisao ? "Como decidir" : "Como fazer"}</h3>
+            {tarefas > 0 &&
+              (marcaveis ? (
+                <span className="suave">
+                  {Math.min(marcaveis.marcados.length, tarefas)} de {tarefas} {tarefas === 1 ? "item marcado" : "itens marcados"}
+                </span>
+              ) : (
+                <span className="suave">Para marcar, execute o processo</span>
+              ))}
+          </div>
+          <MarcaveisContexto value={marcaveis ?? null}>
+            <Markdown texto={no.descricao} componentes={marcaveis ? COMPONENTES_TAREFA : undefined} />
+          </MarcaveisContexto>
         </section>
       )}
       {no.anexos.length > 0 && (
@@ -125,7 +195,7 @@ export function CaminhoSub({ passo }: { passo: Passo }) {
     <div className="caminho-sub">
       {passo.caminho.length > 0 && <span>Dentro de</span>}
       {passo.caminho.map((s, i) => (
-        <span key={i} style={{ display: "contents" }}>
+        <span key={i} className="caminho-sub-parte">
           {i > 0 && <Icone nome="chevron-direita" tamanho={12} />}
           <Link href={`/processos/${s.processoId}`} style={estiloSetor(s.setor.cor)}>
             {s.codigo} · {s.titulo}
@@ -143,92 +213,157 @@ export function CaminhoSub({ passo }: { passo: Passo }) {
 
 export function GavetaEtapa({
   passo,
+  proxima,
   total,
   aoFechar,
   aoNavegar,
-  aoEscolher,
-  escolhido,
+  mostrarPosicao,
+  outroCaminho,
+  hrefExecutar,
 }: {
   passo: Passo;
+  proxima?: Passo;
   total: number;
+  // Falso com subprocesso restrito no percurso: o "N de M" contaria cada restrito como uma etapa
+  // e desmentiria as "etapas visíveis" do cabeçalho.
+  mostrarPosicao: boolean;
+  // O painel anda por um caminho diferente do escolhido no cabeçalho (abriu uma etapa de outro
+  // caminho): o "N de M" é deste caminho, e não o do cabeçalho.
+  outroCaminho: boolean;
   aoFechar: () => void;
   aoNavegar: (indice: number) => void;
-  aoEscolher?: (decisaoId: string, galhoId: string) => void;
-  escolhido?: string;
+  hrefExecutar?: string;
 }) {
   const { no } = passo;
   const ref = useRef<HTMLElement>(null);
+  const idTitulo = useId();
   useCamada(ref, aoFechar, { focoInicial: "[data-fechar]" });
+  // Sentido da última troca de etapa: o conteúdo novo entra pelo lado de onde veio. Sem valor
+  // na abertura, que já tem a entrada da própria gaveta.
+  const [direcao, setDirecao] = useState<"frente" | "tras">();
+
+  const navegar = useCallback(
+    (indice: number) => {
+      // Título e corpo são recriados a cada etapa (a key abaixo): o foco que estivesse neles
+      // cairia no BODY, e o leitor de tela perderia o lugar.
+      if (document.activeElement?.closest(".det-troca")) {
+        ref.current?.querySelector<HTMLElement>("[data-fechar]")?.focus({ preventScroll: true });
+      }
+      setDirecao(indice > passo.indice ? "frente" : "tras");
+      aoNavegar(indice);
+    },
+    [passo.indice, aoNavegar],
+  );
 
   // Setas trocam de etapa, menos quando há um anexo aberto por cima ou o foco está num campo.
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if (!atalhoPermitido(e, 1)) return;
-      if (e.key === "ArrowRight" && passo.indice < total - 1) aoNavegar(passo.indice + 1);
-      if (e.key === "ArrowLeft" && passo.indice > 0) aoNavegar(passo.indice - 1);
+      if (e.key === "ArrowRight" && passo.indice < total - 1) navegar(passo.indice + 1);
+      if (e.key === "ArrowLeft" && passo.indice > 0) navegar(passo.indice - 1);
     };
     document.addEventListener("keydown", tecla);
     return () => document.removeEventListener("keydown", tecla);
-  }, [passo.indice, total, aoNavegar]);
+  }, [passo.indice, total, navegar]);
+
+  const passaDeSetor = proxima && proxima.no.setor.id !== no.setor.id ? proxima.no.setor : null;
+  const primeira = passo.indice === 0;
+  const posicao = mostrarPosicao ? `${passo.indice + 1} de ${total}${outroCaminho ? " neste caminho" : ""}` : "";
+  // Na abertura quem fala é o próprio painel (o título); a cada troca de etapa, esta região.
+  const anuncio = direcao ? `Etapa ${passo.numeracao}${posicao && `, ${posicao}`}: ${no.titulo}. ${no.setor.nome}.` : "";
 
   return (
     <>
       <div className="gaveta-fundo" onClick={aoFechar} />
-      <aside ref={ref} className="gaveta" style={estiloSetor(no.setor.cor)} role="dialog" aria-modal="true" aria-label={no.titulo} tabIndex={-1}>
+      <aside
+        ref={ref}
+        className="gaveta"
+        style={estiloSetor(no.setor.cor)}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={idTitulo}
+        tabIndex={-1}
+      >
+        <p className="sr-only" aria-live="polite">
+          {anuncio}
+        </p>
         <div className="det-faixa" />
         <div className="det-cabeca">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+          <div className="det-topo">
             <span className="rotulo">
-              Etapa {passo.numeracao} · {passo.indice + 1} de {total}
+              Etapa {passo.numeracao}
+              {posicao && ` · ${posicao}`}
             </span>
             <button type="button" className="btn btn-fantasma btn-icone btn-sm" onClick={aoFechar} aria-label="Fechar" data-fechar>
               <Icone nome="fechar" />
             </button>
           </div>
-          <h2>{no.titulo}</h2>
-          <div className="det-linha">
-            <ChipSetor setor={no.setor} />
-            {no.responsavel && (
-              <span className="info-item">
-                <Icone nome="pessoa" tamanho={14} /> {no.responsavel}
-              </span>
-            )}
-            {no.prazo && (
-              <span className="info-item">
-                <Icone nome="relogio" tamanho={14} /> {no.prazo}
-              </span>
+          {/* A key nova a cada etapa refaz a entrada; no corpo, também volta a rolagem ao topo. */}
+          <div key={passo.numeracao} className="det-troca" data-direcao={direcao}>
+            <h2 id={idTitulo}>{no.titulo}</h2>
+            <div className="det-linha">
+              <ChipSetor setor={no.setor} />
+              {no.responsavel && (
+                <span className="info-item">
+                  <Icone nome="pessoa" tamanho={14} /> {no.responsavel}
+                </span>
+              )}
+              {no.prazo && (
+                <span className="info-item">
+                  <Icone nome="relogio" tamanho={14} /> {no.prazo}
+                </span>
+              )}
+            </div>
+            {temContexto(passo) && (
+              <div className="det-contexto">
+                <CaminhoSub passo={passo} />
+              </div>
             )}
           </div>
-          {temContexto(passo) && (
-            <div style={{ marginTop: 12 }}>
-              <CaminhoSub passo={passo} />
+        </div>
+        <div key={passo.numeracao} className="det-corpo det-troca" data-direcao={direcao}>
+          <DetalheEtapa passo={passo} />
+        </div>
+        {passaDeSetor && (
+          <div
+            className="det-passagem"
+            style={{ ...estiloSetor(passaDeSetor.cor), ["--c-de" as string]: no.setor.cor }}
+          >
+            <span className="fluxo-passagem-marca" aria-hidden />
+            <span>
+              A próxima etapa é do setor <b>{passaDeSetor.nome}</b>
+            </span>
+          </div>
+        )}
+        <div className="det-pe">
+          {hrefExecutar && (
+            <div className="det-executar">
+              <Link href={hrefExecutar} className="btn btn-fantasma btn-sm">
+                <Icone nome="executar" tamanho={16} /> Executar a partir desta etapa
+              </Link>
             </div>
           )}
-        </div>
-        <div className="det-corpo">
-          <DetalheEtapa
-            passo={passo}
-            escolhido={escolhido ?? no.galhos[0]?.id}
-            aoEscolher={aoEscolher && ((g) => aoEscolher(no.id, g))}
-            textoEscolha="Ver este caminho"
-          />
-        </div>
-        <div className="det-pe">
+          {/* aria-disabled, e não disabled: na primeira e na última etapa o botão que acabou de ser
+              usado continua com o foco, em vez de o foco cair no BODY. */}
           <button
             type="button"
-            className="btn btn-secundario btn-sm"
-            disabled={passo.indice === 0}
-            onClick={() => aoNavegar(passo.indice - 1)}
+            className="btn btn-secundario btn-sm det-anterior"
+            aria-disabled={primeira || undefined}
+            onClick={() => !primeira && navegar(passo.indice - 1)}
           >
-            <Icone nome="seta-esquerda" tamanho={16} /> Anterior
+            <Icone nome="seta-esquerda" tamanho={16} /> <span className="det-anterior-texto">Anterior</span>
           </button>
           <button
             type="button"
-            className="btn btn-primario btn-sm"
-            disabled={passo.indice >= total - 1}
-            onClick={() => aoNavegar(passo.indice + 1)}
+            className="btn btn-primario btn-sm det-proxima"
+            aria-disabled={!proxima || undefined}
+            onClick={() => proxima && navegar(passo.indice + 1)}
+            title={proxima ? `Próxima: ${proxima.numeracao} ${proxima.no.titulo}` : undefined}
           >
-            Próxima etapa <Icone nome="seta-direita" tamanho={16} />
+            <span className="det-proxima-texto">
+              {proxima ? `Próxima: ${proxima.numeracao} ${proxima.no.titulo}` : "Próxima etapa"}
+            </span>
+            <Icone nome="seta-direita" tamanho={16} />
           </button>
         </div>
       </aside>

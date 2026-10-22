@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { arquivarProcesso, atualizarAcesso, transferirResponsavel } from "@/lib/acoes/processos";
 import { estiloSetor } from "@/lib/cores";
+import { plural } from "@/lib/formatos";
 import type { SetorMini } from "@/lib/tipos";
 import { Icone } from "../Icone";
 
@@ -65,28 +66,24 @@ export function PainelAcesso({ processo, setores, pessoas, usadoEm }: Props) {
   }
 
   return (
-    <div className="pilha" style={{ maxWidth: 860 }}>
+    <div className="pilha painel-acesso">
 
       <section className="cartao cartao-corpo pilha">
         <div>
           <h2 className="titulo-secao">Quem pode ver este processo</h2>
-          <p className="apoio" style={{ fontSize: 14 }}>
+          <p className="apoio">
             Todo o setor {processo.setorNome} sempre vê. Você pode abrir para outros setores ou para toda a Galwan.
           </p>
         </div>
         <div className="grade grade-2">
           {(
             [
-              ["SETOR", "cadeado", "Setor e compartilhados", `${processo.setorNome} e os setores marcados abaixo.`],
-              ["PUBLICO", "globo", "Público", "Qualquer pessoa da Galwan com acesso à Central."],
+              ["SETOR", "cadeado", `Só o ${processo.setorNome} e setores escolhidos`, `${processo.setorNome} e os setores marcados abaixo.`],
+              ["PUBLICO", "globo", "Toda a Galwan", "Qualquer pessoa da Galwan com acesso à Central."],
             ] as const
           ).map(([valor, icone, titulo, texto]) => (
-            <label
-              key={valor}
-              className="escolha"
-              style={{ cursor: "pointer", ...(visibilidade === valor ? { boxShadow: "0 0 0 2px var(--azul)" } : {}) }}
-            >
-              <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <label key={valor} className="escolha escolha-acesso" data-escolhida={visibilidade === valor || undefined}>
+              <span className="escolha-acesso-titulo">
                 <input
                   type="radio"
                   name="visibilidade"
@@ -101,10 +98,8 @@ export function PainelAcesso({ processo, setores, pessoas, usadoEm }: Props) {
         </div>
         {visibilidade === "SETOR" && (
           <div>
-            <div className="campo-rotulo" style={{ fontWeight: 600, fontSize: 13, marginBottom: 8 }}>
-              Compartilhar também com
-            </div>
-            <div className="filtros" style={{ marginBottom: 0 }}>
+            <div className="campo-rotulo painel-acesso-rotulo">Compartilhar também com</div>
+            <div className="filtros sem-margem">
               {outros.map((s) => (
                 <button
                   key={s.id}
@@ -143,13 +138,13 @@ export function PainelAcesso({ processo, setores, pessoas, usadoEm }: Props) {
       <section className="cartao cartao-corpo pilha">
         <div>
           <h2 className="titulo-secao">Responsável pelo processo</h2>
-          <p className="apoio" style={{ fontSize: 14 }}>
+          <p className="apoio">
             Quem responde pelo processo e registra as novas versões. Se a pessoa mudar de função ou sair da empresa,
             passe a responsabilidade para outra — o processo continua documentado e executável.
           </p>
         </div>
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "end" }}>
-          <div className="campo" style={{ flex: "1 1 280px" }}>
+        <div className="painel-acesso-linha">
+          <div className="campo">
             <label htmlFor="responsavel">Responsável</label>
             <select id="responsavel" className="select" value={responsavel} onChange={(e) => setResponsavel(e.target.value)}>
               {!responsavelNaLista && <option value={processo.responsavelId}>{processo.responsavelNome} · atual</option>}
@@ -175,11 +170,11 @@ export function PainelAcesso({ processo, setores, pessoas, usadoEm }: Props) {
       <section className="cartao cartao-corpo pilha">
         <div>
           <h2 className="titulo-secao">{processo.arquivado ? "Processo arquivado" : "Arquivar processo"}</h2>
-          <p className="apoio" style={{ fontSize: 14 }}>
+          <p className="apoio">
             {processo.arquivado
               ? "O processo continua consultável, mas não aparece nas listas principais."
               : "Use quando o processo deixar de ser executado. Ele sai das listas principais, mas o histórico é preservado."}
-            {usadoEm > 0 && !processo.arquivado && ` Atenção: ele é usado como etapa em ${usadoEm} processo(s).`}
+            {usadoEm > 0 && !processo.arquivado && ` Atenção: ele é usado como subprocesso em ${plural(usadoEm, "processo", "processos")}.`}
           </p>
         </div>
         <div className="grupo-botoes">
@@ -204,7 +199,7 @@ export function PainelAcesso({ processo, setores, pessoas, usadoEm }: Props) {
           ) : (
             <button
               type="button"
-              className={processo.arquivado ? "btn btn-secundario" : "btn btn-perigo"}
+              className={processo.arquivado ? "btn btn-secundario" : "btn btn-secundario btn-perigo-discreto"}
               disabled={pendente}
               onClick={() =>
                 processo.arquivado

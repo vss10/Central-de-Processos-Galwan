@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { estiloSetor } from "@/lib/cores";
-import { normalizar } from "@/lib/formatos";
+import { normalizar, plural } from "@/lib/formatos";
 import type { ProcessoResumo, SetorMini } from "@/lib/tipos";
 import { Icone } from "./Icone";
 import { CartaoProcesso, Vazio } from "./basicos";
@@ -50,7 +50,7 @@ export function Biblioteca({
       if (filtro === "arquivados" ? !p.arquivado : p.arquivado) return false;
       if (filtro === "setor" && p.setor.id !== setorUsuario) return false;
       if (filtro === "meus" && p.responsavel.id !== usuarioId) return false;
-      if (filtro === "multi" && p.setoresEnvolvidos.length < 2) return false;
+      if (filtro === "multi" && p.numeros.setores.length < 2) return false;
       if (setor && p.setor.id !== setor) return false;
       if (partes.length) {
         const alvo = normalizar(`${p.codigo} ${p.titulo} ${p.resumo} ${p.tags.join(" ")} ${p.responsavel.nome}`);
@@ -69,21 +69,20 @@ export function Biblioteca({
 
   return (
     <>
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 14 }}>
-        <div style={{ position: "relative", flex: "1 1 320px" }}>
-          <span style={{ position: "absolute", left: 12, top: 11, color: "var(--ink-soft)" }}>
+      <div className="barra-filtro biblioteca-filtro">
+        <div className="campo-busca">
+          <span className="campo-busca-icone">
             <Icone nome="busca" />
           </span>
           <input
             className="input"
-            style={{ paddingLeft: 40 }}
             placeholder="Filtrar por título, código, palavra-chave ou responsável…"
             value={termo}
             onChange={(e) => setTermo(e.target.value)}
             aria-label="Filtrar processos"
           />
         </div>
-        <select className="select" style={{ width: 200 }} value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)} aria-label="Ordenar">
+        <select className="select select-ordem" value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)} aria-label="Ordenar">
           <option value="recentes">Mais recentes</option>
           <option value="titulo">Título (A–Z)</option>
           <option value="codigo">Código</option>
@@ -99,9 +98,7 @@ export function Biblioteca({
       </div>
       {!esconderSetores && setoresComProcessos.length > 1 && (
         <div className="filtros">
-          <span className="rotulo" style={{ marginRight: 4 }}>
-            Setor
-          </span>
+          <span className="rotulo">Setor</span>
           {setoresComProcessos.map((s) => (
             <button
               key={s.id}
@@ -117,8 +114,8 @@ export function Biblioteca({
         </div>
       )}
 
-      <p className="suave" style={{ marginBottom: 14 }}>
-        {lista.length} {lista.length === 1 ? "processo" : "processos"}
+      <p className="suave biblioteca-contagem">
+        {plural(lista.length, "processo", "processos")}
       </p>
 
       {lista.length ? (
@@ -130,7 +127,7 @@ export function Biblioteca({
       ) : (
         <Vazio titulo="Nenhum processo encontrado.">
           <p>Ajuste os filtros ou documente um processo novo.</p>
-          <Link href="/processos/novo" className="btn btn-primario" style={{ marginTop: 8 }}>
+          <Link href="/processos/novo" className="btn btn-primario">
             <Icone nome="mais" tamanho={16} /> Documentar processo
           </Link>
         </Vazio>

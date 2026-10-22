@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { exigirUsuario } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { estiloSetor } from "@/lib/cores";
+import { plural } from "@/lib/formatos";
 import { listarProcessos, listarSetores } from "@/lib/processos";
 import { Icone } from "@/components/Icone";
 import { CartaoProcesso } from "@/components/basicos";
@@ -26,7 +27,7 @@ export default async function PaginaSetor({ params }: { params: Promise<{ slug: 
   const [todos, setores] = await Promise.all([listarProcessos(u), listarSetores()]);
   const doSetor = todos.filter((p) => p.setor.id === setor.id);
   const passamPorAqui = todos.filter(
-    (p) => p.setor.id !== setor.id && !p.arquivado && p.setoresEnvolvidos.some((s) => s.id === setor.id),
+    (p) => p.setor.id !== setor.id && !p.arquivado && p.numeros.setores.some((s) => s.id === setor.id),
   );
   const ehMeuSetor = u.setorId === setor.id;
 
@@ -35,25 +36,26 @@ export default async function PaginaSetor({ params }: { params: Promise<{ slug: 
       <section className="proc-cabeca" style={estiloSetor(setor.cor)}>
         <div className="proc-topo">
           <div>
-            <div className="rotulo">Setor · {setor.sigla}</div>
             <h1>
               <b>{setor.nome}</b>
             </h1>
             {setor.descricao && (
-              <p className="apoio" style={{ marginTop: 8, maxWidth: 760 }}>
+              <p className="apoio setor-descricao">
                 {setor.descricao}
               </p>
             )}
             <div className="proc-meta">
               <span>
-                <Icone nome="processos" tamanho={16} /> {doSetor.filter((p) => !p.arquivado).length} processos visíveis para você
+                <Icone nome="processos" tamanho={16} />{" "}
+                {plural(doSetor.filter((p) => !p.arquivado).length, "processo visível", "processos visíveis")} para você
               </span>
               <span>
-                <Icone nome="usuarios" tamanho={16} /> {setor._count.usuarios} pessoas
+                <Icone nome="usuarios" tamanho={16} /> {plural(setor._count.usuarios, "pessoa", "pessoas")}
               </span>
               {!ehMeuSetor && (
                 <span>
-                  <Icone nome="cadeado" tamanho={16} /> Você vê só o que é público ou compartilhado com o seu setor
+                  <Icone nome="cadeado" tamanho={16} /> Você vê só o que está aberto para toda a Galwan ou compartilhado com o
+                  seu setor
                 </span>
               )}
             </div>
@@ -69,9 +71,9 @@ export default async function PaginaSetor({ params }: { params: Promise<{ slug: 
       <Biblioteca processos={doSetor} setores={setores} usuarioId={u.id} setorUsuario={u.setorId} esconderSetores />
 
       {passamPorAqui.length > 0 && (
-        <section style={{ marginTop: 40 }}>
+        <section className="passam-por-aqui">
           <h2 className="titulo-secao">Processos de outros setores que passam por {setor.nome}</h2>
-          <p className="apoio" style={{ margin: "4px 0 16px", fontSize: 14 }}>
+          <p className="apoio passam-por-aqui-apoio">
             {setor.nome} executa ao menos uma etapa destes processos.
           </p>
           <div className="grade grade-cartoes">

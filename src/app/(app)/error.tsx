@@ -10,10 +10,10 @@ export default function ErroPagina({ error, reset }: { error: Error & { digest?:
   }, [error]);
 
   return (
-    <div className="vazio" role="alert" style={{ marginTop: 24 }}>
+    <div className="vazio pagina-aviso" role="alert">
       <Icone nome="alerta" tamanho={28} />
       <h3>Não foi possível abrir esta página.</h3>
-      <p style={{ maxWidth: 520 }}>
+      <p>
         Pode ser uma falha momentânea do servidor. Tente de novo; se continuar, avise o administrador da Central
         {error.digest ? (
           <>
@@ -23,7 +23,7 @@ export default function ErroPagina({ error, reset }: { error: Error & { digest?:
         ) : null}
         .
       </p>
-      <div className="grupo-botoes" style={{ justifyContent: "center", marginTop: 8 }}>
+      <div className="grupo-botoes">
         <button type="button" className="btn btn-primario" onClick={reset}>
           <Icone nome="reiniciar" tamanho={16} /> Tentar de novo
         </button>

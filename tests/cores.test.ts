@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+import { PALETA_SETORES, estiloSetor, textoSobre } from "@/lib/cores";
+
+describe("cor de setor", () => {
+  it("põe azul-profundo sobre as cores claras e branco sobre as escuras", () => {
+    expect(textoSobre("#29a3d9")).toBe("var(--azul-profundo)");
+    expect(textoSobre("#21ab73")).toBe("var(--azul-profundo)");
+    expect(textoSobre("#d98a14")).toBe("var(--azul-profundo)");
+    expect(textoSobre("#4a6fa5")).toBe("var(--branco)");
+    expect(textoSobre("#5F7724")).toBe("var(--branco)");
+  });
+
+  it("fica com o que contrasta mais quando nenhum dos dois chega a 4,5:1", () => {
+    // #797979: 4,4:1 com branco e 3,7:1 com azul-profundo.
+    expect(textoSobre("#797979")).toBe("var(--branco)");
+  });
+
+  it("não oferece as cores da interface como cor de setor", () => {
+    const cores = PALETA_SETORES.map((c) => c.cor);
+    expect(cores).not.toContain("#1c3b66");
+    expect(cores).not.toContain("#002142");
+    expect(cores).not.toContain("#a90a12");
+  });
+
+  it("só calcula a cor do texto quando a cor do setor é um hexadecimal", () => {
+    expect(estiloSetor("#29a3d9")).toEqual({ "--c": "#29a3d9", "--c-texto": "var(--azul-profundo)" });
+    expect(estiloSetor("var(--verde)")).toEqual({ "--c": "var(--verde)" });
+  });
+});

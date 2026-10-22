@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+import { avisoRestrito, contagemEtapas, contarTarefas, fraseDoEvento, juntarComE, partesRealce, trechoEmVolta } from "@/lib/texto";
+
+describe("textos do percurso", () => {
+  it("junta nomes com vírgula e 'e'", () => {
+    expect(juntarComE([])).toBe("");
+    expect(juntarComE(["Jurídico"])).toBe("Jurídico");
+    expect(juntarComE(["Comercial", "Jurídico", "Financeiro"])).toBe("Comercial, Jurídico e Financeiro");
+  });
+
+  it("não diz '1 etapa' quando a etapa é um subprocesso restrito", () => {
+    expect(contagemEtapas(1, 0)).toBe("1 etapa");
+    expect(contagemEtapas(4, 0)).toBe("4 etapas");
+    expect(contagemEtapas(0, 1)).toBe("etapas restritas");
+    expect(contagemEtapas(2, 1)).toBe("2 etapas e outras restritas");
+  });
+
+  it("conta os itens da lista de tarefas, fora dos blocos de código", () => {
+    expect(contarTarefas("- [ ] Dados pessoais\n- [x] Fração ideal\n* [ ] Contato")).toBe(3);
+    expect(contarTarefas("Texto sem lista\n- item comum")).toBe(0);
+    expect(contarTarefas("```\n- [ ] exemplo\n```\n1. [ ] Assinar")).toBe(1);
+  });
+
+  it("monta a frase da atividade pelo tipo do evento, com a nota só até o fim da primeira frase", () => {
+    expect(fraseDoEvento("CRIOU", "documentou o processo")).toEqual({ verbo: "documentou", complemento: "", nota: "", tituloNaFrase: true });
+    const versao = fraseDoEvento("NOVA_VERSAO", "registrou a versão 2: A minuta passou a ser gerada pelo Claude.");
+    expect(versao.verbo).toBe("registrou a versão 2 de");
+    expect(versao.nota).toBe("A minuta passou a ser gerada pelo Claude.");
+    const longa = fraseDoEvento(
+      "NOVA_VERSAO",
+      "registrou a versão 3: A minuta passou a ser gerada pelo Claude com a skill de minuta de adesão. A redação final continua com o Jurídico.",
+    );
+    expect(longa.nota).toBe("A minuta passou a ser gerada pelo Claude com a skill de minuta de adesão.");
+    // O registro de atividades guarda a nota inteira.
+    expect(fraseDoEvento("NOVA_VERSAO", "registrou a versão 3: Uma frase. Outra frase.", true).nota).toBe("Uma frase. Outra frase.");
+    expect(fraseDoEvento("NOVA_VERSAO", "registrou a versão 4: Passou a usar o modelo de ficha 2.1").nota).toBe(
+      "Passou a usar o modelo de ficha 2.1",
+    );
+    expect(fraseDoEvento("NOVA_VERSAO", "registrou a versão 5").nota).toBe("");
+    expect(fraseDoEvento("ACESSO", "compartilhou com Jurídico, Obra").complemento).toBe(" com Jurídico, Obra");
+    expect(fraseDoEvento("ACESSO", "tornou o processo público para toda a Galwan")).toMatchObject({ verbo: "abriu", complemento: " para toda a Galwan" });
+    expect(fraseDoEvento("ACESSO", "abriu o processo para toda a Galwan")).toMatchObject({ verbo: "abriu", complemento: " para toda a Galwan" });
+    expect(fraseDoEvento("RESPONSAVEL", "passou a responsabilidade de Ana para Bia")).toMatchObject({
+      verbo: "passou a responsabilidade de",
+      complemento: " para Bia",
+      nota: "Antes, com Ana.",
+    });
+    expect(fraseDoEvento("OUTRO", "fez algo")).toMatchObject({ verbo: "fez algo", tituloNaFrase: false });
+  });
+
+  it("orienta a pedir ao gestor do setor dono", () => {
+    expect(avisoRestrito("Jurídico", "JUR-001")).toBe(
+      "O setor Jurídico conduz esta parte. Para ver as etapas, peça ao gestor do setor Jurídico que compartilhe JUR-001 com o seu setor.",
+    );
+    expect(avisoRestrito("Jurídico")).toContain("gestor do setor Jurídico");
+  });
+});
+
+describe("realce da busca", () => {
+  it("marca o termo sem olhar acento nem caixa, e devolve o texto original", () => {
+    expect(partesRealce("Adesão ao condomínio", ["adesao"])).toEqual([
+      { texto: "Adesão", realce: true },
+      { texto: " ao condomínio", realce: false },
+    ]);
+    expect(partesRealce("Minuta e MINUTA", ["minuta"]).filter((p) => p.realce).map((p) => p.texto)).toEqual(["Minuta", "MINUTA"]);
+    expect(partesRealce("sem nada", ["xyz"])).toEqual([{ texto: "sem nada", realce: false }]);
+  });
+
+  it("mostra o pedaço do resumo em volta do termo", () => {
+    const longo = `${"a".repeat(200)} gerar a minuta com o Claude ${"b".repeat(200)}`;
+    const trecho = trechoEmVolta(longo, ["minuta"], 60);
+    expect(trecho).toContain("minuta");
+    expect(trecho.startsWith("…")).toBe(true);
+    expect(trechoEmVolta("curto com minuta", ["minuta"])).toBe("curto com minuta");
+    expect(trechoEmVolta("sem o termo", ["minuta"])).toBe("");
+  });
+});

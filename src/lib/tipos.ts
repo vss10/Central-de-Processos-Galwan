@@ -1,4 +1,5 @@
 // Tipos compartilhados entre servidor e componentes de cliente (sempre serializáveis).
+import type { Trecho } from "./arvore";
 
 export type Papel = "ADMIN" | "GESTOR" | "MEMBRO";
 export type Visibilidade = "SETOR" | "PUBLICO";
@@ -9,6 +10,13 @@ export const ROTULO_PAPEL: Record<Papel, string> = {
   ADMIN: "Administrador",
   GESTOR: "Gestor do setor",
   MEMBRO: "Membro",
+};
+
+// O que cada papel pode fazer, dito do mesmo jeito no cadastro de pessoas e no texto da página.
+export const DESCRICAO_PAPEL: Record<Papel, string> = {
+  MEMBRO: "vê e documenta processos do setor.",
+  GESTOR: "também edita qualquer processo do setor e controla o acesso.",
+  ADMIN: "gerencia tudo.",
 };
 
 export const ROTULO_ANEXO: Record<TipoAnexo, string> = {
@@ -41,12 +49,17 @@ export type ProcessoResumo = {
   responsavel: UsuarioMini;
   versao: number;
   atualizadoEm: string;
-  totalEtapas: number;
-  totalSubprocessos: number;
-  setoresEnvolvidos: SetorMini[];
   compartilhadoCom: string[];
-  // uma "mini-caixinha" por etapa de primeiro nível, na cor do setor que a executa
-  blocos: { cor: string; sub: boolean }[];
+  numeros: NumerosProcesso;
+};
+
+// Os números de um processo, calculados por numerosDoProcesso (arvore.ts) com a mesma regra no
+// cabeçalho, nos cartões, na busca e no editor.
+export type NumerosProcesso = {
+  etapas: { min: number; max: number }; // etapas visíveis; com bifurcação, o menor e o maior total
+  restritos: number; // subprocessos restritos, contados à parte das etapas
+  setores: SetorMini[]; // setores por onde o processo passa, em qualquer caminho
+  trechos: Trecho[]; // a faixa de percurso pelo primeiro caminho de cada bifurcação
 };
 
 export type AnexoView = {

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { salvarSetor } from "@/lib/acoes/admin";
 import { PALETA_SETORES, estiloSetor } from "@/lib/cores";
+import { plural } from "@/lib/formatos";
 import { Icone } from "../Icone";
 import { Modal } from "../Modal";
 
@@ -33,9 +34,16 @@ export function GestaoSetores({ setores }: { setores: Setor[] }) {
   const f = editando?.form;
   const mudar = (p: Partial<Form>) => setEditando((e) => (e ? { ...e, form: { ...e.form, ...p } } : e));
 
+  // Um setor salvo com cor que saiu da paleta mantém essa opção até alguém escolher outra.
+  const corSalva = setores.find((s) => s.id === editando?.id)?.cor;
+  const opcoesCor: readonly { nome: string; cor: string }[] =
+    corSalva && !PALETA_SETORES.some((c) => c.cor === corSalva.toLowerCase())
+      ? [{ nome: "Cor atual (fora da paleta)", cor: corSalva }, ...PALETA_SETORES]
+      : PALETA_SETORES;
+
   return (
     <>
-      <div style={{ marginBottom: 16 }}>
+      <div className="barra-filtro">
         <button
           type="button"
           className="btn btn-primario"
@@ -47,13 +55,13 @@ export function GestaoSetores({ setores }: { setores: Setor[] }) {
           <Icone nome="mais" tamanho={16} /> Novo setor
         </button>
       </div>
-      <div className="grade" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 14 }}>
+      <div className="grade grade-setores-admin">
         {setores.map((s) => (
           <button
             key={s.id}
             type="button"
             className="setor-cartao"
-            style={{ ...estiloSetor(s.cor), textAlign: "left" }}
+            style={estiloSetor(s.cor)}
             onClick={() => {
               setErro(null);
               setEditando({ id: s.id, form: { nome: s.nome, sigla: s.sigla, cor: s.cor, descricao: s.descricao } });
@@ -62,10 +70,10 @@ export function GestaoSetores({ setores }: { setores: Setor[] }) {
             <span className="setor-sigla">{s.sigla}</span>
             <h3>{s.nome}</h3>
             <span className="suave">
-              {s.processos} processos · {s.pessoas} pessoas
+              {plural(s.processos, "processo", "processos")} · {plural(s.pessoas, "pessoa", "pessoas")}
             </span>
             {s.descricao && <span className="suave">{s.descricao}</span>}
-            <span className="info-item" style={{ marginTop: 6 }}>
+            <span className="info-item setor-cartao-editar">
               <Icone nome="editar" tamanho={14} /> Editar
             </span>
           </button>
@@ -87,13 +95,13 @@ export function GestaoSetores({ setores }: { setores: Setor[] }) {
             </>
           }
         >
-          <div className="pilha" style={{ gap: 14 }}>
+          <div className="pilha compacta">
             {erro && (
               <div className="aviso erro">
                 <Icone nome="alerta" /> {erro}
               </div>
             )}
-            <div className="linha-campos" style={{ gridTemplateColumns: "1fr 120px" }}>
+            <div className="linha-campos linha-nome-sigla">
               <div className="campo">
                 <label htmlFor="s-nome">Nome</label>
                 <input id="s-nome" className="input" value={f.nome} onChange={(e) => mudar({ nome: e.target.value })} />
@@ -111,30 +119,27 @@ export function GestaoSetores({ setores }: { setores: Setor[] }) {
               </div>
             </div>
             <div className="campo">
-              <span className="campo-rotulo" style={{ fontWeight: 600, fontSize: 13 }}>
-                Cor das caixinhas
-              </span>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                {PALETA_SETORES.map((c) => (
-                  <button
-                    key={c.cor}
-                    type="button"
-                    title={c.nome}
-                    aria-label={c.nome}
-                    aria-pressed={f.cor === c.cor}
-                    onClick={() => mudar({ cor: c.cor })}
-                    style={{
-                      width: 34,
-                      height: 34,
-                      background: c.cor,
-                      border: "none",
-                      outline: f.cor === c.cor ? "3px solid var(--azul-claro)" : "none",
-                      outlineOffset: 2,
-                    }}
-                  />
-                ))}
+              <span className="campo-rotulo">Cor do setor</span>
+              <div className="cores-setor" role="group" aria-label="Cor do setor">
+                {opcoesCor.map((c) => {
+                  const escolhida = f.cor.toLowerCase() === c.cor.toLowerCase();
+                  return (
+                    <button
+                      key={c.cor}
+                      type="button"
+                      className="cor-opcao"
+                      title={c.nome}
+                      aria-label={c.nome}
+                      aria-pressed={escolhida}
+                      onClick={() => mudar({ cor: c.cor })}
+                      style={estiloSetor(c.cor)}
+                    >
+                      {escolhida && <Icone nome="check" tamanho={18} />}
+                    </button>
+                  );
+                })}
               </div>
-              <div className="caixa" style={{ ...estiloSetor(f.cor), marginTop: 8, pointerEvents: "none" }}>
+              <div className="caixa caixa-exemplo" style={estiloSetor(f.cor)}>
                 <span className="caixa-titulo">Exemplo de etapa de {f.nome || "setor"}</span>
               </div>
             </div>

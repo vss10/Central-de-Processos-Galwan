@@ -4,9 +4,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { estiloSetor } from "@/lib/cores";
 import { normalizar } from "@/lib/formatos";
-import type { SetorMini } from "@/lib/tipos";
+import { partesRealce, trechoEmVolta } from "@/lib/texto";
+import type { NumerosProcesso, SetorMini } from "@/lib/tipos";
 import { Icone } from "./Icone";
-import { PontosSetores } from "./basicos";
+import { ContagemProcesso, FaixaPercurso } from "./basicos";
 import { podeSair } from "./saidaProtegida";
 import { useCamada } from "./useCamada";
 
@@ -18,11 +19,8 @@ export type ItemBusca = {
   tags: string[];
   setor: SetorMini;
   arquivado: boolean;
-  totalEtapas: number;
-  totalSubprocessos: number;
-  setoresEnvolvidos: SetorMini[];
   versao: number;
-  blocos: { cor: string; sub: boolean }[];
+  numeros: NumerosProcesso;
 };
 
 let cache: ItemBusca[] | null = null;
@@ -51,6 +49,51 @@ export function filtrarItens(itens: ItemBusca[], termo: string) {
     .map((x) => x.p);
 }
 
+// O termo buscado em destaque, para a pessoa ver por que o resultado apareceu.
+function Realce({ texto, termos }: { texto: string; termos: string[] }) {
+  return (
+    <>
+      {partesRealce(texto, termos).map((p, i) =>
+        p.realce ? (
+          <mark key={i} className="realce">
+            {p.texto}
+          </mark>
+        ) : (
+          p.texto
+        ),
+      )}
+    </>
+  );
+}
+
+const temRealce = (texto: string, termos: string[]) => partesRealce(texto, termos).some((x) => x.realce);
+
+// O termo que não está no título costuma estar no resumo: mostra o pedaço do resumo em volta dele.
+// Se estiver só nas palavras-chave, mostra as que bateram.
+function TrechoDoResultado({ p, termos }: { p: ItemBusca; termos: string[] }) {
+  if (!termos.length || temRealce(p.titulo, termos)) return null;
+  const trecho = trechoEmVolta(p.resumo, termos);
+  const tags = trecho ? [] : p.tags.filter((t) => temRealce(t, termos));
+  if (!trecho && !tags.length) return null;
+  return (
+    <div className="paleta-item-trecho">
+      {trecho ? (
+        <Realce texto={trecho} termos={termos} />
+      ) : (
+        <>
+          {tags.length === 1 ? "Palavra-chave: " : "Palavras-chave: "}
+          {tags.map((t, i) => (
+            <span key={t}>
+              {i > 0 && ", "}
+              <Realce texto={t} termos={termos} />
+            </span>
+          ))}
+        </>
+      )}
+    </div>
+  );
+}
+
 export function BuscaRapida({ aoFechar }: { aoFechar: () => void }) {
   const router = useRouter();
   const [itens, setItens] = useState<ItemBusca[] | null>(null);
@@ -70,17 +113,32 @@ export function BuscaRapida({ aoFechar }: { aoFechar: () => void }) {
   }, []);
 
   const resultados = useMemo(() => filtrarItens(itens ?? [], termo).slice(0, 30), [itens, termo]);
+  const termos = termo.trim().split(/\s+/).filter(Boolean);
+  const carregando = !itens && !falhou;
+  const semResultado = !!itens && !resultados.length;
+  // Fora da lista: um listbox só pode ter opções. A região viva fica sempre na tela, para o leitor
+  // de tela ouvir cada troca de estado.
+  const estado = !itens
+    ? falhou
+      ? "Não foi possível carregar a busca. Confira a conexão e tente de novo."
+      : "Carregando…"
+    : semResultado
+      ? termo.trim()
+        ? `Nenhum processo encontrado para “${termo.trim()}”.`
+        : "Nenhum processo por aqui ainda."
+      : "";
 
   useEffect(() => setAtivo(0), [termo]);
   useEffect(() => {
     lista.current?.querySelector(`[data-ativo="true"]`)?.scrollIntoView({ block: "nearest" });
   }, [ativo]);
 
-  function abrir(id: string) {
+  function ir(href: string) {
     if (!podeSair()) return;
     aoFechar();
-    router.push(`/processos/${id}`);
+    router.push(href);
   }
+  const abrir = (id: string) => ir(`/processos/${id}`);
 
   function teclado(e: React.KeyboardEvent) {
     if (e.key === "ArrowDown") {
@@ -125,26 +183,60 @@ export function BuscaRapida({ aoFechar }: { aoFechar: () => void }) {
               onMouseEnter={() => setAtivo(i)}
               onClick={() => abrir(p.id)}
             >
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div className="paleta-item-titulo">{p.titulo}</div>
-                <div className="suave">
-                  {p.codigo} · {p.setor.nome} · {p.totalEtapas} etapas{p.arquivado ? " · arquivado" : ""}
+              <div className="paleta-item-texto">
+                <div className="paleta-item-titulo">
+                  <Realce texto={p.titulo} termos={termos} />
                 </div>
+                <div className="suave">
+                  <Realce texto={p.codigo} termos={termos} /> · <Realce texto={p.setor.nome} termos={termos} /> ·{" "}
+                  <ContagemProcesso numeros={p.numeros} />
+                  {p.arquivado ? " · arquivado" : ""}
+                </div>
+                <TrechoDoResultado p={p} termos={termos} />
               </div>
-              <PontosSetores setores={p.setoresEnvolvidos} />
+              <span className="paleta-faixa">
+                <FaixaPercurso variante="fina" trechos={p.numeros.trechos} />
+              </span>
               <Icone nome="chevron-direita" tamanho={16} />
             </li>
           ))}
-          {!resultados.length && (
-            <li className="vazio" style={{ border: "none" }}>
-              {falhou && !itens
-                ? "Não foi possível carregar a busca. Confira a conexão e tente de novo."
-                : itens
-                  ? "Nenhum processo encontrado."
-                  : "Carregando…"}
-            </li>
-          )}
         </ul>
+        {carregando && (
+          <div className="paleta-esqueletos" aria-hidden>
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="paleta-esqueleto">
+                <span className="esqueleto" />
+                <span className="esqueleto" />
+              </div>
+            ))}
+          </div>
+        )}
+        <div className={estado && !carregando ? "vazio paleta-vazio" : undefined}>
+          <p role="status" className={carregando ? "sr-only" : undefined}>
+            {estado}
+          </p>
+          {semResultado && (
+            <span className="grupo-botoes">
+              <button type="button" className="btn btn-secundario btn-sm" onClick={() => ir("/processos")}>
+                Ver todos os processos
+              </button>
+              <button type="button" className="btn btn-primario btn-sm" onClick={() => ir("/processos/novo")}>
+                <Icone nome="mais" tamanho={16} /> Documentar processo
+              </button>
+            </span>
+          )}
+        </div>
+        <div className="paleta-rodape suave" aria-hidden>
+          <span>
+            <kbd className="tecla">↑</kbd> <kbd className="tecla">↓</kbd> navegar
+          </span>
+          <span>
+            <kbd className="tecla">Enter</kbd> abrir
+          </span>
+          <span>
+            <kbd className="tecla">Esc</kbd> fechar
+          </span>
+        </div>
       </div>
     </div>
   );

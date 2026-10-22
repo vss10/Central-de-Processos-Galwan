@@ -4,6 +4,8 @@
 // As marcas são desenhadas num <canvas> na resolução original do print; ao salvar, vira uma
 // imagem nova (PNG) que substitui a anterior no texto.
 import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { createPortal } from "react-dom";
+import { plural } from "@/lib/formatos";
 import { TAMANHO_MAXIMO_IMAGEM } from "@/lib/imagens";
 import { Icone } from "../Icone";
 import { useCamada } from "../useCamada";
@@ -97,7 +99,37 @@ export function MarcarPrint({
   const [cor, setCor] = useState(CORES[0].cor);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  useCamada(raiz, () => !salvando && aoFechar());
+  // Número que o próximo clique da ferramenta Número vai marcar; a pessoa pode pular ou voltar.
+  const [proximo, setProximo] = useState(1);
+  // Com marcações feitas, Esc e Cancelar pedem confirmação por 5 s antes de jogar o trabalho fora.
+  const [confirmarDescarte, setConfirmarDescarte] = useState(false);
+  const cancelar = useRef<HTMLButtonElement>(null);
+  useCamada(raiz, () => tentarFechar());
+
+  function tentarFechar() {
+    if (salvando) return;
+    if (marcas.length && !confirmarDescarte) {
+      setConfirmarDescarte(true);
+      return;
+    }
+    aoFechar();
+  }
+
+  // O foco vai para o botão depois de ele virar "Descartar N marcações?": focado antes, o leitor de
+  // tela anunciaria "Cancelar". A região viva no rodapé cobre quem já estava no botão.
+  useEffect(() => {
+    if (!confirmarDescarte) return;
+    cancelar.current?.focus();
+    const t = setTimeout(() => setConfirmarDescarte(false), 5000);
+    return () => clearTimeout(t);
+  }, [confirmarDescarte]);
+
+  function desfazer() {
+    const ultima = marcas[marcas.length - 1];
+    if (!ultima) return;
+    if (ultima.tipo === "numero") setProximo(ultima.n);
+    setMarcas((ms) => ms.slice(0, -1));
+  }
 
   useEffect(() => {
     const img = new Image();
@@ -136,8 +168,8 @@ export function MarcarPrint({
     e.currentTarget.setPointerCapture(e.pointerId);
     const [x, y] = ponto(e);
     if (ferramenta === "numero") {
-      const n = marcas.filter((m) => m.tipo === "numero").length + 1;
-      setMarcas((ms) => [...ms, { tipo: "numero", cor, x, y, n }]);
+      setMarcas((ms) => [...ms, { tipo: "numero", cor, x, y, n: proximo }]);
+      setProximo((n) => n + 1);
     } else if (ferramenta === "caneta") {
       setRascunho({ tipo: "caneta", cor, pontos: [[x, y]] });
     } else {
@@ -177,9 +209,23 @@ export function MarcarPrint({
 
   const ajuda = FERRAMENTAS.find((f) => f.valor === ferramenta)?.ajuda;
 
-  return (
+  // No body: dentro do .bloco, que recebe transform ao arrastar, o fundo fixo seria cortado.
+  return createPortal(
     <div className="marcar-fundo">
-      <div ref={raiz} className="marcar" role="dialog" aria-modal="true" aria-label="Marcar print" tabIndex={-1}>
+      <div
+        ref={raiz}
+        className="marcar"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Marcar print"
+        tabIndex={-1}
+        onKeyDown={(e) => {
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+            e.preventDefault();
+            desfazer();
+          }
+        }}
+      >
         <div className="marcar-barra">
           <div className="grupo-botoes" role="group" aria-label="Ferramenta">
             {FERRAMENTAS.map((f) => (
@@ -200,7 +246,7 @@ export function MarcarPrint({
                 key={c.cor}
                 type="button"
                 className="marcar-cor"
-                style={{ background: c.cor }}
+                style={{ ["--c" as string]: c.cor }}
                 aria-pressed={cor === c.cor}
                 aria-label={c.nome}
                 title={c.nome}
@@ -209,21 +255,48 @@ export function MarcarPrint({
             ))}
           </div>
           <div className="grupo-botoes">
-            <button type="button" className="btn btn-fantasma btn-sm" disabled={!marcas.length} onClick={() => setMarcas((ms) => ms.slice(0, -1))}>
-              <Icone nome="reiniciar" tamanho={15} /> Desfazer
+            <button type="button" className="btn btn-fantasma btn-sm" disabled={!marcas.length} onClick={desfazer} aria-keyshortcuts="Control+Z" title="Desfazer (Ctrl+Z)">
+              <Icone nome="reiniciar" tamanho={16} /> Desfazer
             </button>
-            <button type="button" className="btn btn-fantasma btn-sm" disabled={!marcas.length} onClick={() => setMarcas([])}>
+            <button
+              type="button"
+              className="btn btn-fantasma btn-sm"
+              disabled={!marcas.length}
+              onClick={() => {
+                setMarcas([]);
+                setProximo(1);
+              }}
+            >
               Limpar
             </button>
           </div>
         </div>
-        <p className="suave marcar-ajuda">{ajuda}</p>
+        <div className="suave marcar-ajuda">
+          <span>{ajuda}</span>
+          {ferramenta === "numero" && (
+            <span className="marcar-proximo">
+              Próximo: <b aria-live="polite">{proximo}</b>
+              <button type="button" className="btn btn-fantasma btn-icone btn-sm" onClick={() => setProximo((n) => n + 1)} aria-label="Aumentar o próximo número">
+                <Icone nome="chevron-cima" tamanho={16} />
+              </button>
+              <button
+                type="button"
+                className="btn btn-fantasma btn-icone btn-sm"
+                disabled={proximo <= 1}
+                onClick={() => setProximo((n) => Math.max(1, n - 1))}
+                aria-label="Diminuir o próximo número"
+              >
+                <Icone nome="chevron-baixo" tamanho={16} />
+              </button>
+            </span>
+          )}
+        </div>
         <div className="marcar-area">
           {!pronta && !erro && <span className="suave">Abrindo o print…</span>}
           <canvas
             ref={tela}
             className="marcar-tela"
-            style={{ visibility: pronta ? "visible" : "hidden" }}
+            data-pronta={pronta || undefined}
             onPointerDown={comecar}
             onPointerMove={mover}
             onPointerUp={terminar}
@@ -233,17 +306,20 @@ export function MarcarPrint({
         </div>
         <div className="marcar-pe">
           {erro ? (
-            <span className="aviso erro" role="alert" style={{ padding: "8px 12px" }}>
+            <span className="aviso erro marcar-erro" role="alert">
               <Icone nome="alerta" /> {erro}
             </span>
           ) : (
             <span className="suave">
-              {marcas.length ? `${marcas.length} ${marcas.length === 1 ? "marcação" : "marcações"}` : "Nenhuma marcação ainda."}
+              {marcas.length ? plural(marcas.length, "marcação", "marcações") : "Nenhuma marcação ainda."}
             </span>
           )}
+          <span className="sr-only" aria-live="polite">
+            {confirmarDescarte && `Descartar ${plural(marcas.length, "marcação", "marcações")}? Aperte de novo para confirmar.`}
+          </span>
           <div className="grupo-botoes">
-            <button type="button" className="btn btn-fantasma" onClick={aoFechar} disabled={salvando}>
-              Cancelar
+            <button ref={cancelar} type="button" className="btn btn-fantasma" onClick={tentarFechar} disabled={salvando}>
+              {confirmarDescarte ? `Descartar ${plural(marcas.length, "marcação", "marcações")}?` : "Cancelar"}
             </button>
             <button type="button" className="btn btn-primario" onClick={salvar} disabled={!pronta || !marcas.length || salvando}>
               <Icone nome="check" tamanho={16} /> {salvando ? "Salvando…" : "Salvar marcações"}
@@ -251,6 +327,7 @@ export function MarcarPrint({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

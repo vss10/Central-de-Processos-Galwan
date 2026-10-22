@@ -1,7 +1,8 @@
 import { exigirAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { listarSetores } from "@/lib/processos";
-import { GestaoUsuarios } from "@/components/admin/GestaoUsuarios";
+import { DescricaoPapeis, GestaoUsuarios } from "@/components/admin/GestaoUsuarios";
+import { CabecalhoPagina } from "@/components/basicos";
 
 export const metadata = { title: "Pessoas e acessos" };
 
@@ -17,18 +18,19 @@ export default async function PaginaUsuarios() {
 
   return (
     <>
-      <div className="cabecalho-pagina">
-        <div>
-          <h1 className="titulo-pagina">
+      <CabecalhoPagina
+        titulo={
+          <>
             Pessoas e <b>acessos</b>
-          </h1>
-          <span className="marcador" />
-          <p className="apoio" style={{ marginTop: 12, maxWidth: 720 }}>
-            Cada pessoa vê os processos do próprio setor, os compartilhados com ele e os públicos. Gestores editam os
-            processos do setor; administradores, todos.
-          </p>
-        </div>
-      </div>
+          </>
+        }
+        apoio={
+          <>
+            Cada pessoa vê os processos do próprio setor, os compartilhados com ele e os abertos para toda a Galwan.{" "}
+            <DescricaoPapeis />
+          </>
+        }
+      />
       <GestaoUsuarios
         adminId={admin.id}
         setores={setores}

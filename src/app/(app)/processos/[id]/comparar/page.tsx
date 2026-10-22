@@ -3,13 +3,14 @@ import { notFound } from "next/navigation";
 import { exigirUsuario } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { estiloSetor } from "@/lib/cores";
-import { dataHora, normalizar } from "@/lib/formatos";
+import { dataHora, normalizar, plural } from "@/lib/formatos";
 import { TIPO_IMAGEM } from "@/lib/imagens";
 import { podeVer } from "@/lib/permissoes";
 import { mini } from "@/lib/processos";
+import { juntarComE } from "@/lib/texto";
 import type { SetorMini } from "@/lib/tipos";
-import { Icone } from "@/components/Icone";
-import { ChipSetor } from "@/components/basicos";
+import { Icone, type NomeIcone } from "@/components/Icone";
+import { CabecalhoPagina, ChipSetor, Markdown } from "@/components/basicos";
 
 export const metadata = { title: "Comparar versões" };
 
@@ -19,6 +20,7 @@ type EtapaCmp = {
   titulo: string;
   sub: boolean;
   setor: SetorMini;
+  setorAntes: SetorMini | null;
   campos: Record<string, string>;
   anexos: string[];
 };
@@ -55,19 +57,31 @@ type Versao = NonNullable<Awaited<ReturnType<typeof carregarVersao>>>;
 type EtapaVersao = Versao["etapas"][number];
 
 // Na ordem em que aparecem no processo: cada bifurcação seguida das etapas dos seus caminhos.
+// `anterior` é de quem a etapa recebe o trabalho, que nem sempre é a de cima na lista: num caminho,
+// a de cima no mesmo caminho, ou a bifurcação na primeira; no tronco, a de cima no tronco (depois
+// da junção, a própria bifurcação).
 function emOrdem(v: Versao) {
-  const lista: { e: EtapaVersao; caminho: string | null }[] = [];
+  const lista: { e: EtapaVersao; caminho: string | null; anterior: EtapaVersao | null }[] = [];
   const doLugar = (galhoId: string | null) => v.etapas.filter((e) => e.galhoId === galhoId);
+  let anteriorNoTronco: EtapaVersao | null = null;
   for (const e of doLugar(null)) {
-    lista.push({ e, caminho: null });
-    for (const g of e.galhos) for (const x of doLugar(g.id)) lista.push({ e: x, caminho: g.titulo });
+    lista.push({ e, caminho: null, anterior: anteriorNoTronco });
+    for (const g of e.galhos) {
+      let anterior = e;
+      for (const x of doLugar(g.id)) {
+        lista.push({ e: x, caminho: g.titulo, anterior });
+        anterior = x;
+      }
+    }
+    anteriorNoTronco = e;
   }
   return lista;
 }
 
 function paraComparacao(v: Versao, setorDono: SetorMini): EtapaCmp[] {
   const usadas = new Map<string, number>();
-  return emOrdem(v).map(({ e, caminho }) => {
+  const setorDe = (e: EtapaVersao) => (e.subprocesso ? mini(e.subprocesso.setor) : e.setor ? mini(e.setor) : setorDono);
+  return emOrdem(v).map(({ e, caminho, anterior }) => {
     const sub = e.subprocesso;
     const decisao = e.tipo === "DECISAO";
     const propria = sub ? `sub:${sub.id}` : `${decisao ? "d" : "t"}:${normalizar(e.titulo).trim()}`;
@@ -75,13 +89,14 @@ function paraComparacao(v: Versao, setorDono: SetorMini): EtapaCmp[] {
     const base = caminho ? `c:${normalizar(caminho).trim()}|${propria}` : propria;
     const n = (usadas.get(base) ?? 0) + 1;
     usadas.set(base, n);
-    const setor = sub ? mini(sub.setor) : e.setor ? mini(e.setor) : setorDono;
+    const setor = setorDe(e);
     const titulo = sub?.titulo ?? e.titulo;
     return {
       chave: `${base}#${n}`,
       titulo: caminho ? `Caminho “${caminho}” › ${titulo}` : decisao ? `Bifurcação: ${titulo}` : titulo,
       sub: !!sub,
       setor,
+      setorAntes: anterior && setorDe(anterior),
       campos: {
         descricao: e.descricao,
         responsavel: e.responsavel,
@@ -93,6 +108,13 @@ function paraComparacao(v: Versao, setorDono: SetorMini): EtapaCmp[] {
       anexos: v.anexos.filter((a) => a.etapaId === e.id).map((a) => a.nome),
     };
   });
+}
+
+// Como no Fluxo, o chip do setor só aparece na primeira etapa e onde o setor muda, já como a
+// passagem ("→ Financeiro"); nas outras, o setor fica na cor da faixa da etapa.
+function chipDoSetor({ setor, setorAntes }: EtapaCmp) {
+  if (setorAntes?.id === setor.id) return null;
+  return <ChipSetor setor={setor} passa={!!setorAntes} />;
 }
 
 function diferencas(a: EtapaCmp, b: EtapaCmp) {
@@ -164,12 +186,26 @@ export default async function PaginaComparar({
   const anexosNovos = anexosGeraisDepois.filter((n) => !anexosGeraisAntes.includes(n));
   const anexosSairam = anexosGeraisAntes.filter((n) => !anexosGeraisDepois.includes(n));
 
-  const rotuloStatus: Record<Status, string> = {
-    igual: "",
-    alterada: "Alterada",
-    adicionada: "Nova",
-    removida: "Saiu",
+  // Estado da etapa em selo azul sobre branco, com ícone e texto: verde, âmbar e vermelho de fundo
+  // se confundiriam com as cores dos setores.
+  const seloStatus: Record<Exclude<Status, "igual">, { rotulo: string; icone: NomeIcone }> = {
+    alterada: { rotulo: "Alterada", icone: "editar" },
+    adicionada: { rotulo: "Nova", icone: "mais" },
+    removida: { rotulo: "Saiu", icone: "menos" },
   };
+  const selo = (status: Status) =>
+    status !== "igual" && (
+      <span className="cmp-selo">
+        <Icone nome={seloStatus[status].icone} tamanho={12} /> {seloStatus[status].rotulo}
+      </span>
+    );
+
+  // Só o que mudou, numa frase: "2 etapas novas e 1 etapa saiu".
+  const mudancasEtapas = [
+    resumo.adicionadas > 0 && plural(resumo.adicionadas, "etapa nova", "etapas novas"),
+    resumo.alteradas > 0 && plural(resumo.alteradas, "etapa alterada", "etapas alteradas"),
+    resumo.removidas > 0 && (resumo.removidas === 1 ? "1 etapa saiu" : `${resumo.removidas} etapas saíram`),
+  ].filter((x): x is string => !!x);
 
   return (
     <>
@@ -180,21 +216,19 @@ export default async function PaginaComparar({
         <Icone nome="chevron-direita" tamanho={12} />
         <span>Comparar versões</span>
       </div>
-      <div className="cabecalho-pagina">
-        <div>
-          <h1 className="titulo-pagina">
+      <CabecalhoPagina
+        titulo={
+          <>
             O que <b>mudou</b>
-          </h1>
-          <span className="marcador" />
-          <p className="apoio" style={{ marginTop: 12 }}>
-            {p.titulo}
-          </p>
-        </div>
+          </>
+        }
+        apoio={p.titulo}
+      >
         <form className="grupo-botoes" method="get">
           <label className="suave" htmlFor="de">
             De
           </label>
-          <select id="de" name="de" className="select" defaultValue={de} style={{ width: 90 }}>
+          <select id="de" name="de" className="select cmp-versao" defaultValue={de}>
             {p.versoes.map((v) => (
               <option key={v.numero} value={v.numero}>
                 v{v.numero}
@@ -204,7 +238,7 @@ export default async function PaginaComparar({
           <label className="suave" htmlFor="para">
             para
           </label>
-          <select id="para" name="para" className="select" defaultValue={para} style={{ width: 90 }}>
+          <select id="para" name="para" className="select cmp-versao" defaultValue={para}>
             {p.versoes.map((v) => (
               <option key={v.numero} value={v.numero}>
                 v{v.numero}
@@ -213,14 +247,14 @@ export default async function PaginaComparar({
           </select>
           <button className="btn btn-secundario">Comparar</button>
         </form>
-      </div>
+      </CabecalhoPagina>
 
-      <div className="grade grade-2" style={{ marginBottom: 22 }}>
+      <div className="grade grade-2 cmp-versoes">
         {[vDe, vPara].map((v, i) => (
-          <div key={v.id} className="cartao cartao-corpo">
+          <div key={i === 0 ? "antes" : "depois"} className="cartao cartao-corpo">
             <div className="rotulo">{i === 0 ? "Antes" : "Depois"}</div>
-            <div style={{ fontSize: 22, fontWeight: 600, marginTop: 4 }}>
-              Versão {v.numero} {v.numero === p.versaoAtual && <span className="selo publico">Vigente</span>}
+            <div className="cmp-versao-titulo">
+              Versão {v.numero} {v.numero === p.versaoAtual && <span className="selo vigente">Vigente</span>}
             </div>
             <div className="suave">
               {dataHora(v.criadoEm)} · {v.autor.nome}
@@ -236,47 +270,41 @@ export default async function PaginaComparar({
         </div>
       ) : (
         <>
-          <div className="grupo-botoes" style={{ marginBottom: 18 }}>
-            <span className="selo publico">{resumo.adicionadas} etapas novas</span>
-            <span className="selo exemplo">{resumo.alteradas} alteradas</span>
-            <span className="selo" style={{ color: "var(--vermelho)" }}>
-              {resumo.removidas} saíram
-            </span>
-          </div>
+          <p className="cmp-resumo">
+            {mudancasEtapas.length
+              ? `Da versão ${de} para a ${para}: ${juntarComE(mudancasEtapas)}.`
+              : "Nenhuma etapa mudou entre essas versões."}
+          </p>
 
-          <div className="cmp-colunas" style={{ marginBottom: 28 }}>
+          <div className="cmp-colunas">
             <section>
-              <h2 className="rotulo" style={{ marginBottom: 10 }}>
-                Etapas na versão {de}
-              </h2>
+              <h2 className="rotulo cmp-coluna-titulo">Etapas na versão {de}</h2>
               {statusAntes.map(({ e, status }, i) => (
                 <div key={e.chave} className="cmp-etapa" data-status={status} style={estiloSetor(e.setor.cor)}>
-                  <div className="grupo-botoes" style={{ justifyContent: "space-between" }}>
+                  <div className="cmp-etapa-topo">
                     <span className="cmp-titulo">
                       {i + 1}. {e.sub && <Icone nome="subprocesso" tamanho={14} />} {e.titulo}
                     </span>
-                    {status !== "igual" && <span className="cmp-selo">{rotuloStatus[status]}</span>}
+                    {selo(status)}
                   </div>
-                  <ChipSetor setor={e.setor} />
+                  {chipDoSetor(e)}
                 </div>
               ))}
               {!antes.length && <p className="suave">Sem etapas.</p>}
             </section>
             <section>
-              <h2 className="rotulo" style={{ marginBottom: 10 }}>
-                Etapas na versão {para}
-              </h2>
+              <h2 className="rotulo cmp-coluna-titulo">Etapas na versão {para}</h2>
               {statusDepois.map(({ e, status, campos }, i) => (
                 <div key={e.chave} className="cmp-etapa" data-status={status} style={estiloSetor(e.setor.cor)}>
-                  <div className="grupo-botoes" style={{ justifyContent: "space-between" }}>
+                  <div className="cmp-etapa-topo">
                     <span className="cmp-titulo">
                       {i + 1}. {e.sub && <Icone nome="subprocesso" tamanho={14} />} {e.titulo}
                     </span>
-                    {status !== "igual" && <span className="cmp-selo">{rotuloStatus[status]}</span>}
+                    {selo(status)}
                   </div>
-                  <ChipSetor setor={e.setor} />
+                  {chipDoSetor(e)}
                   {status === "alterada" && (
-                    <div className="suave" style={{ marginTop: 6 }}>
+                    <div className="suave cmp-mudou">
                       Mudou: {campos.map((c) => (c === "anexos" ? "anexos" : ROTULOS[c].toLowerCase())).join(", ")}
                     </div>
                   )}
@@ -288,18 +316,16 @@ export default async function PaginaComparar({
 
           {(camposGerais.length > 0 || anexosNovos.length > 0 || anexosSairam.length > 0) && (
             <section className="cartao cartao-corpo">
-              <h2 className="titulo-secao" style={{ marginBottom: 6 }}>
-                Outras mudanças
-              </h2>
+              <h2 className="titulo-secao cmp-outras-titulo">Outras mudanças</h2>
               {camposGerais.map(([rotulo, a, b]) => (
                 <div key={rotulo} className="cmp-campo">
                   <div>
                     <div className="rotulo">{rotulo} · antes</div>
-                    <div className="antes">{a || "—"}</div>
+                    <div className="antes">{a.trim() ? <Markdown texto={a} /> : "—"}</div>
                   </div>
                   <div>
                     <div className="rotulo">{rotulo} · depois</div>
-                    <div className="depois">{b || "—"}</div>
+                    <div className="depois">{b.trim() ? <Markdown texto={b} /> : "—"}</div>
                   </div>
                 </div>
               ))}

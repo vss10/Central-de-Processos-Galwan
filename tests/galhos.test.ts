@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { achatar, percursoSetores, temBifurcacao } from "@/lib/arvore";
+import { achatar, escolhasAte, passosDepoisDaEscolha, percursoSetores, temBifurcacao, totalDePassos } from "@/lib/arvore";
 import { estruturar, montarNos, type EtapaPlana } from "@/lib/montar-arvore";
 import type { NoEtapa, SetorMini } from "@/lib/tipos";
 
@@ -80,6 +80,14 @@ describe("bifurcação", () => {
     expect(percursoSetores(passos).map((t) => t.setor.sigla)).toEqual(["COM", "JUR", "COM", "JUR", "FIN"]);
   });
 
+  it("acha pela numeração os caminhos que levam a uma etapa", () => {
+    const etapas = adesao();
+    expect(escolhasAte(etapas, "3B.2")).toEqual({ tipo: "pj" });
+    expect(escolhasAte(etapas, "2")).toEqual({});
+    const passos = achatar(etapas, escolhasAte(etapas, "3B.2"), { pararSemEscolha: true });
+    expect(passos.findIndex((p) => p.numeracao === "3B.2")).toBe(4);
+  });
+
   it("caminho sem etapas próprias termina na bifurcação", () => {
     expect(achatar(adesao(), { tipo: "permuta" }).map((p) => p.numeracao)).toEqual(["1", "2", "3"]);
   });
@@ -88,6 +96,30 @@ describe("bifurcação", () => {
     const passos = achatar(adesao(), {}, { pararSemEscolha: true });
     expect(passos.map((p) => p.numeracao)).toEqual(["1", "2", "3"]);
     expect(passos[2].no.tipo).toBe("DECISAO");
+  });
+
+  it("antes da escolha, o total vai do caminho mais curto ao mais longo", () => {
+    const etapas = adesao();
+    expect(totalDePassos(etapas)).toEqual({ min: 3, max: 6 });
+    expect(totalDePassos(etapas, { tipo: "pf" })).toEqual({ min: 4, max: 4 });
+    expect(totalDePassos(etapas, { tipo: "pj" })).toEqual({ min: 6, max: 6 });
+    expect(totalDePassos(etapas, { tipo: "pj" }).max).toBe(achatar(etapas, { tipo: "pj" }).length);
+  });
+
+  it("antes da escolha, prevê só as etapas em que os caminhos se juntam", () => {
+    ordem = 0;
+    const planas = [
+      plana("inicio"),
+      plana("d", { tipo: "DECISAO", galhos: [{ id: "a", titulo: "A", descricao: "", ordem: 0 }, { id: "b", titulo: "B", descricao: "", ordem: 1 }] }),
+      plana("so-a", { galhoId: "a" }),
+      plana("so-b", { galhoId: "b" }),
+      plana("fim", { setor: JUR }),
+    ];
+    const etapas = montarNos(admin, estruturar(planas), COM, ["p"], "vigente", { processos: new Map(), versoes: new Map() });
+    const ate = achatar(etapas, {}, { pararSemEscolha: true }).length;
+    expect(passosDepoisDaEscolha(etapas, {}, ate).map((p) => p.numeracao)).toEqual(["3"]);
+    expect(totalDePassos(etapas)).toEqual({ min: 4, max: 4 });
+    expect(passosDepoisDaEscolha(adesao(), {}, 3)).toEqual([]);
   });
 
   it("depois dos caminhos, o processo continua no tronco", () => {

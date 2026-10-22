@@ -15,10 +15,8 @@ export default async function PaginaLogin({ searchParams }: { searchParams: Prom
         <Grafismo />
         <img src="/marca/logo-galwan-branco.png" alt="Galwan" />
         <div>
-          <div className="rotulo" style={{ color: "rgba(255,255,255,.7)" }}>
-            Central de Processos
-          </div>
-          <h1 className="login-manchete" style={{ marginTop: 14 }}>
+          <div className="rotulo">Central de Processos</div>
+          <h1 className="login-manchete">
             Como a Galwan <b>trabalha.</b>
           </h1>
           <p className="login-apoio">

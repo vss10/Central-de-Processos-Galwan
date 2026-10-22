@@ -30,7 +30,7 @@ export default async function PaginaEditar({ params }: { params: Promise<{ id: s
   if (!podeEditar(u, p) || p.arquivado) redirect(`/processos/${p.id}`);
 
   const v = p.versoes[0];
-  const subs = await resumosPorIds(v.etapas.flatMap((e) => (e.subprocessoId ? [e.subprocessoId] : [])));
+  const subs = await resumosPorIds(u, v.etapas.flatMap((e) => (e.subprocessoId ? [e.subprocessoId] : [])));
 
   // Ordenadas por posição: dentro de cada lugar (tronco ou galho) a ordem da lista é a do processo.
   const etapas: EtapaEd[] = v.etapas.map((e) => {
@@ -51,8 +51,7 @@ export default async function PaginaEditar({ params }: { params: Promise<{ id: s
         codigo: sub.codigo,
         titulo: sub.titulo,
         setor: sub.setor,
-        totalEtapas: sub.totalEtapas,
-        blocos: sub.blocos,
+        numeros: sub.numeros,
       },
     };
   });

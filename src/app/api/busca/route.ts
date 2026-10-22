@@ -16,11 +16,8 @@ export async function GET() {
       tags: p.tags,
       setor: p.setor,
       arquivado: p.arquivado,
-      totalEtapas: p.totalEtapas,
-      totalSubprocessos: p.totalSubprocessos,
-      setoresEnvolvidos: p.setoresEnvolvidos,
       versao: p.versao,
-      blocos: p.blocos,
+      numeros: p.numeros,
     })),
   );
 }

@@ -37,6 +37,7 @@ const ICONES = {
     </>
   ),
   mais: <path d="M12 5v14M5 12h14" />,
+  menos: <path d="M5 12h14" />,
   "seta-direita": <path d="M4 12h15M13 6l6 6-6 6" />,
   "seta-esquerda": <path d="M20 12H5M11 6l-6 6 6 6" />,
   "chevron-baixo": <path d="m6 9 6 6 6-6" />,
@@ -122,6 +123,7 @@ const ICONES = {
     />
   ),
   lixeira: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" />,
+  "mais-acoes": <path d="M4.5 10.75h2.5v2.5h-2.5zM10.75 10.75h2.5v2.5h-2.5zM17 10.75h2.5v2.5H17z" fill="currentColor" />,
   galhos: (
     <>
       <path d="M12 21v-8" />

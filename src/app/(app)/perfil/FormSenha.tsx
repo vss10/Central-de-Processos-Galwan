@@ -10,7 +10,7 @@ export function FormSenha({ primeiroAcesso }: { primeiroAcesso: boolean }) {
 
   if (estado?.ok) {
     return (
-      <div className="pilha" style={{ gap: 14 }}>
+      <div className="pilha form-senha">
         <div className="aviso sucesso">
           <Icone nome="check" /> {estado.ok}
         </div>
@@ -24,7 +24,7 @@ export function FormSenha({ primeiroAcesso }: { primeiroAcesso: boolean }) {
   }
 
   return (
-    <form action={acao} className="pilha" style={{ gap: 14, maxWidth: 420 }}>
+    <form action={acao} className="pilha form-senha">
       <div className="campo">
         <label htmlFor="atual">{primeiroAcesso ? "Senha provisória" : "Senha atual"}</label>
         <input id="atual" name="atual" type="password" className="input" autoComplete="current-password" required />

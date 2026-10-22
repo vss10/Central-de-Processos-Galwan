@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { estiloSetor } from "@/lib/cores";
+import { contagemDoProcesso } from "@/lib/texto";
 import type { SetorMini } from "@/lib/tipos";
 import { Icone } from "../Icone";
-import { ChipSetor, MiniBlocos } from "../basicos";
+import { ChipSetor, FaixaPercurso } from "../basicos";
 import { Modal } from "../Modal";
 import { carregarItensBusca, filtrarItens, type ItemBusca } from "../BuscaRapida";
 
@@ -40,20 +41,20 @@ export function EscolherProcesso({
   );
 
   return (
-    <Modal titulo="Encaixar um processo existente" aoFechar={aoFechar} largo>
-      <p className="apoio" style={{ fontSize: 14, marginBottom: 14 }}>
-        O processo escolhido vira uma etapa deste. Ele continua sendo mantido pelo setor dele — quando ganhar uma nova
-        versão, a mudança aparece aqui automaticamente.
+    <Modal titulo="Encaixar subprocesso" aoFechar={aoFechar} largo>
+      <p className="apoio escolher-apoio">
+        O processo escolhido vira uma etapa deste, como subprocesso. Ele continua sendo mantido pelo setor dele: quando
+        ganhar uma nova versão, a mudança aparece aqui automaticamente.
       </p>
       <input
         className="input"
         placeholder="Buscar por título, código ou assunto…"
         value={termo}
         onChange={(e) => setTermo(e.target.value)}
-        aria-label="Buscar processo para encaixar"
+        aria-label="Buscar processo para encaixar como subprocesso"
       />
       {setores.length > 1 && (
-        <div className="filtros" style={{ margin: "12px 0 0" }}>
+        <div className="filtros escolher-filtros">
           <button type="button" className="filtro" aria-pressed={!setor} onClick={() => setSetor(null)}>
             Todos
           </button>
@@ -81,17 +82,17 @@ export function EscolherProcesso({
               disabled={p.id === excluir}
               onClick={() => aoEscolher(p)}
             >
-              <span className="grupo-botoes" style={{ gap: 8 }}>
+              <span className="grupo-botoes escolha-topo">
                 <ChipSetor setor={p.setor} />
                 <span className="codigo">{p.codigo}</span>
                 <span className="suave">
-                  v{p.versao} · {p.totalEtapas} etapas
+                  v{p.versao} · {contagemDoProcesso(p.numeros)}
                 </span>
                 {p.id === excluir && <span className="suave">(este processo)</span>}
               </span>
               <strong>{p.titulo}</strong>
               {p.resumo && <span className="suave">{p.resumo}</span>}
-              <MiniBlocos blocos={p.blocos} />
+              <FaixaPercurso variante="fina" trechos={p.numeros.trechos} />
             </button>
           </li>
         ))}

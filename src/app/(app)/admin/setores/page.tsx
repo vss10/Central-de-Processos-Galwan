@@ -1,6 +1,7 @@
 import { exigirAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { GestaoSetores } from "@/components/admin/GestaoSetores";
+import { CabecalhoPagina } from "@/components/basicos";
 
 export const metadata = { title: "Setores" };
 
@@ -13,18 +14,10 @@ export default async function PaginaSetoresAdmin() {
 
   return (
     <>
-      <div className="cabecalho-pagina">
-        <div>
-          <h1 className="titulo-pagina">
-            <b>Setores</b>
-          </h1>
-          <span className="marcador" />
-          <p className="apoio" style={{ marginTop: 12, maxWidth: 720 }}>
-            A cor de cada setor pinta as caixinhas das etapas que ele executa — é o que permite enxergar por quais
-            departamentos um processo passa.
-          </p>
-        </div>
-      </div>
+      <CabecalhoPagina
+        titulo={<b>Setores</b>}
+        apoio="A cor de cada setor marca as etapas que ele executa. É ela que mostra por quais setores um processo passa."
+      />
       <GestaoSetores
         setores={setores.map((s) => ({
           id: s.id,

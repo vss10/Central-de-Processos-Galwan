@@ -3,16 +3,26 @@ import { notFound } from "next/navigation";
 import { exigirUsuario } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { estiloSetor } from "@/lib/cores";
-import { data, dataHora, relativo } from "@/lib/formatos";
+import { data, dataHora, plural, relativo } from "@/lib/formatos";
 import { podeEditar } from "@/lib/permissoes";
 import { carregarProcesso, listarOndeEUsado, listarSetores } from "@/lib/processos";
-import { achatar } from "@/lib/arvore";
+import { achatar, todasAsEtapas } from "@/lib/arvore";
 import { Icone } from "@/components/Icone";
 import { Avatar, ChipSetor, Markdown, SeloAcesso, Vazio } from "@/components/basicos";
 import { ListaAnexos } from "@/components/ListaAnexos";
-import { VisoesProcesso } from "@/components/processo/VisoesProcesso";
+import {
+  AbasProcesso,
+  AvisoRegistrada,
+  BotaoComoLer,
+  BotaoExecutar,
+  ControlesVisao,
+  PercursoDoProcesso,
+  ProcessoInterativo,
+  ResumoPercurso,
+  VisoesProcesso,
+} from "@/components/processo/VisoesProcesso";
 import { PainelAcesso } from "@/components/processo/PainelAcesso";
-import { listaFerramentas } from "@/lib/texto";
+import { avisoRestrito, listaFerramentas } from "@/lib/texto";
 import type { AnexoView } from "@/lib/tipos";
 
 type Aba = "fluxo" | "documentacao" | "historico" | "uso" | "acesso";
@@ -28,7 +38,7 @@ export default async function PaginaProcesso({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ aba?: string; v?: string }>;
+  searchParams: Promise<{ aba?: string; v?: string; registrada?: string }>;
 }) {
   const u = await exigirUsuario();
   const { id } = await params;
@@ -39,18 +49,15 @@ export default async function PaginaProcesso({
 
   if (dados.proibido) {
     return (
-      <div style={{ maxWidth: 640 }}>
+      <div className="coluna-estreita">
         <div className="trilha">
           <Link href="/processos">Processos</Link>
         </div>
         <h1 className="titulo-pagina">{dados.processo.titulo}</h1>
         <span className="marcador" />
-        <div className="aviso" style={{ marginTop: 24 }}>
-          <Icone nome="cadeado" />
-          <span>
-            Este processo pertence ao setor <b>{dados.processo.setor.nome}</b> e não está compartilhado com o seu setor.
-            Se você precisa dele, peça ao responsável ou a um administrador para compartilhá-lo.
-          </span>
+        <div className="aviso aviso-bloqueado">
+          <Icone nome="cadeado" tamanho={16} />
+          <span>{avisoRestrito(dados.processo.setor.nome)}</span>
         </div>
       </div>
     );
@@ -63,14 +70,29 @@ export default async function PaginaProcesso({
   const abasValidas: Aba[] = ["fluxo", "documentacao", "historico", "uso", ...(editavel ? (["acesso"] as Aba[]) : [])];
   const aba: Aba = abasValidas.includes(sp.aba as Aba) ? (sp.aba as Aba) : "fluxo";
   const qs = (a: Aba) => `?aba=${a}${vendoAntiga ? `&v=${versao.numero}` : ""}`;
+  // Só confirma a versão que acabou de virar a vigente; um endereço antigo não repete o aviso.
+  const registrada = Number(sp.registrada) === p.versaoAtual ? p.versaoAtual : undefined;
 
   const passos = achatar(etapas);
   const ferramentas = [...new Set(passos.flatMap((x) => listaFerramentas(x.no.ferramentas)))];
-  const anexosEtapas: AnexoView[] = passos.flatMap((x) => x.no.anexos);
-  const skills = [...anexosGerais, ...anexosEtapas].filter((a) => a.tipo === "SKILL");
+  // Anexos de todos os caminhos, não só do que está no percurso; cada um com a etapa de onde vem.
+  const comAnexos = todasAsEtapas(etapas).filter((x) => x.no.anexos.length > 0);
+  const anexosEtapas: AnexoView[] = comAnexos.flatMap((x) => x.no.anexos);
+  const origemAnexos = Object.fromEntries(
+    comAnexos.flatMap((x) => x.no.anexos.map((a) => [a.id, `Etapa ${x.numeracao} · ${x.no.titulo}`])),
+  );
+  const tags = p.tags
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean);
 
   return (
-    <>
+    <ProcessoInterativo
+      etapas={etapas}
+      aba={aba}
+      hrefEtapas={qs("fluxo")}
+      hrefExecutar={vendoAntiga ? undefined : `/executar/${p.id}`}
+    >
       <div className="trilha">
         <Link href="/processos">Processos</Link>
         <Icone nome="chevron-direita" tamanho={12} />
@@ -79,34 +101,35 @@ export default async function PaginaProcesso({
         <span>{p.codigo}</span>
       </div>
 
-      <section className="proc-cabeca" style={estiloSetor(p.setor.cor)}>
+      <AvisoRegistrada processoId={p.id} numero={registrada} />
+
+      <section className="proc-cabeca com-faixa">
         <div className="proc-topo">
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <div className="grupo-botoes" style={{ gap: 8 }}>
-              <ChipSetor setor={p.setor} link />
+          <div className="proc-titulo">
+            <div className="proc-selos">
               <span className="codigo">{p.codigo}</span>
-              <SeloAcesso visibilidade={p.visibilidade} compartilhado={p.compartilhamentos.length} />
+              <ChipSetor setor={p.setor} link />
+              <SeloAcesso
+                visibilidade={p.visibilidade}
+                compartilhado={p.compartilhamentos.length}
+                nomes={p.compartilhamentos.map((c) => c.setor.nome)}
+              />
               {p.exemplo && <span className="selo exemplo">Exemplo</span>}
               {p.arquivado && <span className="selo arquivado">Arquivado</span>}
             </div>
             <h1>{versao.titulo}</h1>
-            {versao.resumo && (
-              <p className="apoio" style={{ marginTop: 8, maxWidth: 820, fontSize: 16 }}>
-                {versao.resumo}
-              </p>
-            )}
+            {versao.resumo && <p className="proc-resumo">{versao.resumo}</p>}
           </div>
-          <div className="grupo-botoes">
-            {!vendoAntiga && etapas.length > 0 && (
-              <Link href={`/executar/${p.id}`} className="btn btn-primario">
-                <Icone nome="executar" tamanho={16} /> Executar passo a passo
-              </Link>
-            )}
-            {editavel && !p.arquivado && (
-              <Link href={`/processos/${p.id}/editar`} className="btn btn-secundario">
-                <Icone nome="editar" tamanho={16} /> Registrar nova versão
-              </Link>
-            )}
+          <div className="proc-lado">
+            <div className="grupo-botoes proc-acoes">
+              {!vendoAntiga && etapas.length > 0 && <BotaoExecutar processoId={p.id} versao={versao.numero} />}
+              {editavel && !p.arquivado && (
+                <Link href={`/processos/${p.id}/editar`} className="btn btn-secundario">
+                  <Icone nome="editar" tamanho={16} /> Registrar nova versão
+                </Link>
+              )}
+            </div>
+            {aba === "fluxo" && <BotaoComoLer onde="cabecalho" />}
           </div>
         </div>
         <div className="proc-meta">
@@ -115,23 +138,11 @@ export default async function PaginaProcesso({
             {!p.responsavel.ativo && " (inativo)"}
           </span>
           <span>
-            <span className="selo versao">v{versao.numero}</span>
-            {vendoAntiga ? "versão do histórico" : "vigente"} · registrada {relativo(versao.criadoEm)} por{" "}
-            {versao.autor.nome}
+            v{versao.numero} {vendoAntiga ? "do histórico" : "vigente"}, registrada {relativo(versao.criadoEm)}
           </span>
-          {p.tags && (
-            <span>
-              {p.tags
-                .split(",")
-                .filter(Boolean)
-                .map((t) => (
-                  <span key={t} className="tag">
-                    {t}
-                  </span>
-                ))}
-            </span>
-          )}
+          <ResumoPercurso />
         </div>
+        <PercursoDoProcesso />
       </section>
 
       {vendoAntiga && (
@@ -151,31 +162,36 @@ export default async function PaginaProcesso({
         </div>
       )}
 
-      <nav className="abas" aria-label="Seções do processo">
-        <Link className="aba" href={qs("fluxo")} aria-current={aba === "fluxo" ? "page" : undefined}>
-          <Icone nome="fluxo" tamanho={16} /> Passo a passo
-        </Link>
-        <Link className="aba" href={qs("documentacao")} aria-current={aba === "documentacao" ? "page" : undefined}>
-          <Icone nome="documento" tamanho={16} /> Documentação e anexos
-          {anexosGerais.length + anexosEtapas.length > 0 && (
-            <span className="contagem">{anexosGerais.length + anexosEtapas.length}</span>
-          )}
-        </Link>
-        <Link className="aba" href={qs("historico")} aria-current={aba === "historico" ? "page" : undefined}>
-          <Icone nome="historico" tamanho={16} /> Histórico <span className="contagem">{p.versoes.length}</span>
-        </Link>
-        <Link className="aba" href={qs("uso")} aria-current={aba === "uso" ? "page" : undefined}>
-          <Icone nome="subprocesso" tamanho={16} /> Onde é usado
-          {usos.length > 0 && <span className="contagem">{usos.length}</span>}
-        </Link>
-        {editavel && (
-          <Link className="aba" href={qs("acesso")} aria-current={aba === "acesso" ? "page" : undefined}>
-            <Icone nome="cadeado" tamanho={16} /> Acesso e responsável
+      <div className="abas-linha">
+        <AbasProcesso atual={aba}>
+          <Link className="aba" href={qs("fluxo")} aria-current={aba === "fluxo" ? "page" : undefined}>
+            <Icone nome="fluxo" tamanho={16} /> Etapas
           </Link>
-        )}
-      </nav>
+          <Link className="aba" href={qs("documentacao")} aria-current={aba === "documentacao" ? "page" : undefined}>
+            <Icone nome="documento" tamanho={16} /> <span className="aba-longo">Contexto e anexos</span>
+            <span className="aba-curto">Contexto</span>
+            {anexosGerais.length + anexosEtapas.length > 0 && (
+              <span className="contagem">{anexosGerais.length + anexosEtapas.length}</span>
+            )}
+          </Link>
+          <Link className="aba" href={qs("historico")} aria-current={aba === "historico" ? "page" : undefined}>
+            <Icone nome="historico" tamanho={16} /> Histórico <span className="contagem">{p.versoes.length}</span>
+          </Link>
+          <Link className="aba" href={qs("uso")} aria-current={aba === "uso" ? "page" : undefined}>
+            <Icone nome="subprocesso" tamanho={16} /> <span className="aba-longo">Onde é usado</span>
+            <span className="aba-curto">Uso</span>
+            {usos.length > 0 && <span className="contagem">{usos.length}</span>}
+          </Link>
+          {editavel && (
+            <Link className="aba" href={qs("acesso")} aria-current={aba === "acesso" ? "page" : undefined}>
+              <Icone nome="cadeado" tamanho={16} /> Acesso
+            </Link>
+          )}
+        </AbasProcesso>
+        {aba === "fluxo" && <ControlesVisao />}
+      </div>
 
-      {aba === "fluxo" && <VisoesProcesso etapas={etapas} />}
+      {aba === "fluxo" && <VisoesProcesso />}
 
       {aba === "documentacao" && (
         <div className="grade grade-documentacao">
@@ -188,52 +204,59 @@ export default async function PaginaProcesso({
               ].map(([rotulo, texto]) =>
                 texto ? (
                   <div key={rotulo}>
-                    <h3 className="rotulo" style={{ marginBottom: 6 }}>
-                      {rotulo}
-                    </h3>
+                    <h3 className="rotulo rotulo-campo">{rotulo}</h3>
                     <Markdown texto={texto} />
                   </div>
                 ) : null,
               )}
               {!versao.objetivo && !versao.gatilho && !versao.resultado && (
-                <p className="suave">Objetivo, gatilho e entrega ainda não foram descritos.</p>
+                <p className="suave">Objetivo, quando começa e o que entrega ainda não foram descritos.</p>
+              )}
+              {tags.length > 0 && (
+                <div>
+                  <h3 className="rotulo">Palavras-chave</h3>
+                  <div className="proc-tags">
+                    {tags.map((t) => (
+                      <span key={t} className="tag">
+                        {t}
+                      </span>
+                    ))}
+                  </div>
+                </div>
               )}
             </div>
             <div className="cartao cartao-corpo">
-              <h3 className="rotulo" style={{ marginBottom: 10 }}>
-                Instruções gerais
-              </h3>
+              <h3 className="rotulo rotulo-secao">Instruções gerais</h3>
               {versao.instrucoes ? <Markdown texto={versao.instrucoes} /> : <p className="suave">Sem instruções gerais.</p>}
             </div>
           </div>
           <div className="pilha">
+            {/* Uma lista só: cada anexo aparece uma vez, no grupo de onde vem (as skills do Claude
+                têm o tipo escrito no próprio item). */}
             <div className="cartao cartao-corpo">
-              <h3 className="rotulo" style={{ marginBottom: 10 }}>
-                Anexos do processo
-              </h3>
-              <ListaAnexos anexos={anexosGerais} vazio="Nenhum anexo geral." />
+              <h3 className="rotulo rotulo-secao">Anexos</h3>
+              {anexosGerais.length + anexosEtapas.length === 0 ? (
+                <p className="suave">Nenhum anexo neste processo.</p>
+              ) : (
+                <>
+                  {anexosGerais.length > 0 && (
+                    <section className="anexos-grupo">
+                      <h4>Para o processo inteiro</h4>
+                      <ListaAnexos anexos={anexosGerais} />
+                    </section>
+                  )}
+                  {anexosEtapas.length > 0 && (
+                    <section className="anexos-grupo">
+                      <h4>Por etapa</h4>
+                      <ListaAnexos anexos={anexosEtapas} origem={origemAnexos} />
+                    </section>
+                  )}
+                </>
+              )}
             </div>
-            {skills.length > 0 && (
-              <div className="cartao cartao-corpo">
-                <h3 className="rotulo" style={{ marginBottom: 10 }}>
-                  Skills do Claude usadas no processo
-                </h3>
-                <ListaAnexos anexos={skills} />
-              </div>
-            )}
-            {anexosEtapas.length > 0 && (
-              <div className="cartao cartao-corpo">
-                <h3 className="rotulo" style={{ marginBottom: 10 }}>
-                  Anexos das etapas
-                </h3>
-                <ListaAnexos anexos={anexosEtapas} />
-              </div>
-            )}
             {ferramentas.length > 0 && (
               <div className="cartao cartao-corpo">
-                <h3 className="rotulo" style={{ marginBottom: 10 }}>
-                  Ferramentas citadas nas etapas
-                </h3>
+                <h3 className="rotulo rotulo-secao">Ferramentas citadas nas etapas</h3>
                 <div className="grupo-botoes">
                   {ferramentas.map((f) => (
                     <span key={f} className="ferramenta">
@@ -248,8 +271,8 @@ export default async function PaginaProcesso({
       )}
 
       {aba === "historico" && (
-        <div style={{ maxWidth: 860 }}>
-          <p className="apoio" style={{ marginBottom: 20 }}>
+        <div className="coluna-leitura">
+          <p className="apoio historico-apoio">
             Cada versão registra como o processo passou a ser feito e o que mudou em relação à anterior. As versões
             antigas continuam disponíveis para consulta.
           </p>
@@ -263,16 +286,16 @@ export default async function PaginaProcesso({
               >
                 <div className="lt-marca">v{ver.numero}</div>
                 <div className="lt-conteudo">
-                  <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+                  <div className="lt-topo">
                     <div>
                       <strong>Versão {ver.numero}</strong>
                       {ver.numero === p.versaoAtual && (
-                        <span className="selo publico" style={{ marginLeft: 8 }}>
+                        <span className="selo vigente lt-vigente">
                           Vigente
                         </span>
                       )}
                       <div className="suave">
-                        {dataHora(ver.criadoEm)} · {ver.autor.nome} · {ver._count.etapas} etapas
+                        {dataHora(ver.criadoEm)} · {ver.autor.nome} · {plural(ver._count.etapas, "etapa", "etapas")}
                       </div>
                     </div>
                     <div className="grupo-botoes">
@@ -301,9 +324,9 @@ export default async function PaginaProcesso({
 
       {aba === "uso" &&
         (usos.length ? (
-          <div className="pilha" style={{ maxWidth: 860 }}>
+          <div className="pilha coluna-leitura">
             <p className="apoio">
-              Processos que encaixam <b>{p.titulo}</b> como uma das etapas. Mudanças aqui aparecem automaticamente neles.
+              Processos que encaixam <b>{p.titulo}</b> como subprocesso. Mudanças aqui aparecem automaticamente neles.
             </p>
             {usos.map((x) =>
               x.restrito ? (
@@ -314,7 +337,7 @@ export default async function PaginaProcesso({
                 </div>
               ) : (
                 <Link key={x.id} href={`/processos/${x.id}`} className="escolha" style={estiloSetor(x.setor.cor)}>
-                  <span className="grupo-botoes" style={{ gap: 8 }}>
+                  <span className="grupo-botoes escolha-topo">
                     <ChipSetor setor={x.setor} />
                     <span className="codigo">{x.codigo}</span>
                     {x.arquivado && <span className="selo arquivado">Arquivado</span>}
@@ -326,7 +349,7 @@ export default async function PaginaProcesso({
           </div>
         ) : (
           <Vazio titulo="Ainda não é usado em outro processo.">
-            <p>Quando alguém encaixar este processo como etapa de outro, ele aparece aqui.</p>
+            <p>Quando alguém encaixar este processo como subprocesso de outro, ele aparece aqui.</p>
           </Vazio>
         ))}
 
@@ -354,6 +377,6 @@ export default async function PaginaProcesso({
           usadoEm={usos.length}
         />
       )}
-    </>
+    </ProcessoInterativo>
   );
 }

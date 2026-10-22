@@ -18,7 +18,8 @@ const PODE_VER = /\.(md|markdown|txt|json|ya?ml|csv)$/i;
 
 const LIMITE_PREVIA = 200_000;
 
-export function ListaAnexos({ anexos, vazio }: { anexos: AnexoView[]; vazio?: string }) {
+// `origem`: de que etapa é cada anexo ("Etapa 2.3 · Gerar a minuta"), pelo id dele.
+export function ListaAnexos({ anexos, vazio, origem }: { anexos: AnexoView[]; vazio?: string; origem?: Record<string, string> }) {
   const [vendo, setVendo] = useState<{ nome: string; texto: string; md: boolean } | null>(null);
   const [abrindo, setAbrindo] = useState<string | null>(null);
 
@@ -51,6 +52,7 @@ export function ListaAnexos({ anexos, vazio }: { anexos: AnexoView[]; vazio?: st
               <Icone nome={ICONE_ANEXO[a.tipo]} />
             </span>
             <div className="anexo-info">
+              {origem?.[a.id] && <div className="anexo-origem">{origem[a.id]}</div>}
               <div className="anexo-nome">{a.nome}</div>
               <div className="anexo-sub">
                 {ROTULO_ANEXO[a.tipo]}

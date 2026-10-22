@@ -1,13 +1,15 @@
 /* Visões de processo. Toda "caixinha" recebe a cor do setor em --c e a usa como
    faixa, marcador e fundo suave; o texto permanece em azul-institucional. */
 
-/* ---------- Herói (início) ---------- */
+/* ---------- Início ---------- */
 
+/* Herói compacto: saudação, uma frase e atalhos para a biblioteca filtrada. O trabalho (continuar
+   uma execução, os processos da pessoa) começa logo abaixo. */
 .heroi {
   position: relative;
   overflow: hidden;
-  padding: 34px 36px;
-  margin-bottom: 28px;
+  padding: var(--e-5) var(--e-6);
+  margin-bottom: var(--e-6);
   background: var(--azul);
   color: var(--branco);
 }
@@ -24,68 +26,159 @@
   position: relative;
 }
 
-.heroi .rotulo {
-  color: rgba(255, 255, 255, 0.7);
-}
-
 .heroi h1 {
-  margin-top: 8px;
-  font-size: 40px;
-  font-weight: 200;
-}
-
-.heroi h1 b {
-  font-weight: 700;
+  font-size: var(--fs-titulo);
+  font-weight: 300;
 }
 
 .heroi p {
-  margin-top: 8px;
-  max-width: 560px;
-  font-size: 17px;
+  margin-top: var(--e-1);
+  max-width: 75ch;
+  font-size: var(--fs-leitura);
   font-weight: 300;
   color: rgba(255, 255, 255, 0.84);
 }
 
-.heroi-numeros {
+.heroi-atalhos {
   display: flex;
   flex-wrap: wrap;
-  gap: 36px;
-  margin-top: 28px;
+  gap: var(--e-1) var(--e-5);
+  margin: var(--e-3) 0 0;
+  padding: 0;
+  list-style: none;
 }
 
-.heroi-numero strong {
-  display: block;
-  font-size: 34px;
-  font-weight: 700;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
+.heroi-atalhos a {
+  display: inline-block;
+  padding-block: 2px;
+  color: var(--branco);
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.45);
+  text-underline-offset: 4px;
 }
 
-.heroi-numero span {
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.68);
+.heroi-atalhos a:hover {
+  text-decoration-color: currentColor;
 }
 
-.heroi-acoes {
-  margin-top: 26px;
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
+/* Execuções em andamento neste navegador. */
+.continuar {
+  margin-bottom: var(--e-6);
 }
 
-.heroi .btn-primario {
+.continuar .titulo-secao {
+  margin-bottom: var(--e-3);
+}
+
+.continuar-lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
   background: var(--branco);
+  border: 1px solid var(--linha-suave);
+  box-shadow: var(--sombra);
+}
+
+.continuar-lista li + li {
+  border-top: 1px solid var(--linha-suave);
+}
+
+.continuar-linha {
+  display: flex;
+  align-items: center;
+  gap: var(--e-3);
+  min-height: 48px;
+  padding: var(--e-2) var(--e-4);
+}
+
+.continuar-linha:hover {
+  background: var(--fundo-sutil);
+}
+
+.continuar-linha:hover .continuar-acao {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.continuar-titulo {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.continuar-onde {
+  flex: none;
+}
+
+.continuar-acao {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-1);
+  font-weight: 600;
   color: var(--azul);
 }
 
-.heroi .btn-primario:hover {
-  background: #e9edf3;
+/* Setores em lista compacta, depois do trabalho. */
+.inicio-setores {
+  margin-top: var(--e-6);
 }
 
-/* ---------- Cartões de setor ---------- */
+.grade-setores {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  gap: var(--e-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.setor-linha {
+  display: flex;
+  align-items: center;
+  gap: var(--e-3);
+  min-height: 44px;
+  padding: 0 var(--e-4);
+  background: var(--branco);
+  border: 1px solid var(--linha-suave);
+  transition: border-color var(--transicao);
+}
+
+.setor-linha:hover {
+  border-color: var(--linha-forte);
+}
+
+.setor-linha:hover .setor-linha-nome {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.setor-linha-cor {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  background: var(--c);
+}
+
+.setor-linha-nome {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.setor-linha-conta {
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.setores-vazios {
+  margin-top: var(--e-3);
+}
+
+/* ---------- Cartões de setor (Administração) ---------- */
 
 .setor-cartao {
   position: relative;
@@ -102,35 +195,50 @@
 
 .setor-cartao:hover {
   transform: translateY(-2px);
-  box-shadow: 0 10px 28px rgba(0, 33, 66, 0.12);
+  box-shadow: var(--sombra-hover);
+}
+
+button.setor-cartao {
+  text-align: left;
 }
 
 .setor-cartao h3 {
-  font-size: 19px;
+  font-size: var(--fs-lead);
   font-weight: 600;
 }
 
-.setor-cartao .numero {
-  font-size: 30px;
-  font-weight: 700;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
+.setor-cartao-editar {
+  margin-top: 6px;
+}
+
+.grade-setores-admin {
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+/* Exemplo de etapa na cor escolhida, dentro do cadastro de setor. */
+.caixa-exemplo {
+  margin-top: var(--e-2);
+  pointer-events: none;
+}
+
+.linha-nome-sigla {
+  grid-template-columns: minmax(0, 1fr) 120px;
 }
 
 .setor-sigla {
   position: absolute;
   right: 14px;
   top: 12px;
-  font-size: 11px;
+  font-size: var(--fs-mini);
   font-weight: 700;
   letter-spacing: 0.12em;
-  color: color-mix(in srgb, var(--c) 70%, var(--azul));
+  color: var(--ink-muted);
 }
 
 /* ---------- Cartão de processo ---------- */
 
 .cp {
-  position: relative;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -141,20 +249,10 @@
   transition: transform var(--transicao), box-shadow var(--transicao), border-color var(--transicao);
 }
 
-.cp::before {
-  content: "";
-  position: absolute;
-  left: -1px;
-  top: -1px;
-  bottom: -1px;
-  width: 4px;
-  background: var(--c);
-}
-
 .cp:hover {
   transform: translateY(-2px);
   border-color: color-mix(in srgb, var(--c) 35%, white);
-  box-shadow: 0 12px 30px rgba(0, 33, 66, 0.12);
+  box-shadow: var(--sombra-hover);
 }
 
 .cp-topo {
@@ -169,18 +267,26 @@
 }
 
 .cp-titulo {
-  font-size: 18px;
+  font-size: var(--fs-lead);
   font-weight: 600;
   line-height: 1.3;
 }
 
 .cp-resumo {
-  font-size: 14px;
+  font-size: var(--fs-controle);
   color: var(--ink-muted);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+/* A contagem descreve a faixa fina e fica colada nela. Fora do rodapé, que tem a mesma altura em
+   todos os cartões, porque com subprocesso restrito ela pode ocupar duas linhas. */
+.cp-conta {
+  margin-top: calc(var(--e-1) - 10px);
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
 }
 
 .cp-rodape {
@@ -190,34 +296,13 @@
   margin-top: auto;
   padding-top: 10px;
   border-top: 1px solid var(--linha-suave);
-  font-size: 12.5px;
+  font-size: var(--fs-meta);
   color: var(--ink-soft);
 }
 
 .cp-rodape .pessoa {
   margin-left: auto;
   gap: 6px;
-}
-
-/* tirinha de mini-caixinhas: uma por etapa, na cor do setor que executa */
-.mini-blocos {
-  display: flex;
-  align-items: flex-end;
-  gap: 3px;
-  height: 22px;
-}
-
-.mini-blocos i {
-  display: block;
-  flex: 0 1 22px;
-  min-width: 6px;
-  height: 12px;
-  background: var(--c);
-}
-
-.mini-blocos i.sub {
-  height: 20px;
-  box-shadow: 3px -3px 0 -1px var(--branco), 3px -3px 0 0 var(--c);
 }
 
 /* ---------- Cabeçalho do processo ---------- */
@@ -242,9 +327,14 @@
 }
 
 .proc-cabeca h1 {
-  font-size: 32px;
+  font-size: var(--fs-titulo);
   font-weight: 300;
   margin-top: 8px;
+}
+
+/* Página do setor: o nome abre o cabeçalho, sem selos em cima. */
+.proc-cabeca h1:first-child {
+  margin-top: 0;
 }
 
 .proc-meta {
@@ -253,7 +343,7 @@
   align-items: center;
   gap: 8px 20px;
   margin-top: 16px;
-  font-size: 13.5px;
+  font-size: var(--fs-meta);
   color: var(--ink-muted);
 }
 
@@ -261,6 +351,12 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+
+/* A contagem quebra como texto, entre as partes; em flex, ela não quebraria. */
+.proc-meta .contagem-processo,
+.proc-meta .contagem-processo > span {
+  display: inline;
 }
 
 .proc-topo {
@@ -271,6 +367,128 @@
   flex-wrap: wrap;
 }
 
+/* Cabeçalho do processo: a faixa de percurso fecha o cartão, então ele não tem fio de cor no
+   topo nem respiro embaixo. */
+.proc-cabeca.com-faixa {
+  padding: 22px 28px 0;
+}
+
+.proc-cabeca.com-faixa::before {
+  display: none;
+}
+
+/* Com pouca largura, os botões descem para baixo do título em vez de espremê-lo. */
+.com-faixa .proc-titulo {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+
+/* Coluna dos botões: as ações e, embaixo delas, o "Como ler". Em grade, e não em linha, para a
+   coluna ter a largura das ações e o título não perder espaço por causa dele. */
+.proc-lado {
+  display: grid;
+  justify-items: end;
+  gap: var(--e-2);
+}
+
+/* Quem decide se as ações cabem ao lado do título é a largura do cabeçalho, não a da tela. Com as
+   duas ações (quem pode editar), abaixo de 820px (título de 420px, vão e as duas ações) elas descem
+   para baixo do título; o "Como ler" vai junto, ao lado delas, em vez de abrir uma linha só para
+   ele. Com uma ação só, a coluna continua cabendo ao lado do título e não muda. */
+.com-faixa .proc-topo {
+  container: topo-processo / inline-size;
+}
+
+@container topo-processo (max-width: 820px) {
+  .proc-lado:has(.proc-acoes > :nth-child(2)) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+}
+
+.proc-selos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.proc-resumo {
+  margin-top: var(--e-2);
+  max-width: 820px;
+  font-size: var(--fs-leitura);
+  color: var(--ink-muted);
+}
+
+/* Palavras-chave, na aba Contexto e anexos. */
+.proc-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-2);
+  margin-top: var(--e-2);
+}
+
+/* Todo item começa com o "·" (8px de vão, 6px de ponto e 6px até o texto), inclusive o primeiro, e
+   a meta começa 20px antes do texto, com esses 20px recortados. Assim, o item que abre uma linha,
+   em qualquer largura e com qualquer nome, tem o ponto escondido, e nenhuma linha começa por "·". */
+.com-faixa .proc-meta {
+  gap: 4px 0;
+  margin: var(--e-4) 0 20px -20px;
+  clip-path: inset(0 0 0 20px);
+}
+
+.com-faixa .proc-meta > *::before {
+  content: "·";
+  content: "·" / "";
+  flex: none;
+  width: 6px;
+  margin-left: 8px;
+  color: var(--ink-soft);
+}
+
+/* A contagem é texto corrido, sem o vão de 6px que os outros itens têm depois do ponto. */
+.com-faixa .proc-meta > .contagem-processo::before {
+  display: inline-block;
+  margin-right: 6px;
+}
+
+.proc-percurso {
+  --respiro-faixa: 28px;
+  margin: 0 -28px;
+}
+
+/* Seletor de caminho logo abaixo da faixa que ele muda. */
+.proc-caminhos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-2) var(--e-4);
+  padding: var(--e-3) var(--respiro-faixa);
+  border-top: 1px solid var(--linha-suave);
+}
+
+.proc-caminhos-rotulo {
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.proc-caminho {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  min-width: 0;
+}
+
+.proc-caminho .visoes {
+  flex-wrap: wrap;
+}
+
+.proc-caminho .visao b {
+  color: var(--azul);
+}
+
 .banner-versao {
   display: flex;
   align-items: center;
@@ -279,59 +497,335 @@
   flex-wrap: wrap;
   margin-bottom: 18px;
   padding: 12px 16px;
-  background: #fff8ec;
-  border-left: 3px solid #d98a14;
+  background: color-mix(in srgb, var(--ambar) 8%, white);
+  border-left: 3px solid var(--ambar);
 }
 
-/* ---------- Percurso entre setores ---------- */
+/* ---------- Faixa de percurso ---------- */
 
-.percurso {
+/* As faixas diagonais do grafismo da marca carregando dado. O corte diagonal (--corte) só existe
+   aqui e significa troca de mãos: por isso aparece entre trechos e nunca nas pontas. Cada trecho
+   é um container, e o rótulo encolhe para a sigla quando o trecho fica estreito. */
+.faixa {
+  --corte: 14px;
+  /* Trecho de subprocesso restrito: quantas etapas há lá dentro não se sabe, então a largura é
+     fixa e não proporcional. */
+  --largura-restrito: 168px;
   display: flex;
-  align-items: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* O encaixe sobrepõe 1px a mais que o corte: assim, sob a borda suavizada do clip-path de cada
+   trecho fica a cor do trecho anterior, e não o branco do fundo (que aparecia como costura). */
+.faixa-trecho {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 92px;
+  height: 44px;
+  margin-left: calc(-1 * var(--corte) - 1px);
+  container-type: inline-size;
+}
+
+.faixa-trecho:first-child {
+  margin-left: 0;
+}
+
+/* Com até quatro trechos, cada um tem largura para o nome do setor, e a sigla fica para a faixa
+   com muitos trechos e para o celular (o bloco de 600px volta ao mínimo menor). */
+.faixa:not(.faixa-fina, [data-muitos]) > .faixa-trecho {
+  min-width: 136px;
+}
+
+/* O corte vai no rótulo e não no trecho: clip-path cortaria também o contorno de foco. */
+.faixa-rotulo {
+  display: flex;
   flex-wrap: wrap;
-  gap: 6px 4px;
-}
-
-.percurso-trecho {
-  display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 12px 6px 6px;
-  background: color-mix(in srgb, var(--c) 10%, white);
-  border: 1px solid color-mix(in srgb, var(--c) 30%, white);
-  transition: background var(--transicao), box-shadow var(--transicao);
-}
-
-.percurso-trecho[data-atual="true"] {
-  background: color-mix(in srgb, var(--c) 22%, white);
-  box-shadow: inset 0 -3px 0 var(--c);
-}
-
-.percurso-trecho .cor {
-  width: 22px;
-  height: 22px;
-  display: grid;
-  place-items: center;
+  align-content: center;
+  column-gap: var(--e-2);
+  width: 100%;
+  height: 100%;
+  padding: 0 calc(var(--corte) + 10px);
+  overflow: hidden;
   background: var(--c);
-  color: var(--branco);
-  font-size: 11px;
-  font-weight: 700;
+  color: var(--c-texto, var(--branco));
+  border: 0;
+  text-align: left;
+  line-height: 1.2;
+  clip-path: polygon(var(--corte) 0, 100% 0, calc(100% - var(--corte)) 100%, 0 100%);
 }
 
-.percurso-trecho strong {
-  font-size: 13.5px;
+.faixa-trecho:first-child .faixa-rotulo {
+  padding-left: var(--respiro-faixa, 12px);
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--corte)) 100%, 0 100%);
+}
+
+.faixa-trecho:last-child .faixa-rotulo {
+  padding-right: var(--respiro-faixa, 12px);
+  clip-path: polygon(var(--corte) 0, 100% 0, 100% 100%, 0 100%);
+}
+
+.faixa-trecho:only-child .faixa-rotulo {
+  clip-path: none;
+}
+
+button.faixa-rotulo:hover .faixa-nome {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.faixa-rotulo:focus-visible {
+  outline: none;
+}
+
+/* :focus-visible, e não :focus-within, para o contorno não ficar depois de um clique de mouse. */
+.faixa-trecho:has(.faixa-rotulo:focus-visible) {
+  z-index: 1;
+  outline: 2px solid var(--foco);
+  outline-offset: 2px;
+}
+
+/* O primeiro e o último trecho encostam na borda do cabeçalho (e, no celular, da faixa que rola),
+   que cortaria o contorno de fora: neles o anel fica por dentro, rente à borda (o rótulo de duas
+   linhas ocupa quase toda a altura) e longe do corte diagonal, com um fio branco que o separa da
+   cor do setor. */
+.faixa-trecho:is(:first-child, :last-child):has(.faixa-rotulo:focus-visible) {
+  outline: none;
+}
+
+.faixa-trecho:is(:first-child, :last-child):has(.faixa-rotulo:focus-visible)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 2px solid var(--foco);
+  box-shadow: inset 0 0 0 2px var(--branco);
+  pointer-events: none;
+}
+
+.faixa-trecho:first-child:not(:only-child):has(.faixa-rotulo:focus-visible)::before {
+  right: var(--corte);
+}
+
+.faixa-trecho:last-child:not(:only-child):has(.faixa-rotulo:focus-visible)::before {
+  left: var(--corte);
+}
+
+/* Só partes restritas: listras claras e neutras, que não se leem como um bloco de tamanho. */
+.faixa-trecho[data-restrito="todo"] .faixa-rotulo {
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--c) 18%, var(--fundo-neutro)) 0 6px,
+    var(--fundo-neutro) 6px 12px
+  );
+  color: var(--ink);
+}
+
+/* Nome, sigla e cadeado andam juntos; a contagem quebra para baixo quando falta largura. */
+.faixa-setor {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-2);
+}
+
+.faixa-nome,
+.faixa-sigla {
+  font-size: var(--fs-corpo);
   font-weight: 600;
+  white-space: nowrap;
 }
 
-.percurso-trecho small {
-  font-size: 11.5px;
-  color: var(--ink-soft);
+.faixa-sigla {
+  display: none;
+  letter-spacing: 0.04em;
 }
 
-.percurso-seta {
-  display: grid;
-  place-items: center;
-  color: var(--ink-soft);
+.faixa-conta {
+  font-size: var(--fs-meta);
+  white-space: nowrap;
+}
+
+.faixa-rotulo svg {
+  flex: none;
+}
+
+/* Trecho atual: o fio vermelho, o único vermelho da tela. */
+.faixa-trecho[aria-current="step"]::after {
+  content: "";
+  position: absolute;
+  left: calc(var(--corte) + 10px);
+  right: calc(var(--corte) + 10px);
+  bottom: 0;
+  height: 4px;
+  background: var(--vermelho);
+}
+
+/* "etapas restritas" não cabe no trecho estreito; na execução, a contagem é o progresso e fica. */
+@container (max-width: 160px) {
+  .faixa:not(.faixa-execucao) .faixa-trecho[data-restrito] .faixa-conta {
+    display: none;
+  }
+}
+
+@container (max-width: 130px) {
+  .faixa-nome {
+    display: none;
+  }
+
+  .faixa-sigla {
+    display: inline;
+  }
+}
+
+@container (max-width: 100px) {
+  .faixa-rotulo {
+    padding: 0 calc(var(--corte) + 4px);
+  }
+
+  /* Do lado do corte, o anel de foco por dentro do primeiro e do último trecho começa em --corte e
+     tem 4px (borda e fio branco): o texto fica mais para dentro, para não encostar nele. */
+  .faixa-trecho:last-child .faixa-rotulo {
+    padding-left: calc(var(--corte) + 8px);
+  }
+
+  .faixa-trecho:first-child .faixa-rotulo {
+    padding-right: calc(var(--corte) + 8px);
+  }
+}
+
+@container (max-width: 84px) {
+  .faixa-conta {
+    display: none;
+  }
+}
+
+/* Se um trecho precisa da sigla, todos usam a sigla, montados do mesmo jeito: a sigla em cima e a
+   contagem embaixo, como na execução (data-siglas vem de medirSiglas, em basicos.tsx). */
+.faixa[data-siglas] .faixa-nome {
+  display: none;
+}
+
+.faixa[data-siglas] .faixa-sigla {
+  display: inline;
+}
+
+.faixa[data-siglas] .faixa-rotulo {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  justify-content: center;
+  row-gap: 0;
+}
+
+/* Executar: cada trecho se preenche conforme as etapas são concluídas. O preenchimento parcial
+   é um tom médio da cor do setor, em que o texto azul continua legível; o trecho completo fica
+   com a cor cheia. */
+/* O rótulo fica sempre em duas linhas (o setor em cima; a contagem ou o cadeado embaixo): com
+   quebra automática, cada trecho se montaria de um jeito, conforme a própria largura. */
+.faixa-execucao .faixa-rotulo {
+  position: relative;
+  isolation: isolate;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  justify-content: center;
+  row-gap: 0;
+  line-height: 1.15;
+  background: color-mix(in srgb, var(--c) 14%, white);
+  color: var(--ink);
+}
+
+.faixa-execucao .faixa-conta {
+  font-size: var(--fs-mini);
+}
+
+/* Na execução, a contagem é o progresso do trecho: continua mesmo no trecho estreito. */
+@container (max-width: 84px) {
+  .faixa-execucao .faixa-conta {
+    display: inline;
+  }
+}
+
+.faixa-execucao .faixa-rotulo::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  z-index: -1;
+  width: var(--feito, 0%);
+  background: color-mix(in srgb, var(--c) 45%, white);
+  transition: width 300ms ease;
+}
+
+.faixa-execucao .faixa-trecho[data-completo] .faixa-rotulo {
+  background: var(--c);
+  color: var(--c-texto, var(--branco));
+}
+
+.faixa-execucao .faixa-trecho[data-completo] .faixa-rotulo::before {
+  display: none;
+}
+
+/* Depois de uma bifurcação ainda sem escolha: o trecho que vem depois de qualquer caminho, em
+   contorno tracejado. Uma borda comum seria cortada pelo corte diagonal; aqui o rótulo inteiro é
+   listrado na cor do setor e o fundo branco, 2px para dentro, deixa as listras só no contorno. */
+.faixa-execucao .faixa-trecho[data-previsto] .faixa-rotulo {
+  background: repeating-linear-gradient(45deg, var(--c) 0 3px, transparent 3px 7px);
+  color: var(--ink);
+}
+
+.faixa-execucao .faixa-trecho[data-previsto] .faixa-rotulo::before {
+  inset: 2px;
+  width: auto;
+  background: var(--branco);
+  clip-path: inherit;
+}
+
+.faixa-execucao .faixa-trecho[data-previsto] .faixa-conta {
+  color: var(--ink-muted);
+}
+
+/* Muitos trechos: a faixa rola sozinha, e não a página. O respiro dos quatro lados, desfeito pela
+   margem negativa, deixa o recorte da rolagem fora do contorno de foco. */
+.faixa-execucao {
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 4px;
+  margin: -4px;
+}
+
+/* Fina (cartões, busca, editor e cabeçalho de processo de um setor só): 8px, sem texto. */
+.faixa-fina {
+  --corte: 4px;
+  --largura-restrito: 15%;
+}
+
+.faixa-fina .faixa-trecho {
+  display: block;
+  min-width: 10px;
+  height: 8px;
+  background: var(--c);
+  container-type: normal;
+  clip-path: polygon(var(--corte) 0, 100% 0, calc(100% - var(--corte)) 100%, 0 100%);
+}
+
+.faixa-fina .faixa-trecho:first-child {
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--corte)) 100%, 0 100%);
+}
+
+.faixa-fina .faixa-trecho:last-child {
+  clip-path: polygon(var(--corte) 0, 100% 0, 100% 100%, 0 100%);
+}
+
+.faixa-fina .faixa-trecho:only-child {
+  clip-path: none;
+}
+
+.faixa-fina .faixa-trecho[data-restrito="todo"] {
+  background: repeating-linear-gradient(-45deg, var(--c) 0 2px, var(--fundo-neutro) 2px 5px);
 }
 
 /* ---------- Seletor de visão ---------- */
@@ -340,7 +834,7 @@
   display: inline-flex;
   padding: 3px;
   gap: 2px;
-  background: #e8eaef;
+  background: var(--trilho);
 }
 
 .visao {
@@ -349,26 +843,139 @@
   gap: 7px;
   height: 34px;
   padding: 0 14px;
-  font-size: 13.5px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   color: var(--ink-muted);
   background: transparent;
   border: none;
 }
 
+/* Mesma linguagem da aba ativa: barra azul de 3px embaixo. */
 .visao[aria-pressed="true"] {
   background: var(--branco);
   color: var(--ink);
-  box-shadow: 0 1px 3px rgba(0, 33, 66, 0.15);
+  box-shadow: var(--sombra-leve), inset 0 -3px 0 var(--azul);
 }
 
-.barra-visoes {
+/* Escrever / Visualizar nos campos de texto do editor. */
+.visoes.compacta {
+  padding: 2px;
+}
+
+.visoes.compacta .visao {
+  height: 26px;
+  padding: 0 10px;
+  font-size: var(--fs-mini);
+}
+
+.controles-visao {
+  display: flex;
+  align-items: center;
+  gap: var(--e-3);
+  margin-left: auto;
+}
+
+/* visibility, e não display: o botão sai da tela, da tabulação e do leitor de tela, mas continua
+   ocupando o lugar dele, e a linha das abas não muda de quebra ao trocar de visão. Entre 601 e
+   900px, com os controles numa linha própria, ele sai de vez (bloco de 900px). */
+.controles-visao [data-escondido] {
+  visibility: hidden;
+}
+
+.controles-extra {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+}
+
+/* Na tela larga, o "Como ler" fica no cabeçalho (bloco Responsivo, 1100px). */
+.controles-extra .como-ler-controles {
+  display: none;
+}
+
+/* ---------- Como ler ---------- */
+
+/* Chave de leitura logo abaixo das abas: na página, sem véu, para comparar com o Fluxo. */
+.como-ler {
+  margin: calc(-1 * var(--e-2)) 0 var(--e-5);
+  padding: var(--e-4) var(--e-5) var(--e-5);
+  background: var(--branco);
+  border: 1px solid var(--linha-suave);
+  box-shadow: var(--sombra);
+}
+
+.como-ler-cabeca {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 18px;
+  gap: var(--e-3);
+}
+
+.como-ler-frase {
+  margin: var(--e-1) 0 var(--e-4);
+  color: var(--ink-muted);
+}
+
+.como-ler-amostras {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--e-4) var(--e-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.como-ler-amostras li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-2);
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+}
+
+.como-ler-amostras b {
+  color: var(--ink);
+}
+
+/* As amostras usam as classes de verdade, mas não são botões: nada de hover nem de clique. */
+.como-ler-amostra {
+  display: flex;
+  align-items: center;
+  min-height: 64px;
+  pointer-events: none;
+}
+
+.como-ler-amostra .caixa {
+  width: 100%;
+}
+
+.como-ler-amostra .grupo {
+  flex: 1;
+  margin: 0 10px 10px 0;
+}
+
+.como-ler-amostra .grupo-cabeca {
+  padding: var(--e-2) var(--e-3);
+  border-bottom: none;
+}
+
+.como-ler-bifurcacao {
+  flex: 1;
+  align-items: center;
+}
+
+.como-ler-passagem {
+  gap: var(--e-3);
+  font-size: var(--fs-meta);
+}
+
+.como-ler-passagem .fluxo-passagem-marca {
+  flex: none;
+}
+
+.como-ler-restrito {
+  padding: var(--e-2) var(--e-3);
+  border: 1px dashed var(--linha-forte);
 }
 
 /* ---------- Caixinha de etapa ---------- */
@@ -390,13 +997,63 @@
 
 .caixa:hover {
   background: color-mix(in srgb, var(--c) 4%, white);
-  box-shadow: 0 8px 22px rgba(0, 33, 66, 0.1);
+  box-shadow: var(--sombra-hover);
   transform: translateX(2px);
 }
 
 .caixa[data-selecionada="true"] {
   background: color-mix(in srgb, var(--c) 9%, white);
-  box-shadow: 0 0 0 2px var(--c);
+  outline: 2px solid var(--azul);
+  outline-offset: 2px;
+}
+
+/* Afastado da faixa do setor, o contorno de foco não se confunde com ela. */
+.caixa:focus-visible,
+.grupo-cabeca:focus-visible {
+  outline-offset: 3px;
+}
+
+.caixa-texto {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* Com print nas instruções, a miniatura da tela fica à direita do texto. */
+.caixa[data-print] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: var(--e-4);
+}
+
+.caixa-print {
+  position: relative;
+  display: block;
+  width: 120px;
+  height: 72px;
+  border: 1px solid var(--linha);
+  background: var(--fundo-sutil);
+}
+
+.caixa-print img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: left top;
+}
+
+.caixa-print-mais {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 1px 6px;
+  font-size: var(--fs-mini);
+  font-weight: 600;
+  background: var(--azul);
+  color: var(--branco);
 }
 
 .caixa-topo {
@@ -404,23 +1061,23 @@
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  font-size: 12.5px;
+  font-size: var(--fs-meta);
   color: var(--ink-soft);
 }
 
 .caixa-topo .chip-setor {
   height: 21px;
-  font-size: 11.5px;
+  font-size: var(--fs-mini);
 }
 
 .caixa-titulo {
-  font-size: 16px;
+  font-size: var(--fs-item);
   font-weight: 600;
   line-height: 1.3;
 }
 
 .caixa-desc {
-  font-size: 13.5px;
+  font-size: var(--fs-meta);
   color: var(--ink-muted);
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -440,7 +1097,7 @@
   align-items: center;
   gap: 5px;
   padding: 2px 8px;
-  font-size: 12px;
+  font-size: var(--fs-mini);
   font-weight: 600;
   background: color-mix(in srgb, var(--azul-claro) 12%, white);
   color: #0d5577;
@@ -450,7 +1107,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
+  font-size: var(--fs-mini);
   color: var(--ink-soft);
 }
 
@@ -495,9 +1152,100 @@
   height: 40px;
   background: var(--branco);
   border: 2px solid var(--c);
-  font-size: 13px;
+  font-size: var(--fs-meta);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+/* Bifurcação: a numeração vem num losango, a convenção de escolha. O quadrado de 28px girado
+   ocupa a mesma caixa de 40px do número. */
+.fluxo-no[data-tipo="DECISAO"] > .fluxo-num {
+  background: transparent;
+  border-color: transparent;
+}
+
+.fluxo-no[data-tipo="DECISAO"] > .fluxo-num::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  z-index: -1;
+  background: var(--branco);
+  border: 2px solid var(--c);
+  transform: rotate(45deg);
+}
+
+/* O mesmo losango, pequeno, antes da numeração no Mapa e no índice do Executar. */
+.caixa[data-tipo="DECISAO"] .raia-num::before,
+.exec-item[data-tipo="DECISAO"] .exec-item-num::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 6px 1px 1px;
+  border: 2px solid var(--c);
+  transform: rotate(45deg);
+}
+
+/* Passagem entre setores: o trilho passa a ter a cor de quem recebe, e um segmento diagonal curto
+   nas duas cores repete a linguagem da faixa. */
+.fluxo-passagem {
+  position: relative;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  min-height: 28px;
+  margin: -4px 0;
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+}
+
+.fluxo-passagem::before {
+  content: "";
+  position: absolute;
+  left: 19px;
+  top: 0;
+  bottom: -14px;
+  width: 2px;
+  background: var(--c);
+}
+
+.fluxo-passagem-marca {
+  position: relative;
+  z-index: 1;
+  justify-self: center;
+  width: 30px;
+  height: 12px;
+  background: linear-gradient(108deg, var(--c-de) 50%, var(--c) 50%);
+}
+
+.fluxo-passagem b {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* Chegando pela faixa, a rolagem para um pouco antes do grupo, para a linha de passagem ficar à
+   vista e não escondida sob a barra fixa. Soma-se ao scroll-padding-top do html. */
+.fluxo-passagem + .fluxo-no {
+  scroll-margin-top: 40px;
+}
+
+/* Chegada a uma etapa por um trecho da faixa. */
+@keyframes destaque {
+  from {
+    outline-color: var(--azul-claro);
+  }
+  to {
+    outline-color: transparent;
+  }
+}
+
+.fluxo-no[data-destaque] > :is(.caixa, .grupo, .bifurcacao),
+.raia-celula[data-destaque] li:first-child > .caixa,
+.proc-caminho[data-destaque] .visoes {
+  outline: 3px solid transparent;
+  outline-offset: 4px;
+  animation: destaque 1200ms ease-in;
 }
 
 .fluxo-fim {
@@ -507,7 +1255,7 @@
   align-items: center;
   margin-top: 14px;
   color: var(--ink-muted);
-  font-size: 14px;
+  font-size: var(--fs-controle);
 }
 
 .fluxo-fim-marca {
@@ -526,10 +1274,18 @@
   position: relative;
   background: color-mix(in srgb, var(--c) 4%, white);
   border: 1px solid color-mix(in srgb, var(--c) 34%, white);
-  box-shadow: 5px 5px 0 -1px var(--pagina), 5px 5px 0 0 color-mix(in srgb, var(--c) 30%, white),
-    10px 10px 0 -1px var(--pagina), 10px 10px 0 0 color-mix(in srgb, var(--c) 16%, white);
-  margin-right: 10px;
-  margin-bottom: 10px;
+  box-shadow:
+    var(--desloca) var(--desloca) 0 calc(-1 * var(--fresta)) var(--pagina),
+    var(--desloca) var(--desloca) 0 0 color-mix(in srgb, var(--c) 30%, white),
+    calc(2 * var(--desloca)) calc(2 * var(--desloca)) 0 calc(-1 * var(--fresta)) var(--pagina),
+    calc(2 * var(--desloca)) calc(2 * var(--desloca)) 0 0 color-mix(in srgb, var(--c) 16%, white);
+  margin-right: calc(2 * var(--desloca));
+  margin-bottom: calc(2 * var(--desloca));
+}
+
+/* O título (h3, h4…) só dá estrutura ao leitor de tela: a aparência é a do cabeçalho. */
+.grupo-nivel {
+  font: inherit;
 }
 
 .grupo-cabeca {
@@ -544,8 +1300,12 @@
   border-bottom: 1px solid color-mix(in srgb, var(--c) 24%, white);
 }
 
-.grupo[data-aberto="false"] .grupo-cabeca {
+.grupo[data-aberto="false"] > .grupo-nivel .grupo-cabeca {
   border-bottom: none;
+}
+
+.grupo-cabeca .suave {
+  color: var(--ink-muted);
 }
 
 .grupo-icone {
@@ -555,7 +1315,7 @@
   height: 34px;
   flex: none;
   background: var(--c);
-  color: var(--branco);
+  color: var(--c-texto, var(--branco));
 }
 
 .grupo-info {
@@ -563,9 +1323,13 @@
   min-width: 0;
 }
 
+.grupo-meta {
+  display: contents;
+}
+
 .grupo-tipo {
   display: block;
-  font-size: 11px;
+  font-size: var(--fs-mini);
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -574,13 +1338,30 @@
 
 .grupo-titulo {
   display: block;
-  font-size: 16.5px;
+  font-size: var(--fs-item);
   font-weight: 600;
   line-height: 1.3;
 }
 
 .grupo-corpo {
   padding: 16px 16px 18px;
+}
+
+/* Sanfona do subprocesso: a linha da grade vai de 1fr a 0fr. Com ">", para um subprocesso aberto
+   dentro de outro fechado não fechar junto (e não abrir de novo, animado, quando o de fora abre). */
+.grupo-sanfona {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 240ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.grupo[data-aberto="false"] > .grupo-sanfona {
+  grid-template-rows: 0fr;
+}
+
+.grupo-sanfona > div {
+  min-height: 0;
+  overflow: hidden;
 }
 
 .grupo-alternar {
@@ -592,47 +1373,102 @@
   transition: transform var(--transicao);
 }
 
-.grupo[data-aberto="false"] .grupo-alternar {
+.grupo[data-aberto="false"] > .grupo-nivel .grupo-alternar {
   transform: rotate(-90deg);
 }
 
 .grupo-restrito {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 10px;
   padding: 14px 16px;
-  font-size: 14px;
+  font-size: var(--fs-controle);
   color: var(--ink-muted);
+}
+
+/* Como em .aviso: sem flex: none, o ícone encolhe ao lado de um texto que quebra em várias linhas. */
+.grupo-restrito > svg {
+  flex: none;
+  margin-top: 2px;
 }
 
 /* ---------- Mapa por setores (raias) ---------- */
 
+/* Uma coluna por trecho do percurso. O componente passa só a quantidade de trechos (--n) e a
+   posição de cada célula; as medidas ficam aqui. Com 4 trechos, o mínimo (136 + 4 × 176 + 4 × 24
+   + 16 = 952px) cabe a 1366px com barra de rolagem e a 1440px com zoom de 110%; acima do mínimo,
+   o 1fr reparte a sobra e as colunas crescem. */
 .raias-moldura {
+  --nome: 136px;
+  --col: minmax(176px, 1fr);
+  --vao: 24px;
   position: relative;
   border: 1px solid var(--linha-suave);
   background: var(--branco);
   box-shadow: var(--sombra);
 }
 
+.raias-janela {
+  position: relative;
+}
+
+/* Sombra na borda enquanto houver processo escondido daquele lado. À esquerda, ela começa onde
+   termina a coluna fixa dos nomes. */
+.raias-janela::before,
+.raias-janela::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 4;
+  width: 24px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--transicao);
+}
+
+.raias-janela::before {
+  left: var(--nome);
+  background: linear-gradient(to right, rgba(0, 33, 66, 0.14), transparent);
+}
+
+.raias-janela::after {
+  right: 0;
+  background: linear-gradient(to left, rgba(0, 33, 66, 0.14), transparent);
+}
+
+.raias-janela[data-mais-esquerda]::before,
+.raias-janela[data-mais-direita]::after {
+  opacity: 1;
+}
+
+/* O scroll-padding vale para toda rolagem até uma caixa (foco pelo teclado, faixa, painel): ela
+   nunca para embaixo da coluna fixa dos nomes, e a primeira coluna volta ao lugar de sempre. */
 .raias-rolagem {
   overflow-x: auto;
   overscroll-behavior-x: contain;
+  scroll-padding-inline: calc(var(--nome) + var(--vao)) var(--e-4);
 }
 
 .raias {
   position: relative;
   display: grid;
-  column-gap: 34px;
-  padding-right: 34px;
-  min-width: max-content;
+  grid-template-columns: var(--nome) repeat(var(--n), var(--col));
+  grid-auto-rows: minmax(88px, auto);
+  column-gap: var(--vao);
+  padding-right: var(--e-4);
+  min-width: min-content;
 }
 
 .raia-fundo {
+  grid-column: 1 / -1;
+  margin-right: calc(-1 * var(--e-4));
   background: color-mix(in srgb, var(--c) 5%, white);
   border-top: 1px solid color-mix(in srgb, var(--c) 22%, white);
 }
 
 .raia-nome {
+  grid-column: 1;
   position: sticky;
   left: 0;
   z-index: 3;
@@ -648,74 +1484,123 @@
 }
 
 .raia-nome strong {
-  font-size: 14px;
+  font-size: var(--fs-corpo);
   font-weight: 600;
 }
 
 .raia-nome small {
-  font-size: 11.5px;
-  color: var(--ink-soft);
-}
-
-.raia-sub {
-  align-self: end;
-  position: relative;
-  z-index: 1;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 26px;
-  margin: 6px -12px 0;
-  padding: 0 10px;
-  font-size: 11.5px;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  background: color-mix(in srgb, var(--c) 14%, white);
-  border: 1px solid color-mix(in srgb, var(--c) 40%, white);
-  border-bottom: 3px solid var(--c);
+  gap: 4px;
+  font-size: var(--fs-mini);
+  color: var(--ink-muted);
 }
 
-.raia-sub span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.raia-canto {
-  position: sticky;
-  left: 0;
-  z-index: 3;
-  background: var(--branco);
-  border-right: 1px solid var(--linha-suave);
+.raia-sigla {
+  display: none;
 }
 
 .raia-celula {
   position: relative;
   z-index: 2;
+  align-self: start;
+  padding: var(--e-4) 0;
+}
+
+.raia-pilha {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
-  align-items: center;
-  padding: 16px 0;
+  flex-direction: column;
+  gap: var(--e-3);
 }
 
-.raia-celula .caixa {
-  padding: 10px 12px 10px 14px;
-  min-height: 92px;
+.raia-pilha > li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
 }
 
-.raia-celula .caixa:hover {
+/* Sequência no mesmo setor: ligação curta e tracejada entre uma etapa e a seguinte. */
+.raia-pilha > li + li::before {
+  content: "";
+  position: absolute;
+  top: calc(-1 * var(--e-3));
+  left: 25px;
+  width: 2px;
+  height: var(--e-3);
+  background: repeating-linear-gradient(to bottom, var(--ink-soft) 0 3px, transparent 3px 6px);
+}
+
+/* Subprocesso em que as etapas da pilha estão. */
+.raia-pilha-sub {
+  margin-bottom: var(--e-1);
+  font-size: var(--fs-mini);
+  font-weight: 600;
+  color: var(--ink-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Caixa compacta: numeração e título em até 2 linhas; quem faz e ferramentas ficam no painel. */
+.caixa[data-compacta] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  align-content: center;
+  column-gap: var(--e-2);
+  min-height: 56px;
+  padding: var(--e-2) var(--e-3);
+}
+
+.caixa[data-compacta]:hover {
   transform: translateY(-2px);
 }
 
-.raia-celula .caixa-titulo {
-  font-size: 14px;
+.caixa[data-compacta] .caixa-titulo {
+  font-size: var(--fs-corpo);
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .raia-num {
-  font-size: 11px;
+  min-width: 28px;
+  font-size: var(--fs-mini);
   font-weight: 700;
   letter-spacing: 0.06em;
   color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* "Caminho A de 2 · trocar", preso embaixo da caixa da bifurcação. */
+.raia-caminho {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px var(--e-3);
+  font-size: var(--fs-mini);
+  color: var(--ink-muted);
+  background: color-mix(in srgb, var(--c) 4%, white);
+  border: 1px solid color-mix(in srgb, var(--c) 26%, white);
+  border-top: 0;
+  border-left: 4px solid var(--c);
+}
+
+.raia-trocar {
+  padding: 2px 0;
+  font-weight: 600;
+  color: var(--azul);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .raias-conexoes {
@@ -727,15 +1612,16 @@
   overflow: visible;
 }
 
+/* Toda ligação entre colunas é uma passagem para outro setor. */
 .raias-conexoes path {
   fill: none;
-  stroke: #9aa6b7;
-  stroke-width: 1.5;
+  stroke: var(--azul);
+  stroke-width: 2.5;
 }
 
-.raias-conexoes path.passagem {
-  stroke: var(--azul);
-  stroke-width: 2;
+.raias-conexoes marker path {
+  fill: var(--azul);
+  stroke: none;
 }
 
 .raias-legenda {
@@ -744,22 +1630,23 @@
   gap: 18px;
   flex-wrap: wrap;
   padding: 10px 16px;
-  border-top: 1px solid var(--linha-suave);
-  font-size: 12.5px;
+  border-bottom: 1px solid var(--linha-suave);
+  font-size: var(--fs-meta);
   color: var(--ink-soft);
 }
 
 .raias-legenda i {
   display: inline-block;
   width: 22px;
-  height: 0;
+  height: 2.5px;
   vertical-align: middle;
   margin-right: 6px;
-  border-top: 2px solid var(--azul);
+  background: var(--azul);
 }
 
 .raias-legenda i.mesma {
-  border-top: 1.5px solid #9aa6b7;
+  height: 2px;
+  background: repeating-linear-gradient(to right, var(--ink-soft) 0 3px, transparent 3px 6px);
 }
 
 /* ---------- Detalhe da etapa (gaveta) ---------- */
@@ -776,9 +1663,20 @@
   background: color-mix(in srgb, var(--c) 5%, white);
 }
 
+.det-topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.det-contexto {
+  margin-top: 12px;
+}
+
 .det-cabeca h2 {
   margin-top: 6px;
-  font-size: 24px;
+  font-size: var(--fs-secao);
   font-weight: 600;
   line-height: 1.25;
 }
@@ -804,13 +1702,106 @@
   margin-bottom: 8px;
 }
 
-.det-pe {
+/* "Como fazer" e, no Executar, a contagem da lista de tarefas ao lado. */
+.det-secao-cabeca {
   display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--e-3);
+  margin-bottom: 8px;
+}
+
+.det-secao-cabeca h3 {
+  margin-bottom: 0;
+}
+
+/* Troca de etapa no painel: o conteúdo novo entra pelo lado de onde a pessoa veio. */
+.det-troca[data-direcao] {
+  animation: trocar-etapa 160ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.det-troca[data-direcao="frente"] {
+  --entrada: 12px;
+}
+
+.det-troca[data-direcao="tras"] {
+  --entrada: -12px;
+}
+
+/* Com prefers-reduced-motion, a troca vira só um fade curto (bloco Responsivo, no fim). */
+@keyframes trocar-etapa {
+  from {
+    opacity: 0;
+    transform: translateX(var(--entrada));
+  }
+}
+
+/* A próxima etapa é de outro setor: o mesmo marcador diagonal da passagem no Fluxo. */
+.det-passagem {
+  display: flex;
+  align-items: center;
+  gap: var(--e-3);
+  padding: var(--e-2) 24px;
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+  background: color-mix(in srgb, var(--c) 8%, white);
+  border-top: 1px solid color-mix(in srgb, var(--c) 24%, white);
+}
+
+.det-passagem .fluxo-passagem-marca {
+  flex: none;
+}
+
+.det-passagem b {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.det-pe {
+  container: rodape-etapa / inline-size;
+  display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 10px;
   padding: 12px 24px;
   border-top: 1px solid var(--linha-suave);
-  background: #fafbfc;
+  background: var(--fundo-sutil);
+}
+
+/* Com o rodapé estreito (celular de até uns 370px), o "Anterior" fica só com a seta e o nome
+   continua para o leitor de tela: o espaço vai para o nome da próxima etapa, que diz para onde se
+   vai. */
+@container rodape-etapa (max-width: 320px) {
+  .det-anterior {
+    min-width: 44px;
+    padding: 0;
+  }
+
+  .det-anterior-texto {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+.det-executar {
+  flex: 1 0 100%;
+  margin: -4px 0 0 -10px;
+}
+
+.det-proxima {
+  min-width: 0;
+  max-width: calc(100% - 130px);
+}
+
+.det-proxima-texto {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .caminho-sub {
@@ -818,7 +1809,7 @@
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
-  font-size: 12.5px;
+  font-size: var(--fs-meta);
   color: var(--ink-muted);
 }
 
@@ -840,13 +1831,14 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--fs-meta);
   color: var(--ink-muted);
 }
 
 /* ---------- Anexos ---------- */
 
 .anexos {
+  container-type: inline-size;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -870,7 +1862,7 @@
   width: 38px;
   height: 38px;
   flex: none;
-  background: #eef1f5;
+  background: var(--fundo-neutro);
   color: var(--azul);
 }
 
@@ -886,19 +1878,85 @@
 
 .anexo-nome {
   font-weight: 600;
-  font-size: 14px;
+  font-size: var(--fs-controle);
   overflow-wrap: anywhere;
 }
 
 .anexo-sub {
-  font-size: 12px;
+  font-size: var(--fs-mini);
   color: var(--ink-soft);
+}
+
+.anexo-origem {
+  font-size: var(--fs-mini);
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+/* Lista estreita (celular, coluna da direita, painel da etapa): Ver e Baixar descem para uma linha
+   própria, à direita, e a origem, o nome e a descrição ficam com a largura toda. */
+@container (max-width: 480px) {
+  .anexo {
+    flex-wrap: wrap;
+  }
+
+  .anexo .grupo-botoes {
+    flex: 1 0 100%;
+    justify-content: flex-end;
+  }
+}
+
+/* Contexto e anexos: "Para o processo inteiro" e "Por etapa" dentro de um cartão só. */
+.anexos-grupo + .anexos-grupo {
+  margin-top: var(--e-5);
+}
+
+.anexos-grupo h4 {
+  margin-bottom: var(--e-2);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}
+
+.rotulo-secao {
+  margin-bottom: 10px;
+}
+
+.rotulo-campo {
+  margin-bottom: 6px;
+}
+
+.coluna-leitura {
+  max-width: 860px;
+}
+
+.coluna-estreita {
+  max-width: 640px;
+}
+
+.aviso-bloqueado {
+  margin-top: var(--e-5);
+}
+
+.historico-apoio {
+  margin-bottom: 20px;
+}
+
+.lt-topo {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lt-vigente {
+  margin-left: var(--e-2);
 }
 
 /* ---------- Modo execução ---------- */
 
 .exec {
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
   background: var(--pagina);
@@ -912,7 +1970,7 @@
   align-items: center;
   gap: 18px;
   padding: 0 24px;
-  height: 64px;
+  height: var(--altura-topo);
   background: var(--azul);
   color: var(--branco);
 }
@@ -929,7 +1987,7 @@
 
 .exec-titulo strong {
   display: block;
-  font-size: 16px;
+  font-size: var(--fs-item);
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -938,49 +1996,52 @@
 
 .exec-titulo span {
   display: block;
-  font-size: 12px;
+  font-size: var(--fs-mini);
   color: rgba(255, 255, 255, 0.7);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-@media (max-width: 600px) {
-  .exec-topo {
-    gap: 10px;
-    padding: 0 12px;
-  }
-
-  .exec-contagem {
-    display: none;
-  }
+.exec-titulo .exec-titulo-versao,
+.exec-titulo .exec-titulo-modo {
+  display: inline;
 }
 
-.exec-progresso {
-  height: 4px;
-  background: rgba(0, 33, 66, 0.12);
+.exec-titulo .exec-titulo-inclui {
+  display: none;
 }
 
-.exec-progresso div {
-  height: 100%;
-  background: var(--verde);
-  transition: width 300ms ease;
+.exec-contagem {
+  font-size: var(--fs-meta);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.exec-contagem-curta {
+  display: none;
 }
 
 .exec-corpo {
   flex: 1;
   display: grid;
-  grid-template-columns: 320px minmax(0, 1fr);
+  grid-template-columns: var(--indice-exec) minmax(0, 1fr);
   min-height: 0;
   /* coluna do índice em branco até o fim da página */
-  background: linear-gradient(90deg, var(--branco) 320px, var(--linha-suave) 320px 321px, transparent 321px);
+  background: linear-gradient(
+    90deg,
+    var(--branco) var(--indice-exec),
+    var(--linha-suave) var(--indice-exec) calc(var(--indice-exec) + 1px),
+    transparent calc(var(--indice-exec) + 1px)
+  );
 }
 
 .exec-indice {
   position: sticky;
-  top: 68px;
+  top: var(--altura-topo);
   align-self: start;
-  max-height: calc(100vh - 68px);
+  max-height: calc(100vh - var(--altura-topo));
+  max-height: calc(100dvh - var(--altura-topo));
   overflow-y: auto;
   padding: 20px 14px 40px 20px;
 }
@@ -996,12 +2057,13 @@
   padding: 4px 8px;
   border-left: 3px solid var(--c);
   background: color-mix(in srgb, var(--c) 8%, white);
-  font-size: 12px;
+  font-size: var(--fs-mini);
   font-weight: 600;
   color: var(--ink-muted);
 }
 
-.exec-item {
+.exec-item,
+.exec-previsto {
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -1011,12 +2073,32 @@
   background: transparent;
   border: none;
   border-left: 3px solid transparent;
-  font-size: 13.5px;
+  font-size: var(--fs-corpo);
   line-height: 1.35;
 }
 
 .exec-item:hover {
-  background: #f4f6f9;
+  background: var(--pagina);
+}
+
+/* Etapas que vêm depois do caminho ainda não escolhido: previstas, sem botão. */
+.exec-previsto {
+  color: var(--ink-muted);
+}
+
+.exec-previsto .exec-check {
+  border-style: dashed;
+}
+
+/* Etapas que entraram no percurso com a escolha do caminho. */
+@keyframes etapa-nova {
+  from {
+    background: color-mix(in srgb, var(--c) 14%, white);
+  }
+}
+
+.exec-item[data-novo] {
+  animation: etapa-nova 700ms ease-out;
 }
 
 .exec-item[data-atual="true"] {
@@ -1025,22 +2107,31 @@
   font-weight: 600;
 }
 
+.exec-item[data-atual="true"] .suave {
+  color: var(--ink-muted);
+}
+
+.exec-item-num {
+  font-size: var(--fs-meta);
+}
+
 .exec-check {
   display: grid;
   place-items: center;
   width: 20px;
   height: 20px;
   flex: none;
-  border: 2px solid var(--c);
+  border: 2px solid color-mix(in srgb, var(--c) 60%, var(--azul-profundo));
   background: var(--branco);
   color: var(--branco);
-  font-size: 11px;
+  font-size: var(--fs-mini);
   font-weight: 700;
 }
 
 .exec-item[data-feito="true"] .exec-check {
   background: var(--verde);
   border-color: var(--verde);
+  color: var(--azul-profundo);
 }
 
 .exec-item[data-feito="true"] .exec-item-texto {
@@ -1057,13 +2148,71 @@
   margin: 0 auto;
 }
 
+/* A troca de etapa é só um fade curto. O único movimento próprio do produto é a entrada lateral do
+   cartão quando o processo muda de setor: a troca de mãos. */
 .exec-cartao {
   position: relative;
   padding: 30px 34px 32px;
   background: var(--branco);
   border: 1px solid var(--linha-suave);
   box-shadow: var(--sombra);
-  animation: subir 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  animation: aparecer 160ms ease-out;
+}
+
+@keyframes entrar-de-lado {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+
+.exec-cartao[data-passagem] {
+  animation: entrar-de-lado 240ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.exec-chegada {
+  display: flex;
+  align-items: center;
+  gap: var(--e-3);
+  margin-bottom: var(--e-4);
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+}
+
+.exec-chegada-texto {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-1);
+}
+
+.exec-chegada b {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.exec-chegada .fluxo-passagem-marca {
+  flex: none;
+}
+
+/* Ao concluir, o processo passa para outro setor: aviso no ponto da ação, sem pedir clique. */
+.exec-passagem {
+  display: flex;
+  align-items: center;
+  gap: var(--e-3);
+  padding: var(--e-3) var(--e-4);
+  font-size: var(--fs-corpo);
+  color: var(--ink-muted);
+  background: color-mix(in srgb, var(--c) 8%, white);
+  border: 1px solid color-mix(in srgb, var(--c) 24%, white);
+}
+
+.exec-passagem .fluxo-passagem-marca {
+  flex: none;
+}
+
+.exec-passagem b {
+  font-weight: 600;
+  color: var(--ink);
 }
 
 .exec-cartao::before {
@@ -1090,14 +2239,14 @@
   height: 46px;
   padding: 0 8px;
   background: var(--c);
-  color: var(--branco);
-  font-size: 18px;
+  color: var(--c-texto, var(--branco));
+  font-size: var(--fs-lead);
   font-weight: 700;
 }
 
 .exec-cartao h1 {
   margin-top: 16px;
-  font-size: 32px;
+  font-size: var(--fs-titulo);
   font-weight: 300;
   line-height: 1.2;
 }
@@ -1116,7 +2265,16 @@
 .exec-acoes .btn {
   height: 48px;
   padding: 0 22px;
-  font-size: 15px;
+  font-size: var(--fs-corpo);
+}
+
+.exec-concluir {
+  min-width: 0;
+}
+
+.exec-concluir-texto {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .btn-concluir {
@@ -1125,8 +2283,8 @@
 }
 
 .btn-concluir:hover:not(:disabled) {
-  background: #1c9564;
-  color: var(--branco);
+  background: color-mix(in srgb, var(--verde) 85%, white);
+  color: var(--azul-profundo);
 }
 
 .exec-final {
@@ -1135,7 +2293,7 @@
 }
 
 .exec-final h1 {
-  font-size: 36px;
+  font-size: var(--fs-titulo);
   font-weight: 200;
   text-transform: uppercase;
 }
@@ -1154,11 +2312,97 @@
   color: var(--azul-profundo);
 }
 
+/* Fim com etapas sem marcar: o selo fica só no contorno e mostra a bandeira do fim, não o check, e
+   a faixa do cartão fica neutra (o verde cheio é só de "concluído"). */
+.exec-final:not([data-completo]) .selo-final {
+  background: transparent;
+  border: 2px solid var(--verde);
+  color: var(--ink);
+}
+
+.exec-final:not([data-completo])::before {
+  background: var(--linha-forte);
+}
+
+.exec-sem-marcar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-4);
+  max-width: 520px;
+  margin: var(--e-5) auto 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.exec-sem-marcar ul {
+  margin: var(--e-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A seta diz que o item abre a etapa; uma caixa vazia sugeriria que o toque a marca. */
+.exec-sem-marcar .exec-item > svg {
+  flex: none;
+  align-self: center;
+  margin-left: auto;
+}
+
+/* Bifurcação no Executar: cada caminho é um alvo grande, com a seta no lugar do texto. */
+.exec-cartao .opcao-galho {
+  min-height: 64px;
+}
+
+.exec-cartao button.opcao-galho .galho-estado {
+  color: var(--azul);
+}
+
+.exec-escolha-aviso {
+  margin-bottom: var(--e-4);
+  padding: 0;
+  background: none;
+  color: var(--ink-muted);
+  font-size: var(--fs-corpo);
+}
+
+.exec-indice-titulo {
+  margin-bottom: 8px;
+}
+
+.exec-indice-dica {
+  margin-top: 16px;
+}
+
+.exec-final-apoio {
+  margin-top: 10px;
+}
+
+.exec-final-acoes {
+  justify-content: center;
+  margin-top: 24px;
+}
+
+.exec-cartao-setor {
+  margin-left: auto;
+}
+
+.exec-contexto {
+  margin-top: 16px;
+}
+
+.exec-linha {
+  margin-bottom: 22px;
+}
+
+.pilha.exec-detalhe {
+  gap: 22px;
+}
+
 /* ---------- Editor de processo ---------- */
 
 .editor {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
+  grid-template-columns: minmax(0, 1fr) clamp(260px, 22vw, 340px);
   gap: 24px;
   align-items: start;
 }
@@ -1189,34 +2433,115 @@
   flex: none;
   background: var(--azul);
   color: var(--branco);
-  font-size: 13px;
+  font-size: var(--fs-meta);
   font-weight: 700;
 }
 
 .editor-secao-cabeca h2 {
-  font-size: 20px;
+  font-size: var(--fs-secao);
   font-weight: 600;
 }
 
 .editor-secao-cabeca p {
   margin-top: 2px;
-  font-size: 13.5px;
+  font-size: var(--fs-meta);
   color: var(--ink-muted);
 }
 
-.editor-secao.mudanca {
-  border-left: 4px solid var(--vermelho);
+/* "O que mudou nesta versão" vem antes de tudo ao registrar versão: é a razão de ser do
+   histórico. O marcador vermelho sob o título é o mesmo dos títulos de página; o vermelho de erro
+   só aparece depois de tentar salvar. */
+.editor-mudanca .marcador {
+  margin: var(--e-3) 0 var(--e-3);
+}
+
+.editor-mudanca-apoio {
+  margin-bottom: var(--e-3);
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+}
+
+.editor-titulo {
+  font-size: var(--fs-item);
+  font-weight: 600;
+}
+
+.editor-resumo {
+  min-height: 64px;
+}
+
+.campo-valor {
+  padding-top: 6px;
+}
+
+.linha-campos-largos {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+/* Dica única de como colocar print, no topo da seção Contexto. */
+.dica {
+  margin: calc(-1 * var(--e-2)) 0 var(--e-4);
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+}
+
+.dica > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-2);
+  min-height: 32px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  list-style: none;
+}
+
+.dica > summary::-webkit-details-marker {
+  display: none;
+}
+
+.dica > summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* A seta no fim do texto diz que ele abre; aberto, ela vira para cima. */
+.dica[open] > summary svg:last-child {
+  transform: rotate(180deg);
+}
+
+.dica > p {
+  max-width: 72ch;
+  margin-top: var(--e-1);
 }
 
 .editor-previa {
   position: sticky;
-  top: 84px;
-  max-height: calc(100vh - 170px);
+  /* abaixo do topo, sem passar por baixo da barra de salvar */
+  top: calc(var(--altura-topo) + 20px);
+  max-height: calc(100vh - var(--altura-topo) - 106px);
+  max-height: calc(100dvh - var(--altura-topo) - 106px);
   overflow-y: auto;
   padding: 18px 18px 22px;
   background: var(--branco);
   border: 1px solid var(--linha-suave);
   box-shadow: var(--sombra);
+}
+
+.editor-previa > .rotulo {
+  margin-bottom: var(--e-1);
+}
+
+.previa-nome {
+  margin-bottom: 14px;
+}
+
+.previa-setores {
+  margin-top: 18px;
+}
+
+.previa-setores > .rotulo {
+  margin-bottom: var(--e-2);
 }
 
 .editor-barra {
@@ -1228,11 +2553,54 @@
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  margin: 24px -32px -80px;
-  padding: 14px 32px;
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(8px);
+  /* encosta nas bordas do .conteudo, anulando o respiro dele */
+  margin: 24px calc(-1 * var(--respiro-x)) calc(-1 * var(--respiro-fim));
+  padding: 14px var(--respiro-x);
+  background: var(--branco);
   border-top: 1px solid var(--linha);
+}
+
+.editor-barra-estado {
+  flex: 1;
+  min-width: 0;
+}
+
+.editor-barra .aviso {
+  align-items: center;
+  padding: 8px 12px;
+}
+
+.editor-barra .aviso > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.estado-salvar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-1) var(--e-4);
+  font-size: var(--fs-meta);
+  color: var(--ink-soft);
+}
+
+.estado-alteracoes[data-pendente] {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-2);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.estado-alteracoes[data-pendente]::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  background: var(--azul-claro);
+}
+
+.estado-mudancas[data-falta] {
+  color: var(--ink);
 }
 
 .blocos {
@@ -1251,8 +2619,11 @@
 
 .bloco[data-tipo="SUBPROCESSO"] {
   background: color-mix(in srgb, var(--c) 4%, white);
-  box-shadow: 4px 4px 0 -1px var(--branco), 4px 4px 0 0 color-mix(in srgb, var(--c) 30%, white);
-  margin-right: 4px;
+  /* A mesma pilha do Fluxo, com uma folha só: no editor o fundo é o branco da seção. */
+  box-shadow:
+    var(--desloca) var(--desloca) 0 calc(-1 * var(--fresta)) var(--branco),
+    var(--desloca) var(--desloca) 0 0 color-mix(in srgb, var(--c) 30%, white);
+  margin-right: var(--desloca);
 }
 
 .bloco[data-arrastando="true"] {
@@ -1261,11 +2632,101 @@
   opacity: 0.96;
 }
 
+/* Arrastando, a etapa sob o cursor mostra a linha de encaixe; ao soltar ou mover pelas setas, a
+   etapa que mudou de lugar pisca uma vez. */
+.bloco[data-encaixe] {
+  box-shadow: inset 0 3px 0 var(--azul);
+}
+
+.bloco[data-movida] {
+  animation: movida 700ms ease-out;
+}
+
+@keyframes movida {
+  from {
+    background-color: color-mix(in srgb, var(--c) 16%, white);
+  }
+}
+
+/* O menu "⋯" aberto passa por cima das etapas seguintes. */
+.bloco:has(.bloco-menu[open]) {
+  z-index: 6;
+}
+
+/* A largura que decide se chip e ações descem para uma segunda linha é a da própria etapa
+   (container query), não a da tela: dentro de um caminho de bifurcação ela é bem mais estreita. */
 .bloco-cabeca {
+  container: etapa / inline-size;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   padding: 8px 10px 8px 6px;
+}
+
+.bloco-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+.bloco-resumo {
+  display: block;
+  padding: 0 9px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-meta);
+  color: var(--ink-soft);
+}
+
+.bloco-sub-titulo .bloco-resumo {
+  padding: 0;
+}
+
+@container etapa (max-width: 680px) {
+  .bloco-meta {
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    row-gap: var(--e-1);
+    padding-top: var(--e-1);
+    border-top: 1px solid var(--linha-suave);
+  }
+
+  /* Com os alvos de 44px do toque, numa etapa dentro de um caminho a 320px nem as ações cabem numa
+     linha: o "Abrir detalhes" desce, sem nada passar da borda. */
+  .bloco-meta .bloco-acoes {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    min-width: 0;
+    margin-left: auto;
+  }
+}
+
+/* No celular, o título ganha uma linha só para ele, com a largura toda da etapa: alça e número
+   ficam na de cima, e chip e ações na de baixo. A ordem na tela continua a do HTML, então o Tab não
+   muda. "Abrir detalhes" vira "Abrir" na tela (o leitor de tela continua ouvindo o nome inteiro),
+   para chip e ações caberem numa linha. Com o ">", para vencer o .bloco-titulo declarado abaixo. */
+@container etapa (max-width: 420px) {
+  .bloco-cabeca > .bloco-titulo {
+    order: 1;
+    flex: 1 0 100%;
+  }
+
+  .bloco-cabeca > .bloco-meta {
+    order: 2;
+  }
+
+  .bloco-abrir-extra {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
 }
 
 .bloco-alca {
@@ -1293,7 +2754,7 @@
   height: 28px;
   flex: none;
   border: 2px solid var(--c);
-  font-size: 12px;
+  font-size: var(--fs-mini);
   font-weight: 700;
 }
 
@@ -1306,7 +2767,7 @@
   border-color: transparent;
   background: transparent;
   font-weight: 600;
-  font-size: 15px;
+  font-size: var(--fs-corpo);
   padding-left: 8px;
 }
 
@@ -1318,6 +2779,18 @@
   background: var(--branco);
 }
 
+.bloco-titulo .input[aria-invalid="true"] {
+  border-color: var(--vermelho);
+}
+
+/* Campo de uma linha que cresce com o texto (CampoTitulo): a altura vem do script. */
+.bloco-titulo textarea.input,
+textarea.galho-nome {
+  display: block;
+  resize: none;
+  overflow: hidden;
+}
+
 .bloco-sub-titulo {
   padding: 0 8px;
 }
@@ -1327,7 +2800,7 @@
 }
 
 .bloco-sub-titulo strong {
-  font-size: 15px;
+  font-size: var(--fs-corpo);
   font-weight: 600;
 }
 
@@ -1336,6 +2809,119 @@
   align-items: center;
   gap: 2px;
   flex: none;
+}
+
+.bloco-menu {
+  position: relative;
+}
+
+.bloco-menu > summary {
+  list-style: none;
+}
+
+.bloco-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.bloco-menu[open] > summary {
+  background: color-mix(in srgb, var(--azul) 7%, transparent);
+  color: var(--ink);
+}
+
+.bloco-menu-lista {
+  position: absolute;
+  top: calc(100% + var(--e-1));
+  right: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-width: 160px;
+  padding: var(--e-1);
+  background: var(--branco);
+  border: 1px solid var(--linha);
+  box-shadow: var(--sombra-hover);
+}
+
+.bloco-menu-lista button {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  height: 36px;
+  padding: 0 var(--e-3);
+  background: transparent;
+  border: none;
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  text-align: left;
+  color: var(--ink);
+}
+
+.bloco-menu-lista button:hover {
+  background: color-mix(in srgb, var(--azul) 7%, white);
+}
+
+/* "Inserir aqui" mora no vão entre duas etapas sem aumentá-lo: só aparece com o mouse no vão ou
+   com o foco, e só então recebe clique (invisível, ele cobriria a borda das etapas vizinhas). */
+.inserir-aqui {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 0;
+  margin: -5px 0;
+  pointer-events: none;
+}
+
+.inserir-aqui::before {
+  content: "";
+  position: absolute;
+  inset: -5px 0;
+  pointer-events: auto;
+}
+
+.inserir-aqui-botao {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-1);
+  height: 24px;
+  padding: 0 var(--e-3);
+  background: var(--branco);
+  border: 1px solid var(--linha-forte);
+  font-size: var(--fs-mini);
+  font-weight: 600;
+  color: var(--ink-muted);
+  opacity: 0;
+  transition: opacity var(--transicao);
+}
+
+.inserir-aqui:hover .inserir-aqui-botao,
+.inserir-aqui-botao:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.inserir-aqui-botao:hover {
+  border-color: var(--azul);
+  color: var(--ink);
+}
+
+.inserir-aqui[data-aberto] {
+  height: auto;
+  margin: 0;
+  pointer-events: auto;
+}
+
+.inserir-opcoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-2);
+  width: 100%;
+  padding: var(--e-2) var(--e-3);
+  background: var(--fundo-sutil);
+  border: 1px dashed var(--linha-forte);
 }
 
 .bloco-corpo {
@@ -1359,7 +2945,7 @@
   padding: 14px 16px;
   text-align: left;
   background: var(--branco);
-  border: 1px dashed #aeb6c4;
+  border: 1px dashed var(--linha-forte);
   transition: border-color var(--transicao), background var(--transicao);
 }
 
@@ -1371,11 +2957,11 @@
 
 .adicionar strong {
   display: block;
-  font-size: 14.5px;
+  font-size: var(--fs-corpo);
 }
 
 .adicionar small {
-  font-size: 12.5px;
+  font-size: var(--fs-meta);
   color: var(--ink-soft);
 }
 
@@ -1399,12 +2985,12 @@
   gap: 10px;
   align-items: start;
   padding: 10px;
-  background: #fafbfc;
+  background: var(--fundo-sutil);
   border: 1px solid var(--linha-suave);
 }
 
 .anexo-editor .arquivo-nome {
-  font-size: 12.5px;
+  font-size: var(--fs-meta);
   color: var(--ink-soft);
 }
 
@@ -1414,12 +3000,16 @@
   justify-content: center;
   gap: 10px;
   padding: 16px;
-  border: 1px dashed #aeb6c4;
-  background: #fafbfc;
+  border: 1px dashed var(--linha-forte);
+  background: var(--fundo-sutil);
   color: var(--ink-muted);
-  font-size: 13.5px;
+  font-size: var(--fs-meta);
   text-align: center;
   transition: border-color var(--transicao), background var(--transicao);
+}
+
+.soltar-arquivo > svg {
+  flex: none;
 }
 
 .soltar-arquivo[data-sobre="true"] {
@@ -1439,17 +3029,13 @@
   align-items: center;
   gap: 8px;
   padding: 7px 10px;
-  font-size: 13px;
+  font-size: var(--fs-meta);
   background: color-mix(in srgb, var(--c) 7%, white);
   border-left: 4px solid var(--c);
 }
 
-.previa-bloco.sub {
-  box-shadow: 3px 3px 0 -1px var(--branco), 3px 3px 0 0 color-mix(in srgb, var(--c) 35%, white);
-}
-
 .previa-bloco b {
-  font-size: 11px;
+  font-size: var(--fs-mini);
   color: var(--ink-soft);
   min-width: 18px;
 }
@@ -1496,12 +3082,24 @@
 
 .escolha:hover:not(:disabled) {
   background: color-mix(in srgb, var(--c) 6%, white);
-  box-shadow: 0 4px 14px rgba(0, 33, 66, 0.1);
+  box-shadow: var(--sombra-hover);
 }
 
 .escolha:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.escolha-topo {
+  gap: var(--e-2);
+}
+
+.escolher-apoio {
+  margin-bottom: 14px;
+}
+
+.escolher-filtros {
+  margin: var(--e-3) 0 0;
 }
 
 /* ---------- Histórico ---------- */
@@ -1539,7 +3137,7 @@
   background: var(--branco);
   border: 2px solid var(--linha);
   font-weight: 700;
-  font-size: 15px;
+  font-size: var(--fs-corpo);
   color: var(--ink-muted);
 }
 
@@ -1586,24 +3184,23 @@
   margin-top: 8px;
 }
 
-.cmp-etapa[data-status="adicionada"] {
-  background: color-mix(in srgb, var(--verde) 9%, white);
-  outline: 1px solid color-mix(in srgb, var(--verde) 45%, white);
-}
-
-.cmp-etapa[data-status="removida"] {
-  background: color-mix(in srgb, var(--vermelho) 5%, white);
-  outline: 1px solid color-mix(in srgb, var(--vermelho) 30%, white);
-}
-
+/* A etapa que saiu continua legível, riscada; o estado fica só no selo. */
 .cmp-etapa[data-status="removida"] .cmp-titulo {
   text-decoration: line-through;
-  text-decoration-color: var(--vermelho);
+  text-decoration-color: var(--ink-soft);
+  color: var(--ink-muted);
 }
 
-.cmp-etapa[data-status="alterada"] {
-  background: color-mix(in srgb, #d98a14 8%, white);
-  outline: 1px solid color-mix(in srgb, #d98a14 40%, white);
+.cmp-etapa-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* Sem o chip (o setor não mudou), a etapa fica só com a linha do título. */
+.cmp-etapa-topo:not(:last-child) {
+  margin-bottom: 6px;
 }
 
 .cmp-titulo {
@@ -1611,10 +3208,52 @@
 }
 
 .cmp-selo {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-1);
+  flex: none;
+  height: 22px;
+  padding: 0 var(--e-2);
+  background: var(--branco);
+  border: 1px solid var(--azul);
+  font-size: var(--fs-mini);
+  font-weight: 600;
+  color: var(--azul);
+}
+
+.cmp-versao {
+  width: 90px;
+}
+
+.cmp-versoes {
+  margin-bottom: 22px;
+}
+
+.cmp-versao-titulo {
+  margin-top: var(--e-1);
+  font-size: var(--fs-secao);
+  font-weight: 600;
+}
+
+.cmp-resumo {
+  margin-bottom: 18px;
+  font-weight: 600;
+}
+
+.cmp-colunas {
+  margin-bottom: 28px;
+}
+
+.cmp-coluna-titulo {
+  margin-bottom: 10px;
+}
+
+.cmp-mudou {
+  margin-top: 6px;
+}
+
+.cmp-outras-titulo {
+  margin-bottom: 6px;
 }
 
 .cmp-campo {
@@ -1625,16 +3264,118 @@
   border-top: 1px solid var(--linha-suave);
 }
 
-.cmp-campo .antes {
+.cmp-campo .antes,
+.cmp-campo .antes .md {
   color: var(--ink-soft);
-  white-space: pre-wrap;
 }
 
-.cmp-campo .depois {
-  white-space: pre-wrap;
+.cmp-campo .md {
+  font-size: var(--fs-corpo);
 }
 
 /* ---------- Atividade ---------- */
+
+.inicio-titulo {
+  margin-bottom: 16px;
+}
+
+.inicio-setores .cabecalho-pagina {
+  margin-bottom: 12px;
+}
+
+/* ---------- Perfil ---------- */
+
+.perfil {
+  max-width: 720px;
+}
+
+.perfil > .aviso {
+  margin-top: 22px;
+}
+
+.perfil-pessoa {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-top: 22px;
+}
+
+/* O e-mail não tem onde quebrar: sem isso, ele empurra o setor para fora da tela no celular. Quando
+   não cabem lado a lado, o setor desce para a linha de baixo. */
+.perfil-dados {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.perfil-nome {
+  font-size: var(--fs-lead);
+  font-weight: 600;
+}
+
+.perfil-setor {
+  margin-left: auto;
+}
+
+.perfil-senha {
+  margin-top: 18px;
+}
+
+.perfil-senha .titulo-secao {
+  margin-bottom: 16px;
+}
+
+.pilha.form-senha {
+  gap: 14px;
+}
+
+form.form-senha {
+  max-width: 420px;
+}
+
+.atividade-corpo {
+  padding-top: var(--e-1);
+  padding-bottom: var(--e-2);
+}
+
+.atividade-vazia {
+  padding: var(--e-4) 0;
+}
+
+/* Primeiros passos no Início: três caminhos reais, em ordem, dispensáveis. */
+.primeiros-passos-lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-3);
+  margin: 0;
+  padding: var(--e-4) var(--e-5) var(--e-5) calc(var(--e-5) + 18px);
+}
+
+/* Item de lista de verdade (sem flex), para o número da ordem continuar aparecendo. */
+.primeiros-passos-lista li > * {
+  display: block;
+}
+
+.primeiros-passos-lista li > .suave {
+  margin-top: 2px;
+}
+
+.primeiros-passos-lista li::marker {
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.primeiros-passos-lista a {
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--azul) 35%, white);
+  text-underline-offset: 3px;
+}
+
+.primeiros-passos-lista a:hover {
+  text-decoration-color: var(--azul);
+}
 
 .atividade {
   list-style: none;
@@ -1648,11 +3389,23 @@
   gap: 12px;
   padding: 12px 0;
   border-bottom: 1px solid var(--linha-suave);
-  font-size: 14px;
+  font-size: var(--fs-corpo);
+  line-height: 1.45;
 }
 
 .atividade li:last-child {
   border-bottom: none;
+}
+
+/* O "o que mudou" de uma versão, em até duas linhas, abaixo da frase. */
+.atividade-nota {
+  display: -webkit-box;
+  margin-top: 2px;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  color: var(--ink-muted);
 }
 
 .atividade a.alvo {
@@ -1673,6 +3426,146 @@
   margin-bottom: 20px;
 }
 
+.filtros.sem-margem {
+  margin-bottom: 0;
+}
+
+/* Busca e ação principal no topo das listas (biblioteca, pessoas, setores). */
+.barra-filtro {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: var(--e-4);
+}
+
+.barra-filtro > .input {
+  flex: 1 1 300px;
+}
+
+/* Biblioteca: campo de filtro com a lupa dentro, e a ordenação ao lado. */
+.biblioteca-filtro {
+  margin-bottom: 14px;
+}
+
+.campo-busca {
+  position: relative;
+  flex: 1 1 320px;
+}
+
+.campo-busca-icone {
+  position: absolute;
+  left: 12px;
+  top: 11px;
+  color: var(--ink-soft);
+}
+
+.campo-busca .input {
+  padding-left: 40px;
+}
+
+.select-ordem {
+  width: 200px;
+}
+
+.filtros > .rotulo {
+  margin-right: 4px;
+}
+
+.biblioteca-contagem {
+  margin-bottom: 14px;
+}
+
+/* ---------- Aba Acesso ---------- */
+
+.painel-acesso {
+  max-width: 860px;
+}
+
+/* Aqui a borda de 4px do .escolha não diria nada (no Executar ela é a cor do setor): a escolhida
+   se marca só pelo contorno. */
+.escolha-acesso {
+  border-left: 1px solid var(--linha-suave);
+  cursor: pointer;
+}
+
+.escolha-acesso[data-escolhida] {
+  box-shadow: 0 0 0 2px var(--azul);
+}
+
+.escolha-acesso-titulo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.painel-acesso-rotulo {
+  margin-bottom: var(--e-2);
+}
+
+.painel-acesso-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.painel-acesso-linha > .campo {
+  flex: 1 1 280px;
+}
+
+/* ---------- Pessoas, registro e página do setor ---------- */
+
+.pessoa-texto {
+  min-width: 0;
+}
+
+.pessoa-titulo {
+  font-weight: 600;
+}
+
+.acoes-linha {
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+}
+
+.senha-provisoria {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--fs-leitura);
+}
+
+.senha-provisoria code {
+  font-size: var(--fs-lead);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.sem-quebra {
+  white-space: nowrap;
+}
+
+.paginacao {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--e-2);
+  margin-top: var(--e-4);
+}
+
+.setor-descricao {
+  max-width: 760px;
+  margin-top: var(--e-2);
+}
+
+.passam-por-aqui {
+  margin-top: 40px;
+}
+
+.passam-por-aqui-apoio {
+  margin: var(--e-1) 0 var(--e-4);
+}
+
 .filtro {
   --c: var(--azul);
   display: inline-flex;
@@ -1680,7 +3573,7 @@
   gap: 7px;
   height: 32px;
   padding: 0 12px;
-  font-size: 13px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   background: var(--branco);
   border: 1px solid var(--linha);
@@ -1691,114 +3584,13 @@
   background: color-mix(in srgb, var(--c) 12%, white);
   border-color: var(--c);
   color: var(--ink);
+  box-shadow: inset 0 -3px 0 var(--azul);
 }
 
 .filtro .ponto {
   width: 8px;
   height: 8px;
   background: var(--c);
-}
-
-/* ---------- Responsivo ---------- */
-
-@media (max-width: 1100px) {
-  .editor {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .editor-previa {
-    position: static;
-    max-height: none;
-  }
-}
-
-@media (max-width: 900px) {
-  .exec-corpo {
-    grid-template-columns: minmax(0, 1fr);
-    background: none;
-  }
-
-  .exec-indice {
-    display: none;
-  }
-
-  .exec-seletor {
-    display: grid;
-    gap: 6px;
-  }
-
-  /* Ações sempre à mão no celular, numa linha só. */
-  .exec-acoes {
-    position: sticky;
-    bottom: 0;
-    z-index: 5;
-    margin: 0 calc(-1 * clamp(16px, 4vw, 56px));
-    padding: 12px clamp(16px, 4vw, 56px) calc(12px + env(safe-area-inset-bottom));
-    background: var(--branco);
-    border-top: 1px solid var(--linha-suave);
-    box-shadow: 0 -6px 18px rgba(0, 33, 66, 0.06);
-    flex-wrap: nowrap;
-  }
-
-  .exec-acoes .btn {
-    height: 44px;
-    padding: 0 14px;
-  }
-
-  .exec-acoes .grupo-botoes {
-    flex-wrap: nowrap;
-  }
-
-  .exec-cartao {
-    padding: 22px 20px 24px;
-  }
-
-  .exec-cartao h1 {
-    font-size: 25px;
-  }
-
-  .editor-barra {
-    margin: 24px -16px -64px;
-    padding: 12px 16px;
-  }
-
-  .adicionar-blocos,
-  .cmp-colunas,
-  .cmp-campo {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .anexo-editor {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .bloco-corpo {
-    padding-left: 16px;
-  }
-
-  .heroi {
-    padding: 26px 20px;
-  }
-
-  .heroi h1 {
-    font-size: 30px;
-  }
-
-  .proc-cabeca {
-    padding: 20px 18px;
-  }
-
-  .proc-cabeca h1 {
-    font-size: 25px;
-  }
-
-  .grupo {
-    margin-right: 6px;
-  }
-
-  .grupo-corpo {
-    padding: 12px 10px 14px;
-  }
 }
 
 .grade-inicio {
@@ -1812,13 +3604,6 @@
   align-items: start;
 }
 
-@media (max-width: 1100px) {
-  .grade-inicio,
-  .grade-documentacao {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 /* Prazo/observação que o processo pai define para um subprocesso encaixado. */
 .nota-encaixe {
   margin-bottom: 14px;
@@ -1829,71 +3614,39 @@
   margin-top: 4px;
 }
 
+.nota-encaixe .info-item {
+  margin-left: 10px;
+}
+
+.grupo-resumo {
+  margin-bottom: 14px;
+  font-size: var(--fs-controle);
+}
+
+.grupo-abrir {
+  margin-top: 14px;
+}
+
+/* Numeração longa (2A.1.3) num quadrado de 40px. */
+.fluxo-num[data-longa] {
+  font-size: var(--fs-mini);
+}
+
+.caminho-sub-parte {
+  display: contents;
+}
+
 .nota-encaixe .md > :last-child {
   margin-bottom: 0;
 }
 
-/* Aviso "etapa removida · Desfazer" no editor. */
-.desfazer {
-  align-items: center;
-  margin-top: 12px;
-}
-
-.desfazer > span {
-  flex: 1;
-  min-width: 0;
-}
-
-/* Editor no celular: as ações da etapa descem para uma linha própria. */
-@media (max-width: 600px) {
-  .bloco-cabeca {
-    flex-wrap: wrap;
-    row-gap: 4px;
-  }
-
-  .bloco-titulo {
-    flex-basis: calc(100% - 80px);
-  }
-
-  .bloco-cabeca > .bloco-acoes {
-    flex: 1 0 100%;
-    justify-content: flex-end;
-    padding-top: 4px;
-    border-top: 1px solid var(--linha-suave);
-  }
-
-  /* Cabeçalho do caminho: nome na linha de cima, ações embaixo. */
-  .galho-cabeca {
-    flex-wrap: wrap;
-  }
-
-  .galho-nome {
-    flex-basis: calc(100% - 40px);
-  }
-
-  .galho-cabeca > .bloco-acoes {
-    flex: 1 0 100%;
-    justify-content: flex-end;
-  }
-
-  /* Barra de salvar: o aviso ocupa a linha de cima, os botões a de baixo. */
-  .editor-barra > div:first-child {
-    flex-basis: 100%;
-    font-size: 13px;
-    line-height: 1.4;
-  }
-
-  .editor-barra .grupo-botoes {
-    width: 100%;
-    justify-content: flex-end;
-  }
-}
-
-
 /* ---------- Bifurcações (galhos) ---------- */
 
-/* Visões do processo: a etapa de decisão e, abaixo, os caminhos. */
+/* Visões do processo: a etapa de decisão, os caminhos e a junção. A largura que decide se os
+   caminhos ficam lado a lado é a da própria bifurcação (container query), não a da tela: dentro
+   de um subprocesso ou de outro caminho, ela é mais estreita. */
 .bifurcacao {
+  container: bifurcacao / inline-size;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1907,13 +3660,32 @@
   border-left: 2px dashed color-mix(in srgb, var(--c) 45%, white);
 }
 
+/* Garfo: até 3 caminhos lado a lado, sob uma linha tracejada. */
+@container bifurcacao (min-width: 720px) {
+  .galhos:not([data-muitos]) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: var(--e-4);
+    padding: var(--e-3) 0 0;
+    border-left: 0;
+    border-top: 2px dashed color-mix(in srgb, var(--c) 45%, white);
+  }
+
+  .galhos:not([data-muitos]) + .galhos-juncao {
+    padding: var(--e-2) 0 0;
+    border-left: 0;
+    border-top: 2px dashed color-mix(in srgb, var(--c) 45%, white);
+  }
+}
+
 .galho {
   background: var(--branco);
   border: 1px solid var(--linha-suave);
 }
 
+/* A cor do setor não marca estado: quem diz "no percurso" é a etiqueta. */
 .galho[data-ativo] {
-  border-color: color-mix(in srgb, var(--c) 45%, white);
+  border-color: var(--linha);
   box-shadow: var(--sombra);
 }
 
@@ -1921,16 +3693,27 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  width: 100%;
   padding: 10px 14px;
-  text-align: left;
   background: color-mix(in srgb, var(--c) 5%, white);
-  border: 0;
   border-bottom: 1px solid var(--linha-suave);
 }
 
-.galho-topo:hover {
-  background: color-mix(in srgb, var(--c) 9%, white);
+/* Onde os caminhos voltam a se encontrar (ou o aviso de que cada um termina o processo). */
+.galhos-juncao {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: -4px;
+  padding: var(--e-2) 0 0 18px;
+  border-left: 2px dashed color-mix(in srgb, var(--c) 45%, white);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.galhos-juncao > svg {
+  flex: none;
+  margin-top: 3px;
 }
 
 .galho-letra {
@@ -1940,7 +3723,7 @@
   height: 28px;
   flex: none;
   font-weight: 700;
-  font-size: 14px;
+  font-size: var(--fs-controle);
   color: var(--branco);
   background: var(--azul);
 }
@@ -1954,12 +3737,12 @@
   flex-direction: column;
   min-width: 0;
   flex: 1;
-  font-size: 13px;
+  font-size: var(--fs-meta);
   color: var(--ink-muted);
 }
 
 .galho-info strong {
-  font-size: 15px;
+  font-size: var(--fs-corpo);
   color: var(--ink);
 }
 
@@ -1968,13 +3751,17 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 12px;
+  font-size: var(--fs-mini);
   font-weight: 600;
   color: var(--ink-soft);
 }
 
+/* "No percurso": etiqueta passiva, sem cara de botão. */
 .galho[data-ativo] .galho-estado {
-  color: var(--azul);
+  height: 22px;
+  padding: 0 var(--e-2);
+  color: var(--ink);
+  background: var(--fundo-neutro);
 }
 
 .galho-corpo {
@@ -1984,52 +3771,7 @@
 .galho-vazio {
   margin: 0;
   padding: 12px 14px;
-  font-size: 13px;
-}
-
-.galho-fim {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ink-muted);
-  border-top: 1px solid var(--linha-suave);
-}
-
-/* Seletor do caminho mostrado no percurso e no mapa. */
-.caminhos {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 14px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--linha-suave);
-}
-
-.caminho-escolha {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.caminho-pergunta {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  min-width: 0;
-}
-
-.caminho-escolha .visoes {
-  flex-wrap: wrap;
-}
-
-.caminho-escolha .visao b {
-  color: var(--azul);
+  font-size: var(--fs-meta);
 }
 
 .caminho-galho {
@@ -2038,7 +3780,7 @@
   gap: 5px;
   padding: 1px 8px;
   font-weight: 600;
-  background: #e8eaef;
+  background: var(--trilho);
 }
 
 /* Lista de caminhos na gaveta e no modo passo a passo. */
@@ -2087,11 +3829,6 @@ button.opcao-galho:hover {
   gap: 6px;
 }
 
-.exec-escolha-aviso {
-  align-self: center;
-  font-size: 14px;
-}
-
 /* Editor: a bifurcação com os caminhos e as etapas de cada um. */
 .bloco[data-tipo="DECISAO"] {
   background: color-mix(in srgb, var(--c) 3%, white);
@@ -2108,7 +3845,7 @@ button.opcao-galho:hover {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 4px 14px 14px 46px;
+  padding: 4px 14px 14px 24px;
 }
 
 .galho-editor {
@@ -2121,9 +3858,18 @@ button.opcao-galho:hover {
 }
 
 .galho-cabeca {
+  container: caminho / inline-size;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
+}
+
+@container caminho (max-width: 420px) {
+  .galho-cabeca > .bloco-acoes {
+    flex: 1 0 100%;
+    justify-content: flex-end;
+  }
 }
 
 .galho-nome {
@@ -2133,7 +3879,7 @@ button.opcao-galho:hover {
 }
 
 .galho-quando {
-  font-size: 13.5px;
+  font-size: var(--fs-meta);
 }
 
 .galho-adicionar {
@@ -2146,7 +3892,7 @@ button.opcao-galho:hover {
 
 .galhos-ajuda {
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--fs-meta);
 }
 
 .adicionar.decisao .adicionar-icone {
@@ -2164,54 +3910,10 @@ button.opcao-galho:hover {
   margin: 4px 0 0 18px;
   padding: 0 0 0 10px;
   border-left: 2px dashed var(--linha);
-  font-size: 12.5px;
+  font-size: var(--fs-meta);
   display: flex;
   flex-direction: column;
   gap: 2px;
-}
-
-@media (max-width: 900px) {
-  .adicionar-blocos {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .galhos {
-    padding-left: 10px;
-  }
-
-  .galhos-editor {
-    padding: 4px 8px 12px;
-  }
-
-  .galho-editor {
-    padding: 8px;
-  }
-
-  .galho-editor .bloco-acoes {
-    flex-wrap: wrap;
-  }
-
-  .galho-editor .bloco-titulo {
-    flex-basis: calc(100% - 96px);
-  }
-
-  .galho-estado {
-    display: none;
-  }
-
-  .opcao-galho .galho-estado {
-    display: inline-flex;
-  }
-}
-
-.exec-pendente {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 10px;
-  padding: 6px 8px;
-  border: 1px dashed var(--linha);
-  font-size: 12.5px;
 }
 
 /* ---------- Instruções gerais no modo execução ---------- */
@@ -2234,11 +3936,624 @@ button.opcao-galho:hover {
   text-align: left;
 }
 
-.exec-instrucoes-cabeca span {
-  flex: 1;
+.exec-instrucoes-titulo {
+  flex: none;
+}
+
+/* Recolhidas, as instruções mostram uma linha de prévia e quantos prints têm. */
+.exec-instrucoes-previa {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+
+.exec-instrucoes-prints {
+  flex: none;
+  font-size: var(--fs-meta);
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+.exec-instrucoes-cabeca > svg:last-child {
+  flex: none;
+  margin-left: auto;
 }
 
 .exec-instrucoes-corpo {
   padding: 4px 18px 18px;
   border-top: 1px solid var(--linha-suave);
+}
+
+/* ---------- Responsivo ----------
+   Um bloco por ponto de quebra, do maior para o menor, depois o toque, o alto contraste e o
+   movimento reduzido. Com a mesma especificidade vence o que vem depois: assim o celular
+   estreito ganha da tela média, e o toque ganha de todos. */
+
+@media (max-width: 1280px) {
+  /* A 1280px com barra de rolagem sobram 947px: com vão de 20px, os mesmos 4 trechos pedem 936px. */
+  .raias-moldura {
+    --vao: 20px;
+  }
+
+  .editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .editor-previa {
+    position: static;
+    max-height: none;
+  }
+}
+
+@media (max-width: 1100px) {
+  .grade-inicio,
+  .grade-documentacao {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Daqui para baixo, os botões do cabeçalho descem para baixo do título e o "Como ler" ali
+     custaria uma linha; os controles de visão já têm linha própria, e ele vai para lá. */
+  .proc-lado .como-ler-cabecalho {
+    display: none;
+  }
+
+  .controles-extra .como-ler-controles {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 900px) {
+  .exec-corpo {
+    grid-template-columns: minmax(0, 1fr);
+    background: none;
+  }
+
+  .exec-indice {
+    display: none;
+  }
+
+  .exec-seletor {
+    display: grid;
+    gap: 6px;
+  }
+
+  /* Ações sempre à mão no celular. */
+  .exec-acoes {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    margin: 0 calc(-1 * clamp(16px, 4vw, 56px));
+    padding: 12px clamp(16px, 4vw, 56px) calc(12px + env(safe-area-inset-bottom));
+    background: var(--branco);
+    border-top: 1px solid var(--linha-suave);
+    box-shadow: 0 -6px 18px rgba(0, 33, 66, 0.06);
+    flex-wrap: nowrap;
+  }
+
+  /* Na bifurcação sem escolha não há o que concluir: a barra deixa de ser fixa, para não cobrir os
+     caminhos, e o "Anterior" fica no fim da tela. */
+  .exec-acoes[data-escolha-pendente] {
+    position: static;
+    margin: 0;
+    padding: 0;
+    background: none;
+    border-top: 0;
+    box-shadow: none;
+  }
+
+  .exec-acoes .btn {
+    height: 44px;
+    padding: 0 14px;
+  }
+
+  .exec-acoes .grupo-botoes {
+    flex-wrap: nowrap;
+  }
+
+  .exec-cartao {
+    padding: 22px 20px 24px;
+  }
+
+  .editor-barra {
+    padding: 12px var(--respiro-x);
+  }
+
+  .adicionar-blocos,
+  .cmp-colunas,
+  .cmp-campo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .anexo-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bloco-corpo {
+    padding-left: 16px;
+  }
+
+  .heroi {
+    padding: 20px;
+  }
+
+  .proc-cabeca {
+    padding: 20px 18px;
+  }
+
+  .grupo {
+    margin-right: 6px;
+  }
+
+  .grupo-corpo {
+    padding: 12px 10px 14px;
+  }
+
+  .adicionar-blocos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .galhos {
+    padding-left: 10px;
+  }
+
+  .galhos-editor {
+    padding: 4px 8px 12px;
+  }
+
+  .galho-editor {
+    padding: 8px;
+  }
+
+  .galhos-juncao {
+    padding-left: 10px;
+  }
+
+  /* Os controles de visão ficam numa linha própria, e o "Recolher" sai de vez no Mapa: o seletor,
+     na ponta direita, não anda, e sem o botão a linha não volta a caber ao lado das abas. */
+  .controles-visao {
+    flex: 1 0 100%;
+    justify-content: flex-end;
+  }
+
+  .controles-visao [data-escondido] {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  /* No celular, "Próxima" ocupa o que sobra ao lado do "Anterior", na linha do polegar. A ordem
+     na tela é a do HTML, para o Tab seguir o que se vê. */
+  .det-pe .det-proxima {
+    flex: 1 1 0;
+    max-width: none;
+  }
+
+  /* No celular, o contador fica na forma curta ("2/15") em vez de sumir. */
+  .exec-topo {
+    gap: 10px;
+    padding: 0 12px;
+  }
+
+  .exec-contagem-longa,
+  .exec-titulo .exec-titulo-modo,
+  .exec-titulo .exec-titulo-versao[data-trocar] {
+    display: none;
+  }
+
+  .exec-contagem-curta,
+  .exec-titulo .exec-titulo-inclui {
+    display: inline;
+  }
+
+  /* A 320px, "COM-002 · inclui 2 partes restritas" não cabe numa linha: a linha de baixo do
+     título passa a ter até duas, e "2 partes restritas" fica inteiro. */
+  .exec-titulo > span:has(.exec-titulo-inclui) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    line-height: 1.25;
+  }
+
+  .exec-titulo .exec-titulo-inclui {
+    white-space: normal;
+  }
+
+  .exec-titulo .exec-titulo-inclui > span {
+    display: inline;
+    white-space: nowrap;
+  }
+
+  /* Celular: a ação principal ganha a linha de cima inteira, onde o rótulo da passagem ("Concluir e
+     passar para Financeiro") cabe até a 320px; "Anterior" e "Pular" descem para a de baixo. */
+  .exec-acoes:not([data-escolha-pendente]) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--e-2) var(--e-3);
+  }
+
+  .exec-acoes .grupo-botoes {
+    display: contents;
+  }
+
+  .exec-acoes .exec-concluir {
+    order: -1;
+    grid-column: 1 / -1;
+  }
+
+  .exec-acoes .btn-fantasma {
+    justify-self: end;
+  }
+
+  .exec-cartao {
+    padding: 18px 16px;
+  }
+
+  .continuar-linha {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "codigo titulo titulo"
+      "onde onde acao";
+    gap: 2px var(--e-3);
+  }
+
+  .continuar-linha .codigo {
+    grid-area: codigo;
+  }
+
+  .continuar-titulo {
+    grid-area: titulo;
+  }
+
+  .continuar-onde {
+    grid-area: onde;
+  }
+
+  .continuar-acao {
+    grid-area: acao;
+  }
+
+  /* Processo no celular. O cabeçalho do subprocesso desce chip, contagem e seta para uma segunda
+     linha, e dentro do subprocesso a numeração vira etiqueta acima da caixa, para a etapa ganhar
+     largura. A faixa com muitos trechos fica só com as siglas. */
+  .grupo-cabeca {
+    flex-wrap: wrap;
+    row-gap: var(--e-2);
+  }
+
+  .grupo-info {
+    flex: 1 1 calc(100% - 46px);
+  }
+
+  .grupo-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1 0 100%;
+    padding-left: 46px;
+  }
+
+  .grupo-meta .grupo-alternar {
+    margin-left: auto;
+  }
+
+  .fluxo-no,
+  .fluxo-passagem,
+  .fluxo-fim {
+    grid-template-columns: 32px minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .fluxo-num,
+  .fluxo-fim-marca {
+    width: 32px;
+    height: 32px;
+  }
+
+  .fluxo-no:not(:last-child)::before {
+    left: 15px;
+    top: 32px;
+  }
+
+  .fluxo-passagem::before {
+    left: 15px;
+  }
+
+  .fluxo-passagem-marca {
+    width: 26px;
+  }
+
+  .grupo-corpo .fluxo-no {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--e-1);
+  }
+
+  .grupo-corpo .fluxo-no::before {
+    display: none;
+  }
+
+  .grupo-corpo .fluxo-num {
+    width: auto;
+    height: 22px;
+    justify-self: start;
+    padding: 0 6px;
+    font-size: var(--fs-mini);
+  }
+
+  /* Como etiqueta, a numeração da bifurcação leva o losango pequeno à esquerda. */
+  .grupo-corpo .fluxo-no[data-tipo="DECISAO"] > .fluxo-num {
+    display: flex;
+    gap: 6px;
+    padding-left: 2px;
+  }
+
+  .grupo-corpo .fluxo-no[data-tipo="DECISAO"] > .fluxo-num::before {
+    position: static;
+    width: 7px;
+    height: 7px;
+    z-index: auto;
+  }
+
+  /* A miniatura do print desce para baixo do título, na largura da caixa. */
+  .caixa[data-print] {
+    display: flex;
+  }
+
+  .caixa[data-print] .caixa-texto {
+    display: contents;
+  }
+
+  .caixa[data-print] .caixa-desc,
+  .caixa[data-print] .caixa-rodape {
+    order: 2;
+  }
+
+  .caixa-print {
+    order: 1;
+    width: 100%;
+    height: 96px;
+  }
+
+  /* Mapa: a coluna do nome fica com a sigla na vertical e sem a contagem. O mapa rola de qualquer
+     jeito, então a coluna volta a 200px e o título da etapa ganha largura. */
+  .raias-moldura {
+    --nome: 44px;
+    --col: minmax(200px, 1fr);
+    --vao: 24px;
+  }
+
+  .raia-nome {
+    align-items: center;
+    padding: var(--e-3) 0;
+  }
+
+  .raia-nome strong {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .raia-nome small {
+    display: none;
+  }
+
+  .raia-sigla {
+    display: block;
+    writing-mode: vertical-rl;
+    font-size: var(--fs-label);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+
+  /* Respiro de 12px para os selos caberem numa linha a 390px. */
+  .proc-cabeca.com-faixa {
+    padding: 16px 12px 0;
+  }
+
+  .proc-selos {
+    gap: 6px;
+  }
+
+  .proc-selos .selo {
+    padding: 0 6px;
+  }
+
+  .proc-lado,
+  .proc-acoes {
+    width: 100%;
+  }
+
+  .proc-acoes .btn {
+    flex: 1 1 auto;
+  }
+
+  .com-faixa .proc-meta {
+    row-gap: 2px;
+  }
+
+  .proc-percurso {
+    --respiro-faixa: 12px;
+    margin: 0 -12px;
+  }
+
+  /* Rede de segurança: com muitos trechos, a faixa rola sozinha e não a página. O respiro em cima
+     e embaixo, desfeito pela margem negativa, deixa o recorte da rolagem fora do contorno de foco. */
+  .proc-percurso .faixa {
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-block: 4px;
+    margin-block: -4px;
+  }
+
+  .faixa:not(.faixa-fina) > .faixa-trecho {
+    min-width: 64px;
+  }
+
+  .faixa:not(.faixa-fina) {
+    --largura-restrito: 88px;
+  }
+
+  .faixa[data-muitos] .faixa-conta {
+    display: none;
+  }
+
+  /* Uma linha só, na ordem do HTML, que é a do Tab: "Como ler" e "Recolher" à esquerda e o
+     seletor na ponta direita. Onde não cabe (320px), o seletor desce inteiro para a linha de baixo.
+     No Mapa o "Recolher" volta a só ficar invisível: se saísse, a 320px o seletor subiria para a
+     linha de cima, de baixo do dedo. */
+  .controles-visao {
+    flex: none;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--e-1);
+    width: 100%;
+    padding: 0;
+  }
+
+  .controles-visao [data-escondido] {
+    display: inline-flex;
+  }
+
+  .controles-extra {
+    gap: 0;
+  }
+
+  .controles-extra .btn,
+  .controles-visao .visao {
+    padding: 0 var(--e-2);
+  }
+
+  /* Legenda e respiro menores para a primeira etapa do mapa chegar à dobra. A dica de clique sai:
+     no celular ela custaria uma linha, e a caixa já se lê como botão. */
+  .raias-legenda {
+    gap: var(--e-1) var(--e-3);
+    padding: var(--e-2) var(--e-3);
+    font-size: var(--fs-mini);
+  }
+
+  .raias-dica {
+    display: none;
+  }
+
+  .raia-celula {
+    padding-block: var(--e-3);
+  }
+
+  /* Editor no celular: o respiro lateral das seções vira largura para o título das etapas. */
+  .editor-secao {
+    padding-inline: var(--e-4);
+  }
+
+  /* Barra de salvar no celular: o aviso ocupa a linha de cima, os botões a de baixo. */
+  .editor-barra > div:first-child {
+    flex-basis: 100%;
+    font-size: var(--fs-meta);
+    line-height: 1.4;
+  }
+
+  .editor-barra .grupo-botoes {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .exec-instrucoes-cabeca {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+
+  .exec-instrucoes-previa {
+    order: 1;
+    flex-basis: 100%;
+    padding-left: 26px;
+  }
+}
+
+@media (pointer: coarse) {
+  /* Toque: alvos de 44px no editor e nos seletores, sem mudar nada no mouse. */
+  .bloco-alca {
+    width: 44px;
+    height: 44px;
+  }
+
+  .visao {
+    height: 44px;
+  }
+
+  .raia-trocar {
+    min-height: 44px;
+    padding-inline: var(--e-2);
+  }
+
+  .exec-sem-marcar .exec-item {
+    min-height: 44px;
+    align-items: center;
+  }
+
+  .filtro {
+    height: 40px;
+  }
+
+  .bloco-acoes {
+    gap: var(--e-2);
+  }
+
+  .bloco-titulo .input,
+  .galho-quando {
+    font-size: 16px;
+  }
+
+  .visoes.compacta .visao {
+    height: 44px;
+  }
+
+  .bloco-menu-lista button {
+    height: 44px;
+  }
+
+  /* Sem mouse não há "passar por cima": o "Inserir aqui" fica sempre à vista, com alvo de 44px. */
+  .inserir-aqui {
+    height: 44px;
+    pointer-events: auto;
+  }
+
+  .inserir-aqui-botao {
+    height: 44px;
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fluxo-no[data-destaque] > :is(.caixa, .grupo, .bifurcacao),
+  .raia-celula[data-destaque] li:first-child > .caixa,
+  .proc-caminho[data-destaque] .visoes {
+    animation: none;
+    outline-color: var(--azul-claro);
+  }
+
+  /* Com movimento reduzido, a regra geral de globals.css encurta as animações; a passagem fica com
+     um fade um pouco mais longo, para a troca de setor ainda se notar. */
+  .exec-cartao[data-passagem] {
+    animation-name: aparecer;
+    animation-duration: 160ms !important;
+  }
+
+  .det-troca[data-direcao] {
+    animation-name: aparecer;
+  }
+
+  .caixa:hover,
+  .caixa[data-compacta]:hover,
+  .cp:hover,
+  .setor-cartao:hover {
+    transform: none;
+  }
 }

@@ -11,8 +11,10 @@ export const MIMES_IMAGEM = ["image/png", "image/jpeg", "image/webp", "image/gif
 
 const PREFIXO = "/api/imagens/";
 
-// Texto provisório no lugar do print enquanto ele sobe; o editor não deixa salvar com ele.
+// Textos provisórios no lugar do print enquanto ele sobe e quando o envio falha; o editor não
+// deixa salvar com nenhum dos dois.
 export const MARCADOR_ENVIO = "(enviando print ";
+export const MARCADOR_FALHA = "(print não enviado ";
 
 export const urlImagem = (chave: string) => `${PREFIXO}${chave}`;
 
@@ -29,8 +31,6 @@ export function chavesCitadas(textos: string[]): string[] {
   }
   return [...chaves];
 }
-
-export const contarPrints = (texto: string) => chavesCitadas([texto]).length;
 
 // O tipo vem dos primeiros bytes do arquivo, não do que o navegador declarou no envio.
 export function tipoDaImagem(b: Uint8Array): string | null {

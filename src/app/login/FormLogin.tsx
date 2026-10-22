@@ -14,7 +14,7 @@ export function FormLogin({ para }: { para: string }) {
           <b>Entrar</b>
         </h2>
         <span className="marcador" />
-        <p className="apoio" style={{ marginTop: 14 }}>
+        <p className="apoio">
           Use o e-mail e a senha que o administrador cadastrou para você.
         </p>
       </div>
@@ -32,7 +32,7 @@ export function FormLogin({ para }: { para: string }) {
           <Icone nome="alerta" /> {estado.erro}
         </div>
       )}
-      <button className="btn btn-primario" style={{ height: 46 }} disabled={enviando}>
+      <button className="btn btn-primario" disabled={enviando}>
         {enviando ? "Entrando…" : "Entrar"} <Icone nome="seta-direita" />
       </button>
       <p className="suave">Esqueceu a senha? Fale com o administrador da Central para gerar uma nova.</p>

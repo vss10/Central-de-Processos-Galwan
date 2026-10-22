@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Icone } from "./Icone";
 import { useCamada } from "./useCamada";
 
@@ -20,7 +21,8 @@ export function Modal({
   const ref = useRef<HTMLDivElement>(null);
   useCamada(ref, aoFechar);
 
-  return (
+  // No body, longe de qualquer ancestral com transform ou contain, que passaria a cortar o fundo fixo.
+  return createPortal(
     <div className="modal-fundo" onMouseDown={(e) => e.target === e.currentTarget && aoFechar()}>
       <div ref={ref} className={`modal${largo ? " largo" : ""}`} role="dialog" aria-modal="true" aria-label={titulo} tabIndex={-1}>
         <div className="modal-cabeca">
@@ -32,6 +34,7 @@ export function Modal({
         <div className="modal-corpo">{children}</div>
         {rodape && <div className="modal-pe">{rodape}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

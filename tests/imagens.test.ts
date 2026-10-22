@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chaveDaUrl, chavesCitadas, contarPrints, tipoDaImagem, urlImagem } from "@/lib/imagens";
+import { chaveDaUrl, chavesCitadas, tipoDaImagem, urlImagem } from "@/lib/imagens";
 import { previaTexto } from "@/lib/texto";
 
 const A = "a".repeat(32);
@@ -9,7 +9,7 @@ describe("referências de print no texto", () => {
   it("acha cada print citado uma vez, em qualquer campo", () => {
     const textos = [`1. Clique em Salvar\n![Botão Salvar](${urlImagem(A)})`, `![](${urlImagem(B)}) e de novo ![x](${urlImagem(A)})`];
     expect(chavesCitadas(textos).sort()).toEqual([A, B]);
-    expect(contarPrints(textos[1])).toBe(2);
+    expect(chavesCitadas([textos[1]])).toHaveLength(2);
   });
 
   it("ignora imagens de outros endereços e chaves malformadas", () => {
@@ -18,8 +18,9 @@ describe("referências de print no texto", () => {
     expect(chaveDaUrl(urlImagem(A))).toBe(A);
   });
 
-  it("a prévia dos cartões não mostra a sintaxe do print", () => {
-    expect(previaTexto(`Clique em Anexar:\n![Botão](${urlImagem(A)})\nDepois salve.`)).toBe("Clique em Anexar: · Depois salve.");
+  it("a prévia dos cartões troca o print por '(ver print)', colado ao texto que o anuncia", () => {
+    expect(previaTexto(`Clique em Anexar:\n![Botão](${urlImagem(A)})\nDepois salve.`)).toBe("Clique em Anexar (ver print) · Depois salve.");
+    expect(previaTexto(`Telas:\n\n![](${urlImagem(A)})\n![](${urlImagem(B)})`)).toBe("Telas (ver print)");
   });
 });
 
