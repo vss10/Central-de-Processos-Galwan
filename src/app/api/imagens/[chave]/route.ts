@@ -10,6 +10,7 @@ const naoEncontrado = () => NextResponse.json({ erro: "Imagem não encontrada." 
 export async function GET(_req: Request, { params }: { params: Promise<{ chave: string }> }) {
   const u = await getUsuarioAtual();
   if (!u) return NextResponse.json({ erro: "Sessão expirada." }, { status: 401 });
+  if (u.trocarSenha) return NextResponse.json({ erro: "Troque a senha provisória no seu perfil antes de continuar." }, { status: 403 });
 
   const { chave } = await params;
   if (!CHAVE_ARQUIVO.test(chave)) return naoEncontrado();
@@ -30,7 +31,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ chave: 
   const tipo = tipoDaImagem(conteudo);
   if (!tipo) return naoEncontrado();
 
-  return new NextResponse(new Uint8Array(conteudo), {
+  // Sem copiar: o Buffer já é um Uint8Array sobre a mesma memória.
+  return new NextResponse(new Uint8Array(conteudo.buffer, conteudo.byteOffset, conteudo.byteLength), {
     headers: {
       "Content-Type": tipo,
       "Content-Length": String(conteudo.length),

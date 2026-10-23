@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, type DragEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { tamanhoArquivo } from "@/lib/formatos";
 import { Icone } from "./Icone";
 
@@ -14,6 +14,12 @@ export function ImportarProcesso() {
   const [enviando, setEnviando] = useState(false);
   const [arrastando, setArrastando] = useState(false);
   const caixaErros = useRef<HTMLDivElement>(null);
+
+  // O foco vai para a lista assim que ela aparece: o leitor de tela lê os problemas, e quem usa
+  // teclado segue dali.
+  useEffect(() => {
+    if (erros.length) caixaErros.current?.focus();
+  }, [erros]);
 
   function escolher(f: File | null) {
     setArquivo(f);
@@ -30,8 +36,6 @@ export function ImportarProcesso() {
   function mostrarErros(lista: string[]) {
     setErros(lista);
     setEnviando(false);
-    // O foco vai para a lista: o leitor de tela lê os problemas, e quem usa teclado segue dali.
-    requestAnimationFrame(() => caixaErros.current?.focus());
   }
 
   async function enviar(e: FormEvent) {
@@ -88,7 +92,7 @@ export function ImportarProcesso() {
           )}
         </span>
         <span id="zona-arquivo-ajuda" className="suave">
-          {arquivo ? "Para trocar, escolha outro arquivo." : ".zip com o processo.json e os arquivos, ou só o processo.json. Até 100 MB."}
+          {arquivo ? "Para trocar, escolha outro arquivo." : ".zip com o processo.json e os arquivos, ou só o processo.json. Até 50 MB."}
         </span>
       </label>
 

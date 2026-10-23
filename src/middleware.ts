@@ -5,6 +5,8 @@ import { COOKIE_SESSAO, lerSessao } from "@/lib/sessao-token";
 // (pessoa ativa, versão da sessão, permissões) acontece no servidor a cada página.
 export async function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
+  // O healthcheck do container responde sem login e não diz nada além de "ok".
+  if (pathname === "/api/saude") return NextResponse.next();
   const sessao = await lerSessao(req.cookies.get(COOKIE_SESSAO)?.value);
   const naLogin = pathname === "/login";
 
@@ -20,6 +22,9 @@ export async function middleware(req: NextRequest) {
   return NextResponse.next({ request: { headers } });
 }
 
+// Os envios de arquivo (api/upload e api/importar) ficam de fora: com middleware, o Next copia o
+// corpo inteiro para a memória antes de qualquer checagem, e um envio grande sem login bastaria
+// para derrubar a Central. As duas rotas conferem a sessão antes de ler o arquivo.
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.png|marca/).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.png|marca/|api/upload|api/importar).*)"],
 };

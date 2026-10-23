@@ -24,10 +24,20 @@ export function chaveDaUrl(src: unknown): string | null {
   return m ? m[1] : null;
 }
 
+// O editor não limita a legenda; este teto só existe para a busca ter custo previsível.
+const LEGENDA_MAXIMA = 2000;
+
+// Procura primeiro o endereço do print, que começa num ponto fixo (a busca anda sempre para a
+// frente), e depois confere o "![legenda]" logo antes. Uma regex que começasse pelo "![" voltaria
+// ao começo a cada "![" sem fechar, e um texto com milhares deles travava o salvar.
 export function chavesCitadas(textos: string[]): string[] {
   const chaves = new Set<string>();
   for (const texto of textos) {
-    for (const m of texto.matchAll(/!\[[^\]]*\]\(\/api\/imagens\/([a-f0-9]{32})\)/g)) chaves.add(m[1]);
+    for (const m of texto.matchAll(/\]\(\/api\/imagens\/([a-f0-9]{32})\)/g)) {
+      const antes = texto.slice(Math.max(0, m.index - LEGENDA_MAXIMA - 2), m.index);
+      const abre = antes.lastIndexOf("![");
+      if (abre >= 0 && !antes.slice(abre + 2).includes("]")) chaves.add(m[1]);
+    }
   }
   return [...chaves];
 }

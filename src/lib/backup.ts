@@ -2,15 +2,19 @@
 //
 // - Banco (SQLite): cópia consistente com VACUUM INTO, segura com o sistema em uso.
 //   Com Postgres, use o pg_dump do servidor de banco — aqui só os anexos são copiados.
-// - Anexos: os arquivos nunca são reescritos (cada envio ganha um nome novo), então o que já
-//   estava no backup anterior entra como link físico, sem ocupar espaço de novo.
+// - Anexos: só os que algum processo usa (arquivo enviado e descartado não precisa de backup).
+//   Os arquivos nunca são reescritos (cada envio ganha um nome novo), então o que já estava no
+//   backup anterior entra como link físico, sem ocupar espaço de novo.
+// - O backup é montado numa pasta provisória e só ganha o nome final quando termina: um backup
+//   que falhou no meio não conta como "o último" nem empurra os bons para fora da rotação.
 // - Mantém os BACKUP_MANTER mais recentes (padrão 14) e apaga os mais antigos.
-import { copyFile, link, mkdir, readdir, rm, stat } from "node:fs/promises";
+import { copyFile, link, mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { db } from "./db";
 import { CHAVE_ARQUIVO, pastaArquivos } from "./armazenamento";
 
 const PREFIXO = "backup-";
+const PROVISORIO = ".em-andamento-";
 
 export const pastaBackups = () => path.resolve(process.cwd(), process.env.BACKUP_DIR ?? "./backups");
 const manter = () => Math.max(1, Number.parseInt(process.env.BACKUP_MANTER ?? "14", 10) || 14);
@@ -33,19 +37,29 @@ export async function horaDoUltimoBackup() {
 
 export async function fazerBackup() {
   const raiz = pastaBackups();
+  await mkdir(raiz, { recursive: true });
+  // Sobra de um backup que parou no meio (servidor reiniciado, disco cheio).
+  for (const nome of await readdir(raiz)) {
+    if (nome.startsWith(PROVISORIO)) await rm(path.join(raiz, nome), { recursive: true, force: true });
+  }
+
   const anterior = (await listarBackups()).at(-1);
-  const destino = path.join(raiz, `${PREFIXO}${carimbo()}`);
-  const destinoArquivos = path.join(destino, "uploads");
+  const nomeFinal = `${PREFIXO}${carimbo()}`;
+  const provisorio = path.join(raiz, `${PROVISORIO}${nomeFinal}`);
+  const destinoArquivos = path.join(provisorio, "uploads");
   await mkdir(destinoArquivos, { recursive: true });
 
   let banco: string | null = null;
   if ((process.env.DATABASE_URL ?? "").startsWith("file:")) {
-    banco = path.join(destino, "central.db");
+    banco = path.join(provisorio, "central.db");
     await db.$executeRawUnsafe(`VACUUM INTO '${banco.replace(/'/g, "''")}'`);
   }
 
+  const usados = new Set(
+    (await db.anexo.findMany({ where: { arquivo: { not: null } }, select: { arquivo: true }, distinct: ["arquivo"] })).map((a) => a.arquivo!),
+  );
   const origem = pastaArquivos();
-  const nomes = (await readdir(origem).catch(() => [] as string[])).filter((n) => CHAVE_ARQUIVO.test(n));
+  const nomes = (await readdir(origem).catch(() => [] as string[])).filter((n) => CHAVE_ARQUIVO.test(n) && usados.has(n));
   let copiados = 0;
   let reaproveitados = 0;
   for (const nome of nomes) {
@@ -58,6 +72,10 @@ export async function fazerBackup() {
     await copyFile(path.join(origem, nome), alvo);
     copiados++;
   }
+
+  const destino = path.join(raiz, nomeFinal);
+  await rename(provisorio, destino);
+  if (banco) banco = path.join(destino, "central.db");
 
   const todos = await listarBackups();
   const removidos = todos.slice(0, Math.max(0, todos.length - manter()));

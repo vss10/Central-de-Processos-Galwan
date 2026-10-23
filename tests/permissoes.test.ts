@@ -30,6 +30,10 @@ describe("quem edita um processo", () => {
   it("gestor de outro setor não edita, mesmo compartilhado", () =>
     expect(podeEditar(pessoa("GESTOR", FIN), processo({ compartilhamentos: [{ setorId: FIN }] }))).toBe(false));
   it("administrador edita", () => expect(podeEditar(pessoa("ADMIN", FIN), processo())).toBe(true));
+  it("o responsável que mudou de setor não edita o que não vê mais", () =>
+    expect(podeEditar(pessoa("MEMBRO", FIN, "dono"), processo())).toBe(false));
+  it("o responsável de outro setor edita se o processo foi compartilhado com o setor dele", () =>
+    expect(podeEditar(pessoa("MEMBRO", FIN, "dono"), processo({ compartilhamentos: [{ setorId: FIN }] }))).toBe(true));
 });
 
 describe("filtro de consulta", () => {

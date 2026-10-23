@@ -13,7 +13,6 @@ export default async function PaginaExecutar({
   searchParams: Promise<{ etapa?: string }>;
 }) {
   const u = await exigirUsuario();
-  if (u.trocarSenha) redirect("/perfil?primeiro=1");
   const { id } = await params;
   const { etapa } = await searchParams;
   const dados = await carregarProcesso(u, id);

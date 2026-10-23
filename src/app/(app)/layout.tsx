@@ -6,7 +6,8 @@ import { filtroVisiveis } from "@/lib/permissoes";
 import { Shell } from "@/components/Shell";
 
 export default async function LayoutApp({ children }: { children: React.ReactNode }) {
-  const u = await exigirUsuario();
+  // O perfil abre com a senha provisória (é lá que ela se troca); as outras páginas, não.
+  const u = await exigirUsuario({ senhaProvisoria: true });
   const caminho = (await headers()).get("x-caminho") ?? "";
   if (u.trocarSenha && !caminho.startsWith("/perfil")) redirect("/perfil?primeiro=1");
 

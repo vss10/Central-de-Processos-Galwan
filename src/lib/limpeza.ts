@@ -29,6 +29,16 @@ export async function limparArquivosOrfaos(carenciaMs = CARENCIA_MS) {
     uploads.forEach((u) => emUso.add(u.chave));
   }
 
+  // Banco sem nenhum anexo e pasta com arquivos: o mais provável é o app ter subido com o banco
+  // errado (restauração trocada, migração apontando para outro arquivo). Apagar agora levaria
+  // todos os anexos; melhor não apagar nada e avisar.
+  const anexosNoBanco = await db.anexo.count({ where: { arquivo: { not: null } } });
+  if (anexosNoBanco === 0 && nomes.length > emUso.size) {
+    console.error(`[manutenção] O banco não tem nenhum anexo, mas a pasta tem ${nomes.length} arquivo(s). Nada foi apagado: confira se o banco certo está em uso.`);
+    const tentativasApagadas = await apagarTentativasVencidas();
+    return { uploadsVencidos, arquivosApagados: 0, bytesLiberados: 0, tentativasApagadas };
+  }
+
   let arquivosApagados = 0;
   let bytesLiberados = 0;
   for (const nome of nomes) {

@@ -16,6 +16,7 @@ export default async function PaginaEditar({ params }: { params: Promise<{ id: s
   const p = await db.processo.findUnique({
     where: { id },
     include: {
+      compartilhamentos: { select: { setorId: true } },
       versoes: {
         orderBy: { numero: "desc" },
         take: 1,

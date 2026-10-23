@@ -9,6 +9,7 @@ import { textoInstrucoes } from "@/lib/importacao/instrucoes";
 export async function GET() {
   const u = await getUsuarioAtual();
   if (!u) return NextResponse.json({ erro: "Sessão expirada." }, { status: 401 });
+  if (u.trocarSenha) return NextResponse.json({ erro: "Troque a senha provisória no seu perfil antes de continuar." }, { status: 403 });
 
   const [setores, processos] = await Promise.all([
     listarSetores(),

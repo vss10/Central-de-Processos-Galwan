@@ -1,0 +1,15 @@
+# Fora da imagem: segredos, dados e o que é refeito no build.
+.env
+.env.*
+!.env.example
+.git
+node_modules
+.next
+storage
+backups
+prisma/*.db
+prisma/*.db-journal
+*.CSV
+*.csv
+*.tsbuildinfo
+tests/fixtures

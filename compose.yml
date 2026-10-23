@@ -1,0 +1,88 @@
+# Produção da Central de Processos na VPS da Galwan (ver deploy/RUNBOOK.md). Sobe de dentro do
+# clone, /srv/central/prod, com `docker compose up -d`; o `.env` dessa pasta traz os segredos,
+# a porta local (`APP_PORT`) e a versão da imagem (`IMAGE_TAG`).
+#
+# A única porta publicada é a do app, e só em 127.0.0.1: quem fala com a internet é o Apache do
+# cPanel, que encaminha para ela (deploy/apache/). A VPS não tem firewall, então uma porta sem o
+# prefixo 127.0.0.1 ficaria aberta na internet; há teste disso (tests/deploy.test.ts).
+#
+# Banco (SQLite), anexos e backups locais moram juntos no volume `dados`.
+name: central-prod
+
+services:
+  app:
+    build:
+      context: .
+      target: producao
+    image: central-processos:${IMAGE_TAG:-local}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: file:/data/central.db
+      STORAGE_DIR: /data/uploads
+      BACKUP_DIR: /data/backups
+      TZ: America/Sao_Paulo
+    volumes:
+      - dados:/data
+    # Endurecimento, como no app do CRM: sem escalar privilégio, sem capabilities, sistema de
+    # arquivos só leitura. Os caches do Next (inclusive o das rotas estáticas, como o ícone) e
+    # o /tmp ficam em memória.
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+      - /app/.next/cache:size=64m
+      - /app/.next/server/route-cache:size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # Teto de recursos: a VPS é a do CRM, que é crítico. A Central usa uns 150 MB parada e
+    # passa de 500 MB só ao conferir uma importação grande; com o teto, nem um defeito nela
+    # tira mais de 1 dos 4 processadores e 1 GB de memória do CRM. Sem swap, para não disputar
+    # o da máquina.
+    cpus: 1.0
+    mem_limit: 1g
+    memswap_limit: 1g
+    pids_limit: 200
+    ports:
+      - "127.0.0.1:${APP_PORT:-8002}:3000"
+    healthcheck:
+      # Sem curl na imagem slim; o Node já está lá.
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/saude').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    # A VPS divide o disco com o cPanel: log sem limite enche o disco.
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  # Migração do banco: ato de deploy, feito a mão e olhando o resultado. Não sobe com o `up`
+  # (perfil `manual`) e não tem rede.
+  migrar:
+    build:
+      context: .
+      target: migrar
+    image: central-processos-migrar:${IMAGE_TAG:-local}
+    profiles:
+      - manual
+    user: "10001:10001"
+    environment:
+      DATABASE_URL: file:/data/central.db
+    volumes:
+      - dados:/data
+    network_mode: none
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  dados: {}

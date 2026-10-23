@@ -3,7 +3,9 @@
 // Ver um processo:   administrador, qualquer pessoa do setor dono, setores com quem ele foi
 //                    compartilhado, ou todos quando ele é público.
 // Editar / registrar nova versão / mudar acesso:
-//                    administrador, o responsável pelo processo ou o gestor do setor dono.
+//                    administrador, o responsável pelo processo ou o gestor do setor dono —
+//                    e, fora o administrador, só quem também pode ver. O responsável que muda de
+//                    setor deixa de editar um processo que não vê mais.
 
 import type { Prisma } from "@prisma/client";
 
@@ -15,7 +17,7 @@ type ProcessoAcesso = {
   compartilhamentos: { setorId: string }[];
 };
 
-type ProcessoEdicao = { setorId: string; responsavelId: string };
+type ProcessoEdicao = ProcessoAcesso & { responsavelId: string };
 
 export const ehAdmin = (u: QuemAcessa) => u.papel === "ADMIN";
 
@@ -29,7 +31,8 @@ export function podeVer(u: QuemAcessa, p: ProcessoAcesso) {
 }
 
 export function podeEditar(u: QuemAcessa, p: ProcessoEdicao) {
-  return ehAdmin(u) || p.responsavelId === u.id || (u.papel === "GESTOR" && p.setorId === u.setorId);
+  if (ehAdmin(u)) return true;
+  return podeVer(u, p) && (p.responsavelId === u.id || (u.papel === "GESTOR" && p.setorId === u.setorId));
 }
 
 // Filtro equivalente a `podeVer` para consultas no banco.

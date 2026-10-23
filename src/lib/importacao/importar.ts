@@ -5,7 +5,7 @@
 // salvar, a limpeza automática apaga tudo depois de 24 horas.
 import type { ZodErrorMap } from "zod";
 import { db } from "../db";
-import { CHAVE_ARQUIVO, TAMANHO_MAXIMO, guardarArquivo, lerArquivo } from "../armazenamento";
+import { CHAVE_ARQUIVO, SemEspaco, TAMANHO_MAXIMO, conferirEspaco, guardarArquivo, lerArquivo } from "../armazenamento";
 import { TAMANHO_MAXIMO_IMAGEM, tipoDaImagem, urlImagem } from "../imagens";
 import { podeVer, type QuemAcessa } from "../permissoes";
 import type { AnexoEntrada, EtapaEntrada } from "../tipos";
@@ -21,9 +21,13 @@ import {
   type TarefaArquivo,
 } from "./formato";
 
-export const TAMANHO_MAXIMO_PACOTE = 100 * 1024 * 1024;
+export const TAMANHO_MAXIMO_PACOTE = 50 * 1024 * 1024;
 export const MIME_RASCUNHO = "application/x-central-rascunho+json";
-const LIMITES_ZIP = { arquivos: 300, total: 200 * 1024 * 1024, porArquivo: TAMANHO_MAXIMO };
+// O que fica na memória ao conferir: o .zip, os arquivos descompactados e o processo.json. Os
+// tetos mantêm uma importação grande bem dentro do 1 GB do container.
+const LIMITES_ZIP = { arquivos: 300, total: 100 * 1024 * 1024, porArquivo: TAMANHO_MAXIMO };
+const MAX_JSON = 5 * 1024 * 1024;
+const MAX_CAMPOS = 20000;
 const MAX_PROBLEMAS = 15;
 // Os mesmos tetos do salvar: acima deles o editor abriria um rascunho que não pode ser salvo.
 const MAX_ETAPAS = 300;
@@ -60,7 +64,7 @@ export type Importacao = { origem: string; avisos: string[]; rascunho: Rascunho 
 const ASSINATURA_ZIP = [Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from([0x50, 0x4b, 0x05, 0x06])];
 
 export function abrirPacote(dados: Buffer): Pacote {
-  if (dados.length > TAMANHO_MAXIMO_PACOTE) throw new ErroImportacao(["O arquivo passa do limite de 100 MB."]);
+  if (dados.length > TAMANHO_MAXIMO_PACOTE) throw new ErroImportacao([`O arquivo passa do limite de ${TAMANHO_MAXIMO_PACOTE / 1024 / 1024} MB.`]);
   if (!ASSINATURA_ZIP.some((a) => dados.subarray(0, 4).equals(a))) {
     return { json: lerJson(dados, "O arquivo"), arquivos: new Map() };
   }
@@ -91,14 +95,36 @@ export function abrirPacote(dados: Buffer): Pacote {
 }
 
 function lerJson(dados: Buffer, nome: string): unknown {
+  if (dados.length > MAX_JSON) {
+    throw new ErroImportacao([`${nome} passa de 5 MB. Um processo cabe em bem menos: os arquivos vão na pasta arquivos/, não dentro do texto.`]);
+  }
   const texto = dados.toString("utf8").replace(/^﻿/, "");
   if (!texto.trimStart().startsWith("{")) {
     throw new ErroImportacao([`${nome} não é um processo.json nem um .zip. Envie o .zip gerado pelo Claude ou o processo.json.`]);
   }
+  let json: unknown;
   try {
-    return JSON.parse(texto);
+    json = JSON.parse(texto);
   } catch (erro) {
     throw new ErroImportacao([`${nome} tem um erro de JSON (${(erro as Error).message}). Peça ao Claude para gerar o arquivo de novo.`]);
+  }
+  conferirTamanho(json, nome);
+  return json;
+}
+
+// Antes do esquema: um processo.json com um milhão de itens vazios faria o zod gerar um milhão de
+// erros e estourar a memória. Um processo de verdade tem poucos milhares de campos.
+function conferirTamanho(json: unknown, nome: string) {
+  let campos = 0;
+  const pilha: unknown[] = [json];
+  while (pilha.length) {
+    const v = pilha.pop();
+    const filhos = Array.isArray(v) ? v : v && typeof v === "object" ? Object.values(v) : [];
+    campos += filhos.length;
+    if (campos > MAX_CAMPOS) {
+      throw new ErroImportacao([`${nome} tem mais de ${MAX_CAMPOS.toLocaleString("pt-BR")} campos. Um processo cabe em bem menos: peça ao Claude para gerar o arquivo de novo.`]);
+    }
+    for (const f of filhos) pilha.push(f);
   }
 }
 
@@ -133,7 +159,9 @@ const mapaErros: ZodErrorMap = (issue, ctx) => {
 
 const comLetraMaiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
-const IMAGEM_NO_TEXTO = /!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+["'][^"']*["'])?\s*\)/g;
+// Quantificadores limitados e sem "(" no endereço: sem isso, um texto com milhares de "![" ou
+// "![](" sem fechar faria a busca voltar ao começo a cada um (tempo quadrático), travando a Central.
+const IMAGEM_NO_TEXTO = /!\[([^\]\n]{0,300})\]\(\s*<?([^()\s<>]{1,60000})>?(?:\s+["'][^"'\n]{0,300}["'])?\s*\)/g;
 
 const EXTENSOES: Record<string, string> = {
   pdf: "application/pdf",
@@ -163,11 +191,13 @@ type Arquivo = { nome: string; conteudo: Buffer; mime: string };
 export async function montarRascunho(u: QuemAcessa, pacote: Pacote, origem: string): Promise<Importacao> {
   const lido = esquemaArquivo.safeParse(pacote.json, { errorMap: mapaErros });
   if (!lido.success) {
-    const problemas = lido.error.issues.map((i) => {
+    const { issues } = lido.error;
+    const problemas = issues.slice(0, MAX_PROBLEMAS).map((i) => {
       const onde = ondeEsta(i.path);
       return onde ? `${onde}: ${i.message}.` : `${comLetraMaiuscula(i.message)}.`;
     });
-    throw new ErroImportacao(limitar(problemas));
+    if (issues.length > MAX_PROBLEMAS) problemas.push(`E mais ${issues.length - MAX_PROBLEMAS} problema(s) parecidos.`);
+    throw new ErroImportacao(problemas);
   }
   const p: ArquivoImportacao = lido.data;
   const problemas: string[] = [];
@@ -215,8 +245,8 @@ export async function montarRascunho(u: QuemAcessa, pacote: Pacote, origem: stri
   const subPorCodigo = new Map(encontrados.map((s) => [s.codigo.toUpperCase(), s]));
   const subDe = (s: SubprocessoArquivo, onde: string) => {
     const sub = subPorCodigo.get(s.codigo.toUpperCase());
-    if (!sub) problemas.push(`${onde}: não existe processo com o código "${s.codigo}" na Central.`);
-    else if (!podeVer(u, sub)) problemas.push(`${onde}: você não tem acesso ao processo ${sub.codigo}, então ele não pode ser encaixado.`);
+    // Mesma mensagem para inexistente e sem acesso: a importação não serve para descobrir que códigos existem.
+    if (!sub || !podeVer(u, sub)) problemas.push(`${onde}: não há processo com o código "${s.codigo}" que você possa encaixar.`);
     else if (sub.arquivado) problemas.push(`${onde}: o processo ${sub.codigo} está arquivado e não pode ser encaixado.`);
     return sub ?? null;
   };
@@ -337,7 +367,18 @@ export async function montarRascunho(u: QuemAcessa, pacote: Pacote, origem: stri
     );
   }
 
-  // Tudo conferido: grava os arquivos e monta o rascunho.
+  // Tudo conferido. Antes de gravar, a cota da pessoa e o espaço em disco.
+  const aGravar = new Map<string, number>();
+  for (const [src, a] of prints) aGravar.set(src.startsWith("data:") ? src : `arquivo:${a.nome}`, a.conteudo.length);
+  for (const a of anexosConferidos.values()) if (a) aGravar.set(`arquivo:${a.nome}`, a.conteudo.length);
+  try {
+    await conferirEspaco([...aGravar.values()].reduce((soma, n) => soma + n, 0), u.id);
+  } catch (erro) {
+    if (erro instanceof SemEspaco) throw new ErroImportacao([erro.message]);
+    throw erro;
+  }
+
+  // Grava os arquivos e monta o rascunho.
   const gravados = new Map<string, { chave: string; nome: string; mime: string; tamanho: number }>();
   const gravar = async (id: string, a: Arquivo) => {
     const ja = gravados.get(id);

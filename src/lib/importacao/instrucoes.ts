@@ -92,7 +92,7 @@ ${CERCA}
 
 - Se o processo não tiver nenhum arquivo, entregue só o \`processo.json\`.
 - O \`processo.json\` fica na raiz do .zip (ou dentro de uma única pasta).
-- Limites: .zip de até 100 MB, até 300 arquivos, cada arquivo de até 50 MB e cada imagem de até 10 MB.
+- Limites: .zip de até 50 MB, até 300 arquivos, 100 MB descompactado no total, cada arquivo de até 50 MB, cada imagem de até 10 MB e o processo.json de até 5 MB.
 
 ## Antes de montar
 
@@ -188,7 +188,7 @@ Todo anexo tem \`arquivo\` ou \`url\`.
 ## Prints
 
 - Cite o print no texto com Markdown de imagem: \`![Onde preencher o centro de custo](arquivos/print-planilha.png)\`. Ele aparece como imagem, no lugar exato.
-- A legenda diz o que olhar na imagem.
+- A legenda diz o que olhar na imagem, em poucas palavras (até 300 caracteres).
 - Formatos: PNG, JPEG, WebP ou GIF, até 10 MB.
 - Sem .zip, uma imagem pequena pode ir embutida: \`![legenda](data:image/png;base64,...)\`.
 - Não use endereço de imagem da internet: ele vira um link e a imagem não aparece.

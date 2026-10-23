@@ -6,7 +6,7 @@ import { FormSenha } from "./FormSenha";
 export const metadata = { title: "Meu perfil" };
 
 export default async function PaginaPerfil({ searchParams }: { searchParams: Promise<{ primeiro?: string }> }) {
-  const u = await exigirUsuario();
+  const u = await exigirUsuario({ senhaProvisoria: true });
   const { primeiro } = await searchParams;
 
   return (

@@ -1,0 +1,24 @@
+# Central de Processos, no boot da VPS. A borda é o Apache do cPanel, que já sobe com a máquina.
+#
+# Instalar:
+#   cp /srv/central/prod/deploy/systemd/central-prod.service /etc/systemd/system/
+#   systemctl daemon-reload && systemctl enable central-prod
+#
+# Não roda migração: `docker compose run --rm migrar` é ato de deploy, feito a mão e olhando o
+# resultado (ver deploy/RUNBOOK.md), nunca num reboot de madrugada.
+[Unit]
+Description=Central de Processos Galwan - producao
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/srv/central/prod
+ExecStart=/usr/bin/docker compose up -d --remove-orphans
+ExecStop=/usr/bin/docker compose down
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target

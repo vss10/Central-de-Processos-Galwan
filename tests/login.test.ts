@@ -1,22 +1,32 @@
 import { describe, expect, it } from "vitest";
-import { JANELA_MS, bloqueado, proximoRegistro } from "@/lib/limite-login";
+import { LIMITES, chaveDoIp, chavesDoLogin } from "@/lib/limite-login";
 import { destinoSeguro } from "@/lib/redirecionamento";
 
-describe("limite de tentativas", () => {
-  const agora = Date.UTC(2026, 9, 16, 12);
-  const registro = (tentativas: number, haMs: number) => ({ tentativas, desde: new Date(agora - haMs) });
-
-  it("libera abaixo do limite", () => expect(bloqueado(registro(5, 1000), 6, agora)).toBe(false));
-  it("bloqueia ao atingir o limite dentro da janela", () => expect(bloqueado(registro(6, 1000), 6, agora)).toBe(true));
-  it("libera depois que a janela passa", () => expect(bloqueado(registro(50, JANELA_MS), 6, agora)).toBe(false));
-  it("sem registro, libera", () => expect(bloqueado(null, 6, agora)).toBe(false));
-
-  it("conta dentro da janela, mantendo o início", () => {
-    const r = registro(2, 1000);
-    expect(proximoRegistro(r, agora)).toEqual({ tentativas: 3, desde: r.desde });
+describe("chaves do limite de tentativas", () => {
+  it("IPv4, inclusive escrito como IPv6, conta pelo endereço", () => {
+    expect(chaveDoIp("200.1.2.3")).toBe("200.1.2.3");
+    expect(chaveDoIp("::ffff:200.1.2.3")).toBe("200.1.2.3");
   });
-  it("recomeça a contagem com a janela vencida", () =>
-    expect(proximoRegistro(registro(9, JANELA_MS + 1), agora)).toEqual({ tentativas: 1, desde: new Date(agora) }));
+
+  it("IPv6 conta pelo bloco /64, escrito por extenso ou abreviado", () => {
+    expect(chaveDoIp("2804:14c:5b:1234:aaaa:bbbb:cccc:dddd")).toBe("2804:14c:5b:1234::/64");
+    expect(chaveDoIp("2804:14c:5b:1234::1")).toBe("2804:14c:5b:1234::/64");
+    expect(chaveDoIp("2804:14c::1")).toBe("2804:14c:0:0::/64");
+    expect(chaveDoIp("fe80::1%eth0")).toBe("fe80:0:0:0::/64");
+  });
+
+  it("um login conta no e-mail com o IP, no e-mail e no IP", () =>
+    expect(chavesDoLogin("ana@galwan.com.br", "2804:14c:5b:1234::9")).toEqual([
+      { chave: "conta-ip:ana@galwan.com.br|2804:14c:5b:1234::/64", limite: LIMITES.contaNoIp },
+      { chave: "conta:ana@galwan.com.br", limite: LIMITES.conta },
+      { chave: "ip:2804:14c:5b:1234::/64", limite: LIMITES.ip },
+    ]));
+
+  it("sem IP, o limite do e-mail com o IP continua valendo", () =>
+    expect(chavesDoLogin("ana@galwan.com.br", null).map((c) => c.chave)).toEqual([
+      "conta-ip:ana@galwan.com.br|sem-ip",
+      "conta:ana@galwan.com.br",
+    ]));
 });
 
 describe("destino depois do login", () => {

@@ -127,6 +127,18 @@ describe("leitura do .zip", () => {
     expect(() => abrirPacote(Buffer.from("%PDF-1.7"))).toThrow(/não é um processo.json nem um .zip/);
     expect(() => abrirPacote(Buffer.from('{"titulo": '))).toThrow(/erro de JSON/);
   });
+
+  it("recusa, antes de conferir o conteúdo, um processo.json grande demais ou com campos demais", async () => {
+    const { abrirPacote } = await import("@/lib/importacao/importar");
+    // Um milhão de etapas vazias cabe em 3 MB e, sem este teto, gerava um milhão de erros no esquema.
+    const milEtapas = Buffer.from(`{"titulo":"x","etapas":[${Array(1_000_000).fill("{}").join(",")}]}`);
+    const inicio = performance.now();
+    expect(() => abrirPacote(milEtapas)).toThrow(/mais de 20\.000 campos/);
+    expect(performance.now() - inicio).toBeLessThan(2000);
+    expect(() => abrirPacote(Buffer.from(`{"titulo":"${"x".repeat(6 * 1024 * 1024)}"}`))).toThrow(/passa de 5 MB/);
+    const zipGrande = montarZip([{ nome: "processo.json", conteudo: `{"titulo":"${"x".repeat(6 * 1024 * 1024)}"}` }]);
+    expect(() => abrirPacote(zipGrande)).toThrow(/processo.json passa de 5 MB/);
+  });
 });
 
 type Modulos = {
@@ -306,7 +318,7 @@ describe("importação até o salvar", () => {
       expect.arrayContaining([
         expect.stringMatching(/^Etapa 1 \("Solicitar o material"\): o setor "Diretoria" não existe na Central\. Use a sigla de um destes: SUP \(Suprimentos\)/),
         expect.stringMatching(/^Etapa 1 \("Solicitar o material"\), anexo 1: o anexo "Planilha de itens" aponta para "arquivos\/nao-existe.xlsx"/),
-        expect.stringMatching(/^Etapa 2, caminho 1 \("Passa"\), etapa 1: não existe processo com o código "FIN-999"/),
+        expect.stringMatching(/^Etapa 2, caminho 1 \("Passa"\), etapa 1: não há processo com o código "FIN-999" que você possa encaixar/),
         expect.stringMatching(/^Instruções gerais: "arquivos\/sobrou.pdf" não é uma imagem/),
       ]),
     );
@@ -327,11 +339,21 @@ describe("importação até o salvar", () => {
     );
   });
 
-  it("não deixa encaixar processo que a pessoa não vê", async () => {
+  it("não deixa encaixar processo que a pessoa não vê, com a mesma mensagem de um código que não existe", async () => {
     await m.db.processo.update({ where: { id: jurId }, data: { visibilidade: "SETOR" } });
-    const problemas = await problemasDe(processoCompleto());
+    const semAcesso = await problemasDe(processoCompleto());
     await m.db.processo.update({ where: { id: jurId }, data: { visibilidade: "PUBLICO" } });
-    expect(problemas.join(" ")).toContain("você não tem acesso ao processo JUR-001");
+    expect(semAcesso.join(" ")).toContain('não há processo com o código "jur-001" que você possa encaixar');
+    const p = processoCompleto();
+    p.etapas[1].caminhos![0].etapas[0].codigo = "JUR-999";
+    expect((await problemasDe(p)).join(" ")).toContain('não há processo com o código "JUR-999" que você possa encaixar');
+  });
+
+  it("texto com milhares de '![' sem fechar é conferido sem travar", async () => {
+    const p = { ...processoCompleto(), instrucoesGerais: "![](".repeat(12_000) };
+    const inicio = performance.now();
+    await importar(ana, p);
+    expect(performance.now() - inicio).toBeLessThan(3000);
   });
 
   it("só o administrador escolhe o setor do processo", async () => {

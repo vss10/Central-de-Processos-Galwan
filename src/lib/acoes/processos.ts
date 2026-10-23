@@ -87,6 +87,7 @@ export async function salvarProcesso(bruto: ProcessoEntrada): Promise<Resultado<
     ? await db.processo.findUnique({
         where: { id: e.processoId },
         include: {
+          compartilhamentos: { select: { setorId: true } },
           versoes: {
             orderBy: { numero: "desc" },
             take: 1,
@@ -97,6 +98,7 @@ export async function salvarProcesso(bruto: ProcessoEntrada): Promise<Resultado<
     : null;
   if (e.processoId && !existente) return { ok: false, erro: "Processo não encontrado." };
   if (existente && !podeEditar(u, existente)) return { ok: false, erro: "Você não pode editar este processo." };
+  if (existente?.arquivado) return { ok: false, erro: "Este processo está arquivado. Reative-o antes de registrar uma nova versão." };
   if (existente && e.versaoBase !== existente.versaoAtual) return { ok: false, erro: await avisoConflito(existente.id) };
   if (existente && e.mudancas.length < 3) {
     return { ok: false, erro: "Conte o que mudou nesta versão — é isso que forma o histórico do processo." };
@@ -146,6 +148,10 @@ export async function salvarProcesso(bruto: ProcessoEntrada): Promise<Resultado<
       if (!podeVer(u, sub) && !subsAnteriores.has(sub.id)) {
         return { ok: false, erro: `${etapaN}: você não tem acesso a este subprocesso.` };
       }
+      // Um subprocesso já encaixado pode continuar depois de arquivado; um novo, não.
+      if (sub.arquivado && !subsAnteriores.has(sub.id)) {
+        return { ok: false, erro: `${etapaN}: o processo ${sub.codigo} está arquivado e não pode ser encaixado.` };
+      }
       if (e.processoId && (await contemProcesso(sub.id, e.processoId))) {
         return {
           ok: false,
@@ -167,10 +173,15 @@ export async function salvarProcesso(bruto: ProcessoEntrada): Promise<Resultado<
     if (a.url && !/^https?:\/\//i.test(a.url)) a.url = null;
     if (!a.arquivo) continue;
     const upload = await db.upload.findFirst({ where: { chave: a.arquivo, usuarioId: u.id } });
-    const jaVinculado =
-      e.processoId &&
-      (await db.anexo.findFirst({ where: { arquivo: a.arquivo, versao: { processoId: e.processoId } } }));
+    const jaVinculado = e.processoId
+      ? await db.anexo.findFirst({ where: { arquivo: a.arquivo, versao: { processoId: e.processoId } } })
+      : null;
     if (!upload && !jaVinculado) return { ok: false, erro: `O arquivo de "${a.nome}" não foi encontrado.` };
+    // Nome, tipo e tamanho do arquivo vêm do servidor, não do que o navegador mandou: sem isto,
+    // quem edita renomearia o arquivo de outra pessoa (contrato.pdf virando contrato.exe).
+    a.arquivoNome = upload?.nome ?? jaVinculado!.arquivoNome;
+    a.mime = upload?.mime ?? jaVinculado!.mime;
+    a.tamanho = upload?.tamanho ?? jaVinculado!.tamanho;
   }
 
   // Prints colados no texto: mesma regra dos anexos — enviados por quem salva ou já deste processo.
@@ -360,7 +371,10 @@ export async function atualizarAcesso(
   setoresIds: string[],
 ): Promise<Resultado> {
   const u = await exigirUsuario();
-  const p = await db.processo.findUnique({ where: { id: processoId }, include: { setor: true } });
+  const p = await db.processo.findUnique({
+    where: { id: processoId },
+    include: { setor: true, compartilhamentos: { select: { setorId: true } } },
+  });
   if (!p) return { ok: false, erro: "Processo não encontrado." };
   if (!podeEditar(u, p)) return { ok: false, erro: "Você não pode alterar o acesso deste processo." };
   if (visibilidade !== "SETOR" && visibilidade !== "PUBLICO") return { ok: false, erro: "Visibilidade inválida." };
@@ -394,7 +408,7 @@ export async function atualizarAcesso(
 
 export async function transferirResponsavel(processoId: string, novoId: string): Promise<Resultado> {
   const u = await exigirUsuario();
-  const p = await db.processo.findUnique({ where: { id: processoId } });
+  const p = await db.processo.findUnique({ where: { id: processoId }, include: { compartilhamentos: { select: { setorId: true } } } });
   if (!p) return { ok: false, erro: "Processo não encontrado." };
   if (!podeEditar(u, p)) return { ok: false, erro: "Você não pode transferir este processo." };
   const novo = await db.usuario.findUnique({ where: { id: novoId } });
@@ -414,7 +428,7 @@ export async function transferirResponsavel(processoId: string, novoId: string):
 
 export async function arquivarProcesso(processoId: string, arquivar: boolean): Promise<Resultado> {
   const u = await exigirUsuario();
-  const p = await db.processo.findUnique({ where: { id: processoId } });
+  const p = await db.processo.findUnique({ where: { id: processoId }, include: { compartilhamentos: { select: { setorId: true } } } });
   if (!p) return { ok: false, erro: "Processo não encontrado." };
   if (!podeEditar(u, p)) return { ok: false, erro: "Você não pode arquivar este processo." };
   await db.$transaction([

@@ -12,6 +12,13 @@ describe("referências de print no texto", () => {
     expect(chavesCitadas([textos[1]])).toHaveLength(2);
   });
 
+  it("texto com milhares de '![' sem fechar não trava a busca", () => {
+    const armadilha = "![".repeat(200_000) + `![ok](${urlImagem(A)})` + "![](".repeat(200_000);
+    const inicio = performance.now();
+    expect(chavesCitadas([armadilha])).toEqual([A]);
+    expect(performance.now() - inicio).toBeLessThan(500);
+  });
+
   it("ignora imagens de outros endereços e chaves malformadas", () => {
     expect(chavesCitadas(["![](https://site.com/a.png)", "![](/api/imagens/123)", `[link](${urlImagem(A)})`])).toEqual([]);
     expect(chaveDaUrl("https://site.com/api/imagens/" + A)).toBeNull();

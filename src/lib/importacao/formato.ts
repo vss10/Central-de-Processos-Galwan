@@ -99,7 +99,7 @@ const etapa = z.preprocess(
 );
 
 export const esquemaArquivo = z.object({
-  formato: z.string().optional(),
+  formato: z.string().max(60).optional(),
   titulo: z.string({ message: "falta o título do processo" }).trim().min(3, "o título do processo precisa de pelo menos 3 caracteres").max(140),
   resumo: texto(600),
   palavrasChave: z.array(z.string().trim().max(40, "uma palavra-chave passa de 40 caracteres")).max(12, "tem mais de 12 palavras-chave").default([]),
