@@ -23,7 +23,14 @@ describe("cor de setor", () => {
   });
 
   it("só calcula a cor do texto quando a cor do setor é um hexadecimal", () => {
-    expect(estiloSetor("#29a3d9")).toEqual({ "--c": "#29a3d9", "--c-texto": "var(--azul-profundo)" });
-    expect(estiloSetor("var(--verde)")).toEqual({ "--c": "var(--verde)" });
+    expect(estiloSetor("#29a3d9")).toEqual({ "--c": "#29a3d9", "--c-texto": "var(--azul-profundo)", "--c-peso": "1.6" });
+    expect(estiloSetor("var(--verde)")).toEqual({ "--c": "var(--verde)", "--c-peso": "1" });
+  });
+
+  it("carrega mais a tinta das cores claras, as que pedem texto azul-profundo", () => {
+    expect(estiloSetor("#21ab73")).toMatchObject({ "--c-peso": "1.6" });
+    expect(estiloSetor("#d98a14")).toMatchObject({ "--c-peso": "1.6" });
+    expect(estiloSetor("#4a6fa5")).toMatchObject({ "--c-peso": "1" });
+    expect(estiloSetor("#b83f7a")).toMatchObject({ "--c-peso": "1" });
   });
 });

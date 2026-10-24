@@ -327,14 +327,15 @@ export function Markdown({ texto, componentes }: { texto: string; componentes?: 
   );
 }
 
-// Grafismo de faixas diagonais da marca (Branding Book 3.4.3).
+// Grafismo de faixas diagonais da marca (Branding Book 3.4.3). 100 de deslocamento em 400 de
+// altura põe as faixas a 14° da vertical: o ângulo do G, da lasca e dos cortes da Faixa de percurso.
 export function Grafismo({ className = "grafismo" }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 600 400" preserveAspectRatio="xMaxYMid slice" aria-hidden>
       <g fill="#002142">
-        <polygon points="250,400 330,400 560,0 480,0" opacity="0.85" />
-        <polygon points="390,400 470,400 700,0 620,0" opacity="0.85" />
-        <polygon points="110,400 160,400 390,0 340,0" opacity="0.45" />
+        <polygon points="380,400 460,400 560,0 480,0" opacity="0.85" />
+        <polygon points="520,400 600,400 700,0 620,0" opacity="0.85" />
+        <polygon points="240,400 290,400 390,0 340,0" opacity="0.45" />
       </g>
       <rect x="0" y="392" width="90" height="8" fill="#a90a12" />
     </svg>

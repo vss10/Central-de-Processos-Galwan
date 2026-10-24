@@ -28,6 +28,7 @@ export function GestaoUsuarios({ usuarios, setores, adminId }: { usuarios: Pesso
   const [pendente, iniciar] = useTransition();
   const [editando, setEditando] = useState<{ id: string | null; form: Formulario } | null>(null);
   const [desligando, setDesligando] = useState<Pessoa | null>(null);
+  const [redefinindo, setRedefinindo] = useState<Pessoa | null>(null);
   const [novoResponsavel, setNovoResponsavel] = useState("");
   const [senha, setSenha] = useState<{ nome: string; email: string; senha: string } | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -66,11 +67,19 @@ export function GestaoUsuarios({ usuarios, setores, adminId }: { usuarios: Pesso
   }
 
   function resetar(u: Pessoa) {
-    if (!confirm(`Gerar uma nova senha provisória para ${u.nome}? A senha atual deixa de funcionar.`)) return;
+    setErro(null);
+    setRedefinindo(u);
+  }
+
+  function confirmarRedefinicao() {
+    if (!redefinindo) return;
+    const u = redefinindo;
+    setErro(null);
     iniciar(async () => {
       const r = await redefinirSenha(u.id);
-      if (r.ok) setSenha({ nome: u.nome, email: u.email, senha: r.senha });
-      else alert(r.erro);
+      if (!r.ok) return setErro(r.erro);
+      setRedefinindo(null);
+      setSenha({ nome: u.nome, email: u.email, senha: r.senha });
     });
   }
 
@@ -288,6 +297,40 @@ export function GestaoUsuarios({ usuarios, setores, adminId }: { usuarios: Pesso
                 </select>
               </div>
             )}
+          </div>
+        </Modal>
+      )}
+
+      {redefinindo && (
+        <Modal
+          titulo="Gerar senha provisória"
+          aoFechar={() => setRedefinindo(null)}
+          rodape={
+            <>
+              {/* data-fechar: o foco ao abrir pula o Cancelar e vai para a confirmação, como na caixa de confirmação do navegador. */}
+              <button type="button" className="btn btn-fantasma" onClick={() => setRedefinindo(null)} data-fechar>
+                Cancelar
+              </button>
+              {/* O foco abre neste botão; a descrição faz o leitor de tela ler a pergunta junto, como na caixa de confirmação do navegador. */}
+              <button
+                type="button"
+                className="btn btn-primario"
+                onClick={confirmarRedefinicao}
+                disabled={pendente}
+                aria-describedby="redefinir-senha-texto"
+              >
+                Gerar senha provisória
+              </button>
+            </>
+          }
+        >
+          <div className="pilha compacta">
+            {erro && (
+              <div className="aviso erro" role="alert">
+                <Icone nome="alerta" /> {erro}
+              </div>
+            )}
+            <p id="redefinir-senha-texto">Gerar uma nova senha provisória para {redefinindo.nome}? A senha atual deixa de funcionar.</p>
           </div>
         </Modal>
       )}

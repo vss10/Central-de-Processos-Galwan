@@ -1,6 +1,7 @@
 /* Central de Processos Galwan — base visual.
    Tokens do design system "Galwan - Design System": azul-institucional dominante,
-   vermelho-institucional só como fio/marcador, Titillium Web, cantos retos.
+   vermelho-institucional só como fio/marcador, Titillium Web. O raio de canto vem de uma escala
+   pelo tamanho e pelo papel da peça; fio (marcador, sublinhado de aba) continua reto.
 
    Com transform, filter, backdrop-filter ou contain num ancestral, o position: fixed passa a ser
    cortado por ele. Por isso o modal, o Marcar print e o print ampliado vão por portal no body, e
@@ -23,26 +24,63 @@
 
   --ink: var(--azul);
   --ink-muted: #375378;
-  --ink-soft: #5a6e88;
+  --ink-soft: #52657e; /* 5,96:1 no branco e 5,41:1 na página: folga para fundos tingidos */
   --surface: var(--branco);
-  --pagina: #f2f3f6;
-  --linha: var(--cinza);
-  --linha-suave: #e7e8ed;
+  --pagina: #f2f4f7;
+  --linha-suave: #e1e5eb; /* contorno de superfície, tingido do azul */
+  --linha: #d2d8e1; /* separador, botão secundário, filtro em repouso */
+  --linha-campo: #7f8ca1; /* campo, select, textarea: 3,40:1 no branco e 3,09:1 na página (WCAG 1.4.11) */
   --linha-forte: #aeb6c4;
-  --fundo-sutil: #fafbfc;
-  --fundo-neutro: #eef0f4;
-  --trilho: #e8eaef;
+  --fundo-sutil: #f8f9fb;
+  --fundo-neutro: #eef1f5;
+  --trilho: #e8ebf0;
+  --fundo-hover: color-mix(in srgb, var(--azul) 4%, white);
+  --fundo-ativo: color-mix(in srgb, var(--azul) 8%, white);
+  /* Ação global do topo: azul-claro a 14%, e não azul a 8%, que era o mesmo cinza do desabilitado. */
+  --tonal: color-mix(in srgb, var(--azul-claro) 14%, white);
+  --tonal-hover: color-mix(in srgb, var(--azul-claro) 24%, white);
+  --azul-claro-texto: #0d5577;
+  --verde-texto: #0f5c3c;
+  /* O âmbar da marca fica em 2,5:1 no fundo do aviso, abaixo dos 3:1 de um ícone: aqui ele escurece. */
+  --ambar-texto: #8a5300;
+  /* Texto sobre âmbar a 18% (selo "Alterada" do Comparar): 7,1:1, o mesmo peso dos selos Nova e Saiu. */
+  --ambar-texto-forte: #6f4305;
+  --sobre-azul-apoio: rgb(255 255 255 / 0.72); /* contagem, grupo e cargo no menu: 6,66:1 */
   --ambar: #d98a14;
   --ink-placeholder: var(--ink-soft);
   --foco: var(--azul);
 
   --fonte: var(--font-titillium), "Titillium Web", Calibri, system-ui, sans-serif;
-  --raio: 2px;
-  --sombra: 0 1px 2px rgba(0, 33, 66, 0.05), 0 4px 14px rgba(0, 33, 66, 0.06);
-  --sombra-leve: 0 1px 3px rgba(0, 33, 66, 0.15);
-  --sombra-hover: 0 10px 28px rgba(0, 33, 66, 0.12);
-  --sombra-forte: 0 18px 48px rgba(0, 33, 66, 0.22);
+
+  /* Raio: pelo tamanho e pelo papel. Aninhamento: com folga f menor que o raio de fora R, o de
+     dentro é R − f (piso de 2px); com f ≥ R, o filho usa o raio do próprio nível. */
+  --raio-fio: 2px; /* marcas de cor de 6 a 12px, realce, caixa de marcar de 10px */
+  --raio-mini: 4px; /* peças até 24px e identificadores: tecla, code, v1, ferramenta, tag, caixa de marcar */
+  --raio-controle: 8px; /* o que se opera (28 a 48px): botão, campo, select, busca, item de menu e de lista */
+  --raio-item: 10px; /* objeto dentro de painel: etapa, bloco, anexo, opção, aviso, trilho do segmentado */
+  --raio-cartao: 14px; /* cartão solto na página: processo, setor, vazio, versão, caminho */
+  --raio-painel: 16px; /* superfície de trabalho e camada: cabeçalho, seção, subprocesso, Mapa, modal */
+  --raio-pilula: 999px; /* estado e categoria: selo, chip de setor, filtro, contagem */
+
+  /* Elevação, sempre tingida do azul-profundo, com deslocamento e desfoque. */
+  --elevacao-superficie: 0 1px 2px rgb(0 33 66 / 0.04), 0 3px 8px -2px rgb(0 33 66 / 0.06),
+    0 10px 24px -14px rgb(0 33 66 / 0.12); /* superfície de primeiro nível sobre a página */
+  --elevacao-1: 0 1px 2px rgb(0 33 66 / 0.07); /* contato: clicável dentro de superfície */
+  --elevacao-botao: 0 1px 2px rgb(0 33 66 / 0.18); /* botão cheio: primário e Concluir */
+  --elevacao-2: 0 1px 2px rgb(0 33 66 / 0.06), 0 8px 20px -8px rgb(0 33 66 / 0.2); /* hover, segmento escolhido */
+  --elevacao-3: 0 2px 4px -1px rgb(0 33 66 / 0.08), 0 12px 28px -8px rgb(0 33 66 / 0.22); /* menu ⋯, barra de salvar */
+  --elevacao-4: 0 0 0 1px rgb(0 33 66 / 0.06), 0 8px 16px -6px rgb(0 33 66 / 0.16),
+    0 28px 56px -16px rgb(0 33 66 / 0.34); /* modal, painel, busca, menu do celular */
+  --elevacao-barra: 0 -8px 24px -12px rgb(0 33 66 / 0.18); /* barra fixa embaixo no celular */
+
+  /* Cor de setor: a lasca inclina no ângulo do G; o peso multiplica a tinta do setor, porque as
+     cores claras (azul-claro, verde, âmbar) somem a 3–8% sobre a página. */
+  --inclinacao: -14deg;
+  --c-peso: 1;
+
   --transicao: 160ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  --duracao-rapida: 120ms;
+  --curva-camada: cubic-bezier(0.16, 1, 0.3, 1);
 
   /* Tipo: piso de 12px para qualquer informação e nada de meio pixel. 14px em botões, tabelas e
      avisos; 15px em listas e telas densas; 16px onde se lê (painel da etapa, Executar, .md). O
@@ -78,11 +116,6 @@
   --respiro-x: 32px;
   --respiro-fim: 80px;
   --indice-exec: 320px;
-
-  /* Pilha do subprocesso, o único deslocamento de sombra da interface: quanto cada folha de trás
-     se desloca e a fresta clara entre uma folha e outra. */
-  --desloca: 5px;
-  --fresta: 1px;
 }
 
 *,
@@ -96,6 +129,7 @@ html {
   /* O elemento focado com Tab não fica escondido sob o topo fixo nem sob as barras de ação. */
   scroll-padding-top: calc(var(--altura-topo) + var(--e-4));
   scroll-padding-bottom: 96px;
+  scrollbar-color: var(--linha-campo) transparent;
 }
 
 body {
@@ -121,6 +155,12 @@ textarea {
   color: inherit;
 }
 
+input,
+textarea,
+select {
+  caret-color: var(--azul);
+}
+
 button {
   cursor: pointer;
 }
@@ -137,6 +177,11 @@ h4 {
   margin: 0;
   font-weight: 300;
   line-height: 1.2;
+}
+
+/* Só no título da página: nos cartões, balance quebrava títulos curtos e deixava a grade irregular. */
+h1 {
+  text-wrap: balance;
 }
 
 p {
@@ -158,7 +203,8 @@ p {
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--azul-claro) 30%, white);
+  background: color-mix(in srgb, var(--azul-claro) 28%, white);
+  color: var(--azul-profundo);
 }
 
 .sr-only {
@@ -196,12 +242,18 @@ p {
 
 /* ---------- Tipografia ---------- */
 
+/* Caixa de frase: a caixa alta espaçada fica só como voz da marca (login, menu). */
 .rotulo {
   font-size: var(--fs-label);
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--ink-muted);
+}
+
+/* Como título de seção, o rótulo é lido antes do conteúdo: um passo maior e na cor do texto. */
+h2.rotulo,
+h3.rotulo {
+  font-size: var(--fs-controle);
+  color: var(--ink);
 }
 
 .titulo-pagina {
@@ -250,7 +302,7 @@ p {
 .codigo {
   font-size: var(--fs-mini);
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.03em;
   color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -282,7 +334,8 @@ p {
   position: absolute;
   inset: auto -40px -30px -40px;
   height: 220px;
-  background: repeating-linear-gradient(118deg, transparent 0 46px, rgba(0, 33, 66, 0.55) 46px 86px);
+  /* 104deg põe as faixas a 14° da vertical, o ângulo da lasca e dos cortes da Faixa de percurso. */
+  background: repeating-linear-gradient(104deg, transparent 0 46px, rgb(0 33 66 / 0.55) 46px 86px);
   pointer-events: none;
   mask-image: linear-gradient(to top, black 30%, transparent);
 }
@@ -302,9 +355,9 @@ p {
   margin-top: 6px;
   font-size: var(--fs-mini);
   font-weight: 600;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.72);
+  color: var(--sobre-azul-apoio);
 }
 
 .lateral-nav {
@@ -312,16 +365,21 @@ p {
   z-index: 1;
   flex: 1;
   overflow-y: auto;
+  /* O item inteiro à vista não faz o menu rolar, mas o anel de foco (2px a 2px dele) passaria do
+     recorte: com a folga, o foco no último item rola o suficiente para o anel caber. */
+  scroll-padding-block: 8px;
   padding: 8px 12px 24px;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.5) transparent;
 }
 
 .nav-grupo {
   margin: 18px 10px 6px;
   font-size: var(--fs-mini);
   font-weight: 600;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.55);
+  color: var(--sobre-azul-apoio);
 }
 
 .nav-item {
@@ -330,7 +388,7 @@ p {
   align-items: center;
   gap: 12px;
   padding: 9px 10px;
-  border-radius: var(--raio);
+  border-radius: var(--raio-controle);
   color: rgba(255, 255, 255, 0.86);
   font-size: var(--fs-corpo);
   transition: background var(--transicao), color var(--transicao);
@@ -342,17 +400,18 @@ p {
 }
 
 .nav-item[aria-current="page"] {
-  background: rgba(0, 33, 66, 0.55);
+  background: rgb(255 255 255 / 0.12);
   color: var(--branco);
   font-weight: 600;
 }
 
+/* O fio vermelho fica dentro do item, alinhado à pílula clara; pontas retas, como todo fio da marca. */
 .nav-item[aria-current="page"]::before {
   content: "";
   position: absolute;
-  left: -12px;
-  top: 8px;
-  bottom: 8px;
+  left: 0;
+  top: 11px;
+  bottom: 11px;
   width: 3px;
   background: var(--vermelho);
 }
@@ -362,20 +421,20 @@ p {
   opacity: 0.9;
 }
 
+/* Lasca: a forma da cor de setor, no lugar do quadradinho com contorno, que parecia caixa de marcar. */
 .nav-setor-ponto {
-  width: 9px;
+  width: 12px;
   height: 9px;
   flex: none;
-  margin: 0 4px 0 4px;
+  margin: 0 3px 0 5px;
   background: var(--c);
-  outline: 1.5px solid rgba(255, 255, 255, 0.85);
-  outline-offset: 1px;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.4);
 }
 
 .nav-contagem {
   margin-left: auto;
   font-size: var(--fs-mini);
-  color: rgba(255, 255, 255, 0.55);
+  color: var(--sobre-azul-apoio);
   font-variant-numeric: tabular-nums;
 }
 
@@ -384,6 +443,23 @@ p {
   z-index: 1;
   padding: 14px 16px 18px;
   border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+/* -4px dos lados: no hover, a pílula ocupa a mesma coluna das pílulas do menu. */
+.lateral-rodape .pessoa {
+  margin: -6px -4px;
+  padding: 6px 4px;
+  border-radius: var(--raio-item);
+  transition: background var(--transicao);
+}
+
+.lateral-rodape .pessoa:hover {
+  background: rgb(255 255 255 / 0.07);
+}
+
+.lateral .avatar {
+  background: rgb(255 255 255 / 0.14);
+  color: var(--branco);
 }
 
 .principal {
@@ -419,7 +495,7 @@ p {
   height: 40px;
   padding: 0 12px;
   border: 1px solid var(--linha);
-  border-radius: var(--raio);
+  border-radius: var(--raio-controle);
   background: var(--pagina);
   color: var(--ink-soft);
   text-align: left;
@@ -427,7 +503,7 @@ p {
 }
 
 .busca-gatilho:hover {
-  border-color: var(--ink-soft);
+  border-color: var(--linha-campo);
   background: var(--branco);
 }
 
@@ -441,10 +517,11 @@ p {
 
 .tecla {
   display: inline-block;
-  padding: 1px 6px;
+  padding: 0 6px;
+  line-height: 18px;
   border: 1px solid var(--linha);
   border-bottom-width: 2px;
-  border-radius: var(--raio);
+  border-radius: var(--raio-mini);
   font-size: var(--fs-mini);
   font-weight: 600;
   color: var(--ink-muted);
@@ -502,22 +579,24 @@ p {
 
 /* ---------- Avatar ---------- */
 
+/* Pessoa é círculo, num tom claro: o bloco azul-profundo pesava mais que o nome ao lado. */
 .avatar {
   display: inline-grid;
   place-items: center;
+  justify-content: center;
   width: 32px;
   height: 32px;
   flex: none;
-  background: var(--azul-profundo);
-  color: var(--branco);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--azul) 12%, white);
+  color: var(--ink);
   font-size: var(--fs-mini);
   font-weight: 700;
-  letter-spacing: 0.04em;
 }
 
 .avatar.pequeno {
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   font-size: var(--fs-mini);
 }
 
@@ -538,7 +617,7 @@ p {
 
 .pessoa-info {
   font-size: var(--fs-mini);
-  color: rgba(255, 255, 255, 0.65);
+  color: var(--sobre-azul-apoio);
 }
 
 /* ---------- Botões ---------- */
@@ -551,22 +630,16 @@ p {
   height: 40px;
   padding: 0 16px;
   border: 1px solid transparent;
-  border-radius: var(--raio);
+  border-radius: var(--raio-controle);
   font-size: var(--fs-controle);
   font-weight: 600;
   white-space: nowrap;
-  transition: background var(--transicao), border-color var(--transicao), color var(--transicao),
-    transform var(--transicao);
+  transition: background var(--duracao-rapida) ease-out, border-color var(--duracao-rapida) ease-out,
+    color var(--duracao-rapida) ease-out, box-shadow var(--duracao-rapida) ease-out, transform var(--transicao);
 }
 
 .btn:active {
   transform: translateY(1px);
-}
-
-.btn:disabled,
-.btn[aria-disabled="true"] {
-  opacity: 0.55;
-  cursor: not-allowed;
 }
 
 /* aria-disabled em vez de disabled onde o foco pode estar no botão (Anterior/Próxima do painel):
@@ -575,17 +648,10 @@ p {
   transform: none;
 }
 
-.btn-primario[aria-disabled="true"]:hover {
-  background: var(--azul);
-}
-
-.btn-secundario[aria-disabled="true"]:hover {
-  border-color: var(--linha);
-}
-
 .btn-primario {
   background: var(--azul);
   color: var(--branco);
+  box-shadow: var(--elevacao-botao);
 }
 
 .btn-primario:hover:not(:disabled) {
@@ -596,10 +662,12 @@ p {
   background: var(--branco);
   border-color: var(--linha);
   color: var(--ink);
+  box-shadow: var(--elevacao-1);
 }
 
 .btn-secundario:hover:not(:disabled) {
-  border-color: var(--ink);
+  border-color: var(--linha-campo);
+  background: var(--fundo-sutil);
 }
 
 .btn-fantasma {
@@ -608,8 +676,18 @@ p {
 }
 
 .btn-fantasma:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--azul) 7%, transparent);
+  background: var(--fundo-ativo);
   color: var(--ink);
+}
+
+/* Ação global do topo em tom de apoio: o único botão cheio da tela fica sendo o da própria página. */
+.btn-tonal {
+  background: var(--tonal);
+  color: var(--azul);
+}
+
+.btn-tonal:hover:not(:disabled) {
+  background: var(--tonal-hover);
 }
 
 /* Ação destrutiva que ainda pede confirmação (Desativar acesso, Arquivar processo): discreta em
@@ -644,6 +722,24 @@ p {
 
 .btn-claro:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.18);
+}
+
+/* Desabilitado com forma própria, e não o botão inteiro lavado: fundo neutro, texto apagado e sem
+   sombra. Depois das variantes, para vencer o hover delas no aria-disabled, que continua apontável. */
+.btn:is(:disabled, [aria-disabled="true"]),
+.btn:is(:disabled, [aria-disabled="true"]):hover {
+  background: var(--fundo-neutro);
+  border-color: var(--linha-suave);
+  color: var(--ink-soft);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.btn-fantasma:is(:disabled, [aria-disabled="true"]),
+.btn-fantasma:is(:disabled, [aria-disabled="true"]):hover {
+  background: transparent;
+  border-color: transparent;
+  color: var(--linha-forte);
 }
 
 .btn-sm {
@@ -715,7 +811,7 @@ p {
   padding: 10px 14px;
 }
 
-/* Erro no próprio campo, logo abaixo dele, com o fio vermelho que marca o ponto. */
+/* Erro no próprio campo, logo abaixo dele, com o ícone de alerta que marca o ponto. */
 .campo-erro {
   display: flex;
   gap: var(--e-2);
@@ -724,11 +820,10 @@ p {
   color: var(--vermelho);
 }
 
-.campo-erro::before {
-  content: "";
+/* Sem flex: none, o ícone encolhe ao lado de um texto longo; a margem o alinha à 1ª linha. */
+.campo-erro > svg {
   flex: none;
-  width: 3px;
-  background: var(--vermelho);
+  margin-top: 3px;
 }
 
 .input,
@@ -737,8 +832,8 @@ p {
   width: 100%;
   min-height: 40px;
   padding: 8px 12px;
-  border: 1px solid var(--linha);
-  border-radius: var(--raio);
+  border: 1px solid var(--linha-campo);
+  border-radius: var(--raio-controle);
   background: var(--branco);
   font-size: var(--fs-corpo);
   transition: border-color var(--transicao), box-shadow var(--transicao);
@@ -753,14 +848,16 @@ p {
 .input:hover,
 .select:hover,
 .textarea:hover {
-  border-color: var(--linha-forte);
+  border-color: var(--ink-soft);
 }
 
-/* Borda de 1px mais sombra de 1px: 2px de azul, nítidos contra a borda cinza. */
+/* Borda de 1px mais sombra de 1px: 2px de azul, nítidos contra a borda do campo. O contorno
+   transparente vira um anel de 2px no alto contraste do Windows, onde a sombra some. */
 .input:focus,
 .select:focus,
 .textarea:focus {
-  outline: none;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
   border-color: var(--azul);
   box-shadow: 0 0 0 1px var(--azul);
 }
@@ -778,6 +875,16 @@ p {
   box-shadow: 0 0 0 1px var(--vermelho);
 }
 
+/* Seta própria, no traço dos ícones da marca (terminação quadrada), no lugar da seta do sistema. */
+.select {
+  appearance: none;
+  padding-right: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23375378' stroke-width='1.75' stroke-linecap='square'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 16px 16px;
+}
+
 /* 16px porque o foco vai até 9px para fora da amostra e o anel da escolhida até 5px: com menos,
    o foco numa cor encosta no anel da vizinha escolhida. */
 .cores-setor {
@@ -793,6 +900,7 @@ p {
   height: 34px;
   padding: 0;
   border: none;
+  border-radius: var(--raio-controle);
   background: var(--c);
   color: var(--c-texto, var(--branco));
 }
@@ -814,20 +922,24 @@ p {
   gap: 16px;
 }
 
+/* O tipo do aviso vem do contorno, do fundo e do ícone na tinta do tipo; o texto fica em --ink. */
 .aviso {
   display: flex;
   gap: 10px;
   align-items: flex-start;
   padding: 12px 14px;
-  border-left: 3px solid var(--azul-claro);
+  border: 1px solid color-mix(in srgb, var(--azul-claro) 30%, white);
+  border-radius: var(--raio-item);
   background: color-mix(in srgb, var(--azul-claro) 9%, white);
   font-size: var(--fs-controle);
+  color: var(--ink);
 }
 
 /* Sem flex: none, o ícone encolhe ao lado de um texto longo; a margem o alinha à 1ª linha. */
 .aviso > svg {
   flex: none;
   margin-top: 2px;
+  color: var(--azul-claro-texto);
 }
 
 .aviso a {
@@ -841,19 +953,30 @@ p {
 }
 
 .aviso.erro {
-  border-left-color: var(--vermelho);
+  border-color: color-mix(in srgb, var(--vermelho) 26%, white);
   background: color-mix(in srgb, var(--vermelho) 6%, white);
+}
+
+.aviso.erro > svg {
   color: var(--vermelho);
 }
 
 .aviso.sucesso {
-  border-left-color: var(--verde);
+  border-color: color-mix(in srgb, var(--verde) 34%, white);
   background: color-mix(in srgb, var(--verde) 9%, white);
 }
 
+.aviso.sucesso > svg {
+  color: var(--verde-texto);
+}
+
 .aviso.atencao {
-  border-left-color: var(--ambar);
+  border-color: color-mix(in srgb, var(--ambar) 40%, white);
   background: color-mix(in srgb, var(--ambar) 10%, white);
+}
+
+.aviso.atencao > svg {
+  color: var(--ambar-texto);
 }
 
 /* ---------- Cartões e superfícies ---------- */
@@ -861,8 +984,8 @@ p {
 .cartao {
   background: var(--surface);
   border: 1px solid var(--linha-suave);
-  border-radius: var(--raio);
-  box-shadow: var(--sombra);
+  border-radius: var(--raio-painel);
+  box-shadow: var(--elevacao-superficie);
 }
 
 .cartao-corpo {
@@ -922,11 +1045,13 @@ p {
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  padding: 48px 24px;
+  padding: 40px 24px;
   text-align: center;
   color: var(--ink-muted);
-  border: 1px dashed var(--linha);
-  background: color-mix(in srgb, var(--branco) 60%, transparent);
+  /* Sólido: o tracejado fazia o vazio parecer uma área para soltar arquivo. */
+  border: 1px solid var(--linha-suave);
+  border-radius: var(--raio-cartao);
+  background: var(--branco);
 }
 
 .vazio h3 {
@@ -958,16 +1083,16 @@ p {
 
 /* ---------- Selos e chips ---------- */
 
+/* Pílula só para estado e categoria (selo, chip de setor, filtro, contagem). */
 .selo {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   height: 22px;
-  padding: 0 var(--e-2);
-  border-radius: var(--raio);
+  padding: 0 9px;
+  border-radius: var(--raio-pilula);
   font-size: var(--fs-mini);
   font-weight: 600;
-  letter-spacing: 0.03em;
   white-space: nowrap;
   background: color-mix(in srgb, var(--azul) 8%, white);
   color: var(--ink);
@@ -977,7 +1102,7 @@ p {
 .selo.vigente,
 .selo.concluida {
   background: color-mix(in srgb, var(--verde) 14%, white);
-  color: #0f5c3c;
+  color: var(--verde-texto);
 }
 
 .selo.arquivado {
@@ -985,16 +1110,23 @@ p {
   color: var(--ink-soft);
 }
 
-/* Acesso e "Exemplo" não são estado nem setor: neutros, com ícone e texto. */
+/* Acesso e "Exemplo" não são estado nem setor: neutros, com ícone e texto. Com a altura do chip de
+   setor, que fica ao lado deles na mesma linha. */
 .selo.acesso,
 .selo.exemplo {
+  height: 24px;
   background: var(--fundo-neutro);
   color: var(--ink-muted);
 }
 
+/* Versão é identificador, não estado: retângulo pequeno e neutro, sem o bloco azul cheio, que
+   pesava mais que o título do cartão. */
 .selo.versao {
-  background: var(--azul);
-  color: var(--branco);
+  padding: 0 6px;
+  border-radius: var(--raio-mini);
+  background: var(--fundo-neutro);
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .chip-setor {
@@ -1003,10 +1135,10 @@ p {
   align-items: center;
   gap: 7px;
   height: 24px;
-  padding: 0 9px 0 7px;
-  border-radius: var(--raio);
-  background: color-mix(in srgb, var(--c) 11%, white);
-  border: 1px solid color-mix(in srgb, var(--c) 26%, white);
+  padding: 0 10px 0 9px;
+  border-radius: var(--raio-pilula);
+  background: color-mix(in srgb, var(--c) 10%, white);
+  border: 1px solid color-mix(in srgb, var(--c) 24%, white);
   font-size: var(--fs-meta);
   font-weight: 400;
   color: var(--ink);
@@ -1015,8 +1147,8 @@ p {
 
 .chip-setor::before {
   content: "";
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 7px;
   background: var(--c);
   flex: none;
 }
@@ -1025,7 +1157,7 @@ a.chip-setor:hover {
   border-color: var(--c);
 }
 
-/* "→ Jurídico": a seta toma o lugar do quadrado de cor. */
+/* "→ Jurídico": a seta toma o lugar da lasca. */
 .chip-setor[data-passa] {
   gap: 5px;
 }
@@ -1037,14 +1169,23 @@ a.chip-setor:hover {
 .pontos-setores {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
 }
 
 .pontos-setores i {
   display: block;
-  width: 14px;
+  width: 12px;
   height: 6px;
   background: var(--c);
+}
+
+/* Lasca: a cor de setor tem uma forma só, o paralelogramo no ângulo do G (o mesmo dos cortes da
+   Faixa de percurso). Cada peça define o próprio tamanho; aqui só a forma. */
+.nav-setor-ponto,
+.chip-setor::before,
+.pontos-setores i {
+  border-radius: 1px;
+  transform: skewX(var(--inclinacao));
 }
 
 /* Contagem do processo (ContagemProcesso): cada parte fica inteira e a linha só quebra no " · "
@@ -1059,7 +1200,7 @@ a.chip-setor:hover {
   font-size: var(--fs-mini);
   color: var(--ink-muted);
   background: var(--fundo-neutro);
-  border-radius: var(--raio);
+  border-radius: var(--raio-mini);
 }
 
 /* ---------- Abas ---------- */
@@ -1067,7 +1208,7 @@ a.chip-setor:hover {
 .abas {
   display: flex;
   gap: 4px;
-  border-bottom: 1px solid var(--linha);
+  border-bottom: 1px solid var(--linha-suave);
   margin-bottom: 24px;
   overflow-x: auto;
   scrollbar-width: none;
@@ -1079,15 +1220,17 @@ a.chip-setor:hover {
   align-items: center;
   gap: 8px;
   padding: 12px 14px;
+  border-radius: var(--raio-controle) var(--raio-controle) 0 0;
   font-size: var(--fs-corpo);
   font-weight: 600;
   color: var(--ink-soft);
   white-space: nowrap;
-  transition: color var(--transicao);
+  transition: color var(--transicao), background var(--transicao);
 }
 
 .aba:hover {
   color: var(--ink);
+  background: var(--fundo-hover);
 }
 
 .aba[aria-current="page"] {
@@ -1105,8 +1248,13 @@ a.chip-setor:hover {
 }
 
 .aba .contagem {
-  font-size: var(--fs-mini);
+  min-width: 20px;
   padding: 0 6px;
+  border-radius: var(--raio-pilula);
+  font-size: var(--fs-mini);
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
   background: var(--trilho);
   color: var(--ink-muted);
 }
@@ -1155,19 +1303,24 @@ a.chip-setor:hover {
 .tabela th {
   padding: 10px 16px;
   text-align: left;
-  font-size: var(--fs-mini);
+  font-size: var(--fs-label);
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-  border-bottom: 1px solid var(--linha);
+  white-space: nowrap;
+  color: var(--ink-muted);
+  border-bottom: 1px solid var(--linha-suave);
   background: var(--fundo-sutil);
 }
 
+/* Divisória mais leve que o fio do cabeçalho: a linha se lê pelo alinhamento, não pela grade. */
 .tabela td {
   padding: 12px 16px;
-  border-bottom: 1px solid var(--linha-suave);
+  border-bottom: 1px solid color-mix(in srgb, var(--linha-suave) 70%, white);
   vertical-align: middle;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabela tr:hover td {
+  background: var(--fundo-hover);
 }
 
 .tabela tr:last-child td {
@@ -1199,20 +1352,22 @@ a.chip-setor:hover {
   place-items: start center;
   padding: 9vh 16px 16px;
   background: rgba(0, 33, 66, 0.45);
-  backdrop-filter: blur(2px);
   animation: aparecer 140ms ease-out;
 }
 
+/* A borda transparente vira o limite da camada no alto contraste, onde a sombra some. */
 .modal {
   width: min(560px, 100%);
   max-height: 82vh;
   max-height: 82dvh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   background: var(--branco);
-  border-top: 3px solid var(--azul);
-  box-shadow: var(--sombra-forte);
-  animation: subir 180ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  border: 1px solid transparent;
+  border-radius: var(--raio-painel);
+  box-shadow: var(--elevacao-4);
+  animation: subir 180ms var(--curva-camada);
 }
 
 .modal.largo {
@@ -1236,6 +1391,14 @@ a.chip-setor:hover {
 .modal-corpo {
   padding: 20px 22px;
   overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* Sem rodapé, a área que rola termina acima da curva do canto, que cortaria a seta da barra de
+   rolagem; o respiro do conteúdo continua o mesmo. */
+.modal-corpo:last-child {
+  margin-bottom: var(--e-2);
+  padding-bottom: calc(20px - var(--e-2));
 }
 
 .modal-pe {
@@ -1255,6 +1418,8 @@ a.chip-setor:hover {
   animation: aparecer 140ms ease-out;
 }
 
+/* Camada encostada à direita: raio só do lado aberto. A borda transparente vira o limite do
+   painel no alto contraste, onde a sombra some. */
 .gaveta {
   position: fixed;
   top: 0;
@@ -1264,8 +1429,11 @@ a.chip-setor:hover {
   width: min(520px, 100vw);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   background: var(--branco);
-  box-shadow: var(--sombra-forte);
+  border-left: 1px solid transparent;
+  border-radius: var(--raio-painel) 0 0 var(--raio-painel);
+  box-shadow: var(--elevacao-4);
   animation: deslizar 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
@@ -1291,13 +1459,21 @@ a.chip-setor:hover {
 
 /* ---------- Busca rápida ---------- */
 
+/* O campo da busca é a borda de cima da camada: encostado, sem raio nem o anel dos outros campos. */
 .paleta-busca .input {
   height: 52px;
   border: none;
   border-bottom: 1px solid var(--linha-suave);
+  border-radius: 0;
   font-size: var(--fs-lead);
   padding: 0 20px 0 48px;
   box-shadow: none;
+}
+
+/* O contorno transparente, que só aparece no alto contraste, vai para dentro: por fora a camada o corta. */
+.paleta-busca .input:focus {
+  outline: 2px solid transparent;
+  outline-offset: -2px;
 }
 
 .paleta-campo {
@@ -1311,12 +1487,14 @@ a.chip-setor:hover {
   color: var(--ink-soft);
 }
 
+/* Respiro de 6px: o item fica com o raio de controle e a lista não encosta na borda da camada. */
 .paleta-lista {
   list-style: none;
   margin: 0;
-  padding: 8px;
+  padding: 6px;
   max-height: 56vh;
   overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 .paleta-item {
@@ -1324,13 +1502,16 @@ a.chip-setor:hover {
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  border-left: 3px solid transparent;
+  border-radius: var(--raio-controle);
   cursor: pointer;
 }
 
+/* O foco fica no campo (aria-activedescendant), então o resultado ativo é o indicador de foco do
+   teclado: leva o contorno de foco, por dentro para o overflow da camada não cortar. */
 .paleta-item[data-ativo="true"] {
-  background: color-mix(in srgb, var(--c) 9%, white);
-  border-left-color: var(--c);
+  background: var(--fundo-ativo);
+  outline: 2px solid var(--foco);
+  outline-offset: -2px;
 }
 
 .paleta-item-titulo {
@@ -1364,6 +1545,7 @@ a.chip-setor:hover {
 /* O termo buscado, onde ele bateu: título, código, setor, trecho do resumo ou palavra-chave. */
 .realce {
   padding: 0 1px;
+  border-radius: var(--raio-fio);
   background: color-mix(in srgb, var(--azul-claro) 22%, white);
   color: inherit;
 }
@@ -1374,15 +1556,16 @@ a.chip-setor:hover {
   padding: 0;
 }
 
+/* O mesmo respiro da lista e do item, para o texto não pular quando os resultados chegam. */
 .paleta-esqueletos {
-  padding: var(--e-2);
+  padding: 6px;
 }
 
 .paleta-esqueleto {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 12px 12px 12px 15px;
+  padding: 12px;
 }
 
 .paleta-esqueleto .esqueleto {
@@ -1458,13 +1641,14 @@ a.chip-setor:hover {
 }
 
 .md a {
-  color: #0d5f8a;
+  color: var(--azul-claro-texto);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
 .md code {
   padding: 1px 5px;
+  border-radius: var(--raio-mini);
   font-size: 0.9em;
   background: var(--fundo-neutro);
   font-family: ui-monospace, Consolas, monospace;
@@ -1474,7 +1658,8 @@ a.chip-setor:hover {
   padding: 12px 14px;
   overflow-x: auto;
   background: var(--pagina);
-  border-left: 3px solid var(--linha);
+  border: 1px solid var(--linha-suave);
+  border-radius: var(--raio-controle);
 }
 
 .md pre code {
@@ -1482,10 +1667,14 @@ a.chip-setor:hover {
   background: none;
 }
 
+/* A borda transparente só aparece no alto contraste: lá o fundo some, e sem ela a citação viraria um
+   parágrafo comum. */
 .md blockquote {
   margin: 0;
-  padding: 4px 14px;
-  border-left: 3px solid var(--azul-claro);
+  padding: 7px 13px;
+  border: 1px solid transparent;
+  border-radius: var(--raio-controle);
+  background: color-mix(in srgb, var(--azul-claro) 8%, white);
   color: var(--ink-muted);
 }
 
@@ -1535,7 +1724,7 @@ a.chip-setor:hover {
   height: 18px;
   margin: 0;
   border: 2px solid var(--azul);
-  border-radius: 0;
+  border-radius: var(--raio-mini);
   background: var(--branco) center / 14px no-repeat;
   cursor: pointer;
 }
@@ -1548,7 +1737,8 @@ a.chip-setor:hover {
 }
 
 /* Fora do Executar a lista não se marca: no lugar da caixa fica um quadrado do tamanho de um
-   marcador de lista, que não se lê como controle (o painel da etapa diz onde marcar). */
+   marcador de lista, que não se lê como controle (o painel da etapa diz onde marcar). Raio de
+   fio: com mais, o quadrado de 10px viraria um rádio. */
 .md li.task-list-item:has(> input:disabled) {
   padding-left: 20px;
 }
@@ -1559,6 +1749,7 @@ a.chip-setor:hover {
   width: 10px;
   height: 10px;
   border: 2px solid var(--ink-soft);
+  border-radius: var(--raio-fio);
   background-image: none;
   cursor: default;
 }
@@ -1607,8 +1798,11 @@ a.chip-setor:hover {
   margin-left: -20px;
 }
 
+/* No login o rótulo é a voz da marca, como no menu: caixa alta espaçada. */
 .login-marca .rotulo {
-  color: rgba(255, 255, 255, 0.7);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sobre-azul-apoio);
 }
 
 .login-manchete {
@@ -1658,6 +1852,7 @@ a.chip-setor:hover {
 /* ---------- Carregamento e páginas avulsas ---------- */
 
 .esqueleto {
+  border-radius: var(--raio-mini);
   background: linear-gradient(90deg, var(--linha-suave) 0%, var(--fundo-sutil) 50%, var(--linha-suave) 100%);
   background-size: 200% 100%;
   animation: brilho 1.4s ease-in-out infinite;
@@ -1678,10 +1873,12 @@ a.chip-setor:hover {
   margin-top: 14px;
 }
 
+/* Ocupa o lugar do marcador vermelho, que é fio: fio não arredonda. */
 .esqueleto-marcador {
   width: 52px;
   height: 3px;
   margin-top: 14px;
+  border-radius: 0;
 }
 
 .esqueleto-grade {
@@ -1692,7 +1889,7 @@ a.chip-setor:hover {
 
 .esqueleto-bloco {
   height: 96px;
-  border: 1px solid var(--linha-suave);
+  border-radius: var(--raio-cartao);
 }
 
 @keyframes brilho {
@@ -1710,8 +1907,11 @@ a.chip-setor:hover {
   padding: 64px 16px;
 }
 
+/* Fora do sistema o vazio é o conteúdo inteiro da página: sobe para o raio de painel. */
 .pagina-solta .vazio {
   margin-top: 32px;
+  border-radius: var(--raio-painel);
+  box-shadow: var(--elevacao-1);
 }
 
 /* ---------- Prints no texto das instruções ---------- */
@@ -1725,16 +1925,18 @@ a.chip-setor:hover {
   display: block;
   max-width: 100%;
   padding: 0;
+  overflow: hidden;
   background: var(--branco);
-  border: 1px solid var(--linha);
-  box-shadow: var(--sombra);
+  border: 1px solid var(--linha-suave);
+  border-radius: var(--raio-item);
+  box-shadow: var(--elevacao-1);
   cursor: zoom-in;
   transition: border-color var(--transicao), box-shadow var(--transicao);
 }
 
 .print-botao:hover {
   border-color: var(--azul-claro);
-  box-shadow: var(--sombra-hover);
+  box-shadow: var(--elevacao-2);
 }
 
 .print-botao img {
@@ -1758,7 +1960,8 @@ a.chip-setor:hover {
   padding: 8px 12px;
   font-size: var(--fs-meta);
   color: var(--ink-soft);
-  border: 1px dashed var(--linha);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio-controle);
 }
 
 .print-ampliado {
@@ -1780,8 +1983,9 @@ a.chip-setor:hover {
   max-width: 100%;
   max-height: calc(100vh - 120px);
   max-height: calc(100dvh - 120px);
+  border-radius: var(--raio-item);
   background: var(--branco);
-  box-shadow: var(--sombra-forte);
+  box-shadow: var(--elevacao-4);
 }
 
 .print-ampliado-legenda {
@@ -1800,13 +2004,20 @@ a.chip-setor:hover {
 .editor-blocos {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--linha);
-  border-radius: var(--raio);
+  border: 1px solid var(--linha-campo);
+  border-radius: var(--raio-controle);
   background: var(--branco);
   transition: border-color var(--transicao), box-shadow var(--transicao);
 }
 
+.editor-blocos:hover {
+  border-color: var(--ink-soft);
+}
+
+/* Como nos campos: o contorno transparente vira anel no alto contraste. */
 .editor-blocos:focus-within {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
   border-color: var(--azul);
   box-shadow: 0 0 0 1px var(--azul);
 }
@@ -1837,14 +2048,17 @@ a.chip-setor:hover {
   padding: 10px;
   background: var(--pagina);
   border: 1px solid var(--linha-suave);
+  border-radius: var(--raio-item);
 }
 
 .bloco-print-imagem {
   position: relative;
   display: flex;
   justify-content: center;
+  overflow: hidden;
   background: var(--branco);
   border: 1px solid var(--linha-suave);
+  border-radius: var(--raio-controle);
 }
 
 .bloco-print-imagem img {
@@ -1906,14 +2120,16 @@ a.chip-setor:hover {
   margin: 4px 12px;
 }
 
-/* No lugar do que saiu (etapa, print, anexo): neutra e tracejada, como um espaço vago. */
+/* No lugar do que saiu (etapa, print, anexo): neutra e sólida. O tracejado fica só onde se pode
+   soltar ou acrescentar alguma coisa. */
 .desfazer-aqui {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: var(--e-2) var(--e-2) var(--e-2) var(--e-3);
   background: var(--fundo-neutro);
-  border: 1px dashed var(--linha-forte);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio-item);
   font-size: var(--fs-meta);
   color: var(--ink-muted);
 }
@@ -1955,15 +2171,18 @@ a.chip-setor:hover {
   animation: aparecer 140ms ease-out;
 }
 
+/* Como o modal: a borda transparente vira o limite da camada no alto contraste. */
 .marcar {
   display: flex;
   flex-direction: column;
   width: min(1200px, 100%);
   max-height: calc(100vh - 32px);
   max-height: calc(100dvh - 32px);
+  overflow: hidden;
   background: var(--branco);
-  border-top: 3px solid var(--azul);
-  box-shadow: var(--sombra-forte);
+  border: 1px solid transparent;
+  border-radius: var(--raio-painel);
+  box-shadow: var(--elevacao-4);
 }
 
 .marcar-barra {
@@ -1985,6 +2204,7 @@ a.chip-setor:hover {
 .marcar-cor {
   width: 28px;
   height: 28px;
+  border-radius: var(--raio-controle);
   background: var(--c);
   border: 2px solid var(--branco);
   outline: 1px solid var(--linha);
@@ -2032,8 +2252,9 @@ a.chip-setor:hover {
   max-width: 100%;
   max-height: calc(100vh - 230px);
   max-height: calc(100dvh - 230px);
+  border-radius: var(--raio-mini);
   background: var(--branco);
-  box-shadow: var(--sombra);
+  box-shadow: var(--elevacao-1);
   cursor: crosshair;
   touch-action: none;
 }
@@ -2076,15 +2297,19 @@ a.chip-setor:hover {
     left: 0;
     top: 0;
     width: min(290px, 86vw);
+    /* Transparente na tela; no alto contraste, a borda separa o menu da página. */
+    border-right: 1px solid transparent;
     transform: translateX(-100%);
     visibility: hidden;
     transition: transform 220ms ease, visibility 0s linear 220ms;
   }
 
+  /* Aberto, o menu é uma camada sobre a página: raio de painel do lado de fora. */
   .lateral[data-aberta="true"] {
+    border-radius: 0 var(--raio-painel) var(--raio-painel) 0;
     transform: none;
     visibility: visible;
-    box-shadow: var(--sombra-forte);
+    box-shadow: var(--elevacao-4);
     transition: transform 220ms ease;
   }
 
@@ -2118,8 +2343,11 @@ a.chip-setor:hover {
 }
 
 @media (max-width: 600px) {
+  /* No celular a escala desce um passo nas superfícies, sem regra por seletor. */
   :root {
     --fs-titulo: 24px;
+    --raio-cartao: 12px;
+    --raio-painel: 14px;
   }
 
   .aba-longo {
@@ -2145,17 +2373,22 @@ a.chip-setor:hover {
     align-items: stretch;
   }
 
-  .topo-acoes .btn-primario span {
+  .topo-acoes .btn-tonal span {
     display: none;
   }
 
-  .topo-acoes .btn-primario {
+  .topo-acoes .btn-tonal {
     width: 36px;
     padding: 0;
   }
 
   .barra-topo {
     gap: 8px;
+  }
+
+  /* No celular o painel ocupa a tela inteira: sem raio. */
+  .gaveta {
+    border-radius: 0;
   }
 }
 
@@ -2185,9 +2418,40 @@ a.chip-setor:hover {
 
   /* Toque (celular, tablet, notebook com tela de toque): alvos de 44px sem mudar nada no mouse.
      Campos a 16px porque, abaixo disso, o Safari do iPhone dá zoom ao focar. No fim do arquivo
-     para vencer as regras de mesmo peso declaradas acima (.trecho-texto, .bloco-print-barra). */
+     para vencer as regras de mesmo peso declaradas acima (.trecho-texto, .bloco-print-barra).
+     min-height, e não height: o que já é maior (a ação do Executar, de 48px) fica como está. */
+  .btn,
+  .busca-gatilho,
+  .nav-item,
+  .input,
+  .select {
+    min-height: 44px;
+  }
+
+  /* O "+" do topo no celular e o "Sair" são só ícone: ganham também 44 de largura. */
   .btn-sm {
-    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* Links curtos fora de texto corrido. A trilha cresce por padding: no toque ela fica 24px mais
+     alta e desce o cabeçalho junto. Nomes curtos de setor (TI, RH) chegam a 44px de largura; o
+     min-width vale porque o link é item do flex da trilha. */
+  .trilha a {
+    min-width: 44px;
+    padding-block: 12px;
+    text-align: center;
+  }
+
+  /* O chip do setor cresce por fora, sem mudar o desenho: 22px por dentro da borda + 2 × 11px. */
+  a.chip-setor {
+    position: relative;
+  }
+
+  a.chip-setor::after {
+    content: "";
+    position: absolute;
+    inset: -11px 0;
   }
 
   .btn-icone,
@@ -2215,14 +2479,91 @@ a.chip-setor:hover {
     appearance: auto;
   }
 
+  /* A seta própria do select é uma imagem de cor fixa, que some no tema escuro do alto contraste:
+     lá volta a seta do sistema. */
+  .select {
+    appearance: auto;
+    padding-right: 12px;
+    background-image: none;
+  }
+
   /* Alto contraste do Windows: sombras e fundos somem, e com eles o estado selecionado. */
   [aria-pressed="true"],
   [aria-current="page"],
   [aria-current="step"],
+  [aria-selected="true"],
   .caixa[data-selecionada="true"],
-  .galho[data-ativo] {
+  .galho[data-ativo],
+  .lt-item[data-vendo="true"] .lt-conteudo,
+  .escolha-acesso[data-escolhida] {
     outline: 2px solid Highlight;
     outline-offset: 2px;
+  }
+
+  /* O anel de foco forçado também é Highlight sólido de 2px: com o foco no vizinho, apareceriam dois
+     anéis iguais. O escolhido fica tracejado e só o focado fica sólido. [aria-selected] fica de fora:
+     na busca ele é o foco virtual, e continua sólido. */
+  :is(
+      [aria-pressed="true"],
+      [aria-current="page"],
+      [aria-current="step"],
+      .caixa[data-selecionada="true"],
+      .galho[data-ativo],
+      .lt-item[data-vendo="true"] .lt-conteudo,
+      .escolha-acesso[data-escolhida]
+    ):not(:focus-visible) {
+    outline-style: dashed;
+  }
+
+  /* Por dentro onde o contorno de fora seria cortado: a aba pela rolagem da barra de abas, o
+     resultado da busca pela lista que rola. O resultado ativo já tem contorno de foco próprio, mais
+     específico, que aqui troca de cor. */
+  .aba[aria-current="page"] {
+    outline-offset: -2px;
+  }
+
+  .paleta-item[aria-selected="true"] {
+    outline-color: Highlight;
+    outline-offset: -2px;
+  }
+
+  /* Camadas: sem a sombra, só a borda separa o painel, o modal e o Marcar print da página. */
+  .gaveta,
+  .modal,
+  .marcar {
+    border: 1px solid CanvasText;
+  }
+
+  /* Sem o opacity, o aria-disabled ficaria igual ao habilitado: pinta como o disabled nativo. */
+  .btn[aria-disabled="true"],
+  .btn[aria-disabled="true"]:hover {
+    color: GrayText;
+    border-color: GrayText;
+  }
+
+  /* O modo forçado apaga o fundo e a sombra da lasca. Ela mantém a cor do setor (é só uma amostra,
+     o nome está ao lado) e ganha contorno na cor do texto do tema, visível em fundo claro ou escuro. */
+  .nav-setor-ponto,
+  .chip-setor::before,
+  .pontos-setores i,
+  .filtro .ponto,
+  .setor-linha-cor,
+  .caminho-sub a::before,
+  .raia-nome strong::before,
+  .raia-sigla::before,
+  .proc-cabeca:not(.com-faixa) h1::before {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+  }
+}
+
+/* O logo e o símbolo são PNG brancos, feitos para o azul: no alto contraste de fundo claro eles
+   somem no Canvas (no Executar, o símbolo é todo o conteúdo do link de voltar). Lá viram pretos. */
+@media (forced-colors: active) and (prefers-color-scheme: light) {
+  .lateral-topo img,
+  .login-marca img,
+  .exec-topo img {
+    filter: brightness(0);
   }
 }
 

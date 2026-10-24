@@ -157,7 +157,6 @@ export function BuscaRapida({ aoFechar }: { aoFechar: () => void }) {
           <Icone nome="busca" />
           <input
             className="input"
-            autoFocus
             placeholder="Buscar por título, código, setor ou assunto…"
             value={termo}
             onChange={(e) => setTermo(e.target.value)}

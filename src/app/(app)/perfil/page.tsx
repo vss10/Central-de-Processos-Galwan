@@ -1,6 +1,7 @@
 import { exigirUsuario } from "@/lib/auth";
 import { ROTULO_PAPEL, type Papel } from "@/lib/tipos";
 import { Avatar, ChipSetor } from "@/components/basicos";
+import { Icone } from "@/components/Icone";
 import { FormSenha } from "./FormSenha";
 
 export const metadata = { title: "Meu perfil" };
@@ -18,7 +19,8 @@ export default async function PaginaPerfil({ searchParams }: { searchParams: Pro
 
       {(primeiro || u.trocarSenha) && (
         <div className="aviso">
-          Bem-vindo à Central de Processos. Antes de continuar, troque a senha provisória por uma senha só sua.
+          <Icone nome="info" /> Bem-vindo à Central de Processos. Antes de continuar, troque a senha provisória por uma
+          senha só sua.
         </div>
       )}
 

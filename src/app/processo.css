@@ -10,6 +10,7 @@
   overflow: hidden;
   padding: var(--e-5) var(--e-6);
   margin-bottom: var(--e-6);
+  border-radius: var(--raio-painel);
   background: var(--azul);
   color: var(--branco);
 }
@@ -70,13 +71,16 @@
   margin-bottom: var(--e-3);
 }
 
+/* O clip leva o fundo de hover das linhas ao raio da lista; por isso o foco da linha vai para dentro. */
 .continuar-lista {
   margin: 0;
   padding: 0;
   list-style: none;
+  overflow: clip;
   background: var(--branco);
   border: 1px solid var(--linha-suave);
-  box-shadow: var(--sombra);
+  border-radius: var(--raio-cartao);
+  box-shadow: var(--elevacao-superficie);
 }
 
 .continuar-lista li + li {
@@ -93,6 +97,13 @@
 
 .continuar-linha:hover {
   background: var(--fundo-sutil);
+}
+
+/* O raio é o do canto de dentro da lista (cartão menos a borda): assim o anel acompanha a quina nas
+   linhas da ponta em vez de ser recortado pelo overflow da lista. */
+.continuar-linha:focus-visible {
+  outline-offset: -3px;
+  border-radius: calc(var(--raio-cartao) - 1px);
 }
 
 .continuar-linha:hover .continuar-acao {
@@ -144,11 +155,14 @@
   padding: 0 var(--e-4);
   background: var(--branco);
   border: 1px solid var(--linha-suave);
-  transition: border-color var(--transicao);
+  border-radius: var(--raio-item);
+  box-shadow: var(--elevacao-1);
+  transition: border-color var(--transicao), box-shadow var(--transicao);
 }
 
 .setor-linha:hover {
-  border-color: var(--linha-forte);
+  border-color: color-mix(in srgb, var(--c) 45%, white);
+  box-shadow: var(--elevacao-2);
 }
 
 .setor-linha:hover .setor-linha-nome {
@@ -158,8 +172,8 @@
 
 .setor-linha-cor {
   flex: none;
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 10px;
   background: var(--c);
 }
 
@@ -188,14 +202,14 @@
   padding: 18px 18px 16px;
   background: var(--branco);
   border: 1px solid var(--linha-suave);
-  border-top: 4px solid var(--c);
-  box-shadow: var(--sombra);
-  transition: transform var(--transicao), box-shadow var(--transicao);
+  border-radius: var(--raio-cartao);
+  box-shadow: var(--elevacao-superficie);
+  transition: border-color var(--transicao), box-shadow var(--transicao);
 }
 
 .setor-cartao:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--sombra-hover);
+  border-color: color-mix(in srgb, var(--c) 45%, white);
+  box-shadow: var(--elevacao-2);
 }
 
 button.setor-cartao {
@@ -216,24 +230,33 @@ button.setor-cartao {
   gap: 14px;
 }
 
-/* Exemplo de etapa na cor escolhida, dentro do cadastro de setor. */
-.caixa-exemplo {
+/* Exemplo de etapa na cor escolhida, dentro do cadastro de setor: o contorno vai na cor cheia,
+   porque a etapa de verdade só tinge a borda e a amostra precisa mostrar a cor. Com .caixa no
+   seletor para vencer a borda da regra .caixa, que vem depois. */
+.caixa.caixa-exemplo {
   margin-top: var(--e-2);
   pointer-events: none;
+  border-color: var(--c);
 }
 
 .linha-nome-sigla {
   grid-template-columns: minmax(0, 1fr) 120px;
 }
 
+/* Sem a tampa colorida do cartão, a cor do setor vai para a sigla, cheia, com o texto que
+   textoSobre() escolhe: continua sendo a coisa mais visível do cartão. */
 .setor-sigla {
   position: absolute;
   right: 14px;
   top: 12px;
+  padding: 0 9px;
+  border-radius: var(--raio-pilula);
+  background: var(--c);
   font-size: var(--fs-mini);
   font-weight: 700;
-  letter-spacing: 0.12em;
-  color: var(--ink-muted);
+  line-height: 22px;
+  letter-spacing: 0.06em;
+  color: var(--c-texto, var(--branco));
 }
 
 /* ---------- Cartão de processo ---------- */
@@ -242,17 +265,24 @@ button.setor-cartao {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 18px 20px 16px;
+  padding: 16px 18px 14px;
   background: var(--branco);
   border: 1px solid var(--linha-suave);
-  box-shadow: var(--sombra);
-  transition: transform var(--transicao), box-shadow var(--transicao), border-color var(--transicao);
+  border-radius: var(--raio-cartao);
+  box-shadow: var(--elevacao-superficie);
+  transition: box-shadow var(--transicao), border-color var(--transicao);
 }
 
+/* O cartão não pula: o hover se lê pelo contorno na cor do setor, pela sombra e pelo título. */
 .cp:hover {
-  transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--c) 35%, white);
-  box-shadow: var(--sombra-hover);
+  border-color: color-mix(in srgb, var(--c) 45%, white);
+  box-shadow: var(--elevacao-2);
+}
+
+.cp:hover .cp-titulo {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--azul) 35%, white);
+  text-underline-offset: 3px;
 }
 
 .cp-topo {
@@ -313,17 +343,8 @@ button.setor-cartao {
   margin-bottom: 22px;
   background: var(--branco);
   border: 1px solid var(--linha-suave);
-  box-shadow: var(--sombra);
-}
-
-.proc-cabeca::before {
-  content: "";
-  position: absolute;
-  left: -1px;
-  right: -1px;
-  top: -1px;
-  height: 4px;
-  background: var(--c);
+  border-radius: var(--raio-painel);
+  box-shadow: var(--elevacao-superficie);
 }
 
 .proc-cabeca h1 {
@@ -337,6 +358,17 @@ button.setor-cartao {
   margin-top: 0;
 }
 
+/* Página do setor: sem faixa, a cor do setor vem na lasca que abre o título. */
+.proc-cabeca:not(.com-faixa) h1::before {
+  content: "";
+  display: inline-block;
+  width: 14px;
+  height: 22px;
+  margin: 0 14px 0 4px;
+  vertical-align: -1px;
+  background: var(--c);
+}
+
 .proc-meta {
   display: flex;
   flex-wrap: wrap;
@@ -347,7 +379,9 @@ button.setor-cartao {
   color: var(--ink-muted);
 }
 
-.proc-meta span {
+/* Só os filhos diretos: com ".proc-meta span", o avatar herdava inline-flex e as iniciais
+   encostavam à esquerda do círculo. */
+.proc-meta > span {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -367,14 +401,16 @@ button.setor-cartao {
   flex-wrap: wrap;
 }
 
-/* Cabeçalho do processo: a faixa de percurso fecha o cartão, então ele não tem fio de cor no
-   topo nem respiro embaixo. */
+/* Cabeçalho do processo: a faixa de percurso fecha o cartão, então ele não tem respiro embaixo. */
 .proc-cabeca.com-faixa {
   padding: 22px 28px 0;
 }
 
-.proc-cabeca.com-faixa::before {
-  display: none;
+/* A faixa fina (processo de um setor só) não recebe foco: aí o próprio cartão recorta as pontas.
+   Com a faixa larga, o raio vai nos rótulos (regra da faixa), porque um recorte aqui cortaria o anel
+   de foco dos trechos. */
+.proc-cabeca.com-faixa:has(> .proc-percurso:last-child > .faixa-fina:last-child) {
+  overflow: clip;
 }
 
 /* Com pouca largura, os botões descem para baixo do título em vez de espremê-lo. */
@@ -498,7 +534,13 @@ button.setor-cartao {
   margin-bottom: 18px;
   padding: 12px 16px;
   background: color-mix(in srgb, var(--ambar) 8%, white);
-  border-left: 3px solid var(--ambar);
+  border: 1px solid color-mix(in srgb, var(--ambar) 40%, white);
+  border-radius: var(--raio-item);
+}
+
+/* Só o ícone da frase: o segundo span tem os botões, que ficam com a cor deles. */
+.banner-versao > span:first-child > svg {
+  color: var(--ambar-texto);
 }
 
 /* ---------- Faixa de percurso ---------- */
@@ -507,7 +549,10 @@ button.setor-cartao {
    aqui e significa troca de mãos: por isso aparece entre trechos e nunca nas pontas. Cada trecho
    é um container, e o rótulo encolhe para a sigla quando o trecho fica estreito. */
 .faixa {
-  --corte: 14px;
+  /* Corte a 14°, o ângulo do símbolo (44px de altura × tan 14° ≈ 11px), e uma fresta de 3px entre os
+     trechos, como o canal que separa as barras do G. */
+  --corte: 11px;
+  --fresta-faixa: 3px;
   /* Trecho de subprocesso restrito: quantas etapas há lá dentro não se sabe, então a largura é
      fixa e não proporcional. */
   --largura-restrito: 168px;
@@ -517,14 +562,13 @@ button.setor-cartao {
   list-style: none;
 }
 
-/* O encaixe sobrepõe 1px a mais que o corte: assim, sob a borda suavizada do clip-path de cada
-   trecho fica a cor do trecho anterior, e não o branco do fundo (que aparecia como costura). */
+/* O trecho entra sob o corte do anterior e para a fresta antes dele: a fresta mostra o fundo. */
 .faixa-trecho {
   position: relative;
   flex: 1 1 0;
   min-width: 92px;
   height: 44px;
-  margin-left: calc(-1 * var(--corte) - 1px);
+  margin-left: calc(var(--fresta-faixa) - var(--corte));
   container-type: inline-size;
 }
 
@@ -557,6 +601,17 @@ button.setor-cartao {
   clip-path: polygon(var(--corte) 0, 100% 0, calc(100% - var(--corte)) 100%, 0 100%);
 }
 
+/* No cabeçalho, o rótulo fica sempre em duas linhas, como na execução: com a quebra automática, um
+   trecho largo ficava em uma linha e o estreito em duas, na mesma faixa. */
+.faixa-cabecalho .faixa-rotulo {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  justify-content: center;
+  row-gap: 0;
+  line-height: 1.15;
+}
+
 .faixa-trecho:first-child .faixa-rotulo {
   padding-left: var(--respiro-faixa, 12px);
   clip-path: polygon(0 0, 100% 0, calc(100% - var(--corte)) 100%, 0 100%);
@@ -580,37 +635,37 @@ button.faixa-rotulo:hover .faixa-nome {
   outline: none;
 }
 
-/* :focus-visible, e não :focus-within, para o contorno não ficar depois de um clique de mouse. */
-.faixa-trecho:has(.faixa-rotulo:focus-visible) {
-  z-index: 1;
-  outline: 2px solid var(--foco);
-  outline-offset: 2px;
-}
-
-/* O primeiro e o último trecho encostam na borda do cabeçalho (e, no celular, da faixa que rola),
-   que cortaria o contorno de fora: neles o anel fica por dentro, rente à borda (o rótulo de duas
-   linhas ocupa quase toda a altura) e longe do corte diagonal, com um fio branco que o separa da
-   cor do setor. */
-.faixa-trecho:is(:first-child, :last-child):has(.faixa-rotulo:focus-visible) {
-  outline: none;
-}
-
-.faixa-trecho:is(:first-child, :last-child):has(.faixa-rotulo:focus-visible)::before {
+/* Foco: o anel fica por dentro do trecho, entre os dois cortes, com um fio branco que o separa da
+   cor do setor. Por fora, ele cruzaria o corte do vizinho e, nas pontas, seria cortado pela borda do
+   cabeçalho (e, no celular, da faixa que rola); nas pontas ele vai até a borda e segue o raio.
+   :focus-visible, e não :focus-within, para o anel não ficar depois de um clique de mouse. */
+.faixa-trecho:has(.faixa-rotulo:focus-visible)::before {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: 0 var(--corte);
   z-index: 1;
   border: 2px solid var(--foco);
   box-shadow: inset 0 0 0 2px var(--branco);
   pointer-events: none;
 }
 
-.faixa-trecho:first-child:not(:only-child):has(.faixa-rotulo:focus-visible)::before {
-  right: var(--corte);
+.faixa-trecho:first-child:has(.faixa-rotulo:focus-visible)::before {
+  left: 0;
 }
 
-.faixa-trecho:last-child:not(:only-child):has(.faixa-rotulo:focus-visible)::before {
-  left: var(--corte);
+.faixa-trecho:last-child:has(.faixa-rotulo:focus-visible)::before {
+  right: 0;
+}
+
+/* No cabeçalho, a faixa fecha o cartão: as pontas de fora seguem o raio dele (menos 1px de borda). */
+.proc-percurso:last-child > .faixa-cabecalho:last-child > .faixa-trecho:first-child .faixa-rotulo,
+.proc-percurso:last-child > .faixa-cabecalho:last-child > .faixa-trecho:first-child:has(.faixa-rotulo:focus-visible)::before {
+  border-bottom-left-radius: calc(var(--raio-painel) - 1px);
+}
+
+.proc-percurso:last-child > .faixa-cabecalho:last-child > .faixa-trecho:last-child .faixa-rotulo,
+.proc-percurso:last-child > .faixa-cabecalho:last-child > .faixa-trecho:last-child:has(.faixa-rotulo:focus-visible)::before {
+  border-bottom-right-radius: calc(var(--raio-painel) - 1px);
 }
 
 /* Só partes restritas: listras claras e neutras, que não se leem como um bloco de tamanho. */
@@ -623,7 +678,7 @@ button.faixa-rotulo:hover .faixa-nome {
   color: var(--ink);
 }
 
-/* Nome, sigla e cadeado andam juntos; a contagem quebra para baixo quando falta largura. */
+/* Nome, sigla e cadeado andam juntos, na linha de cima; a contagem fica na de baixo. */
 .faixa-setor {
   display: inline-flex;
   align-items: center;
@@ -679,19 +734,11 @@ button.faixa-rotulo:hover .faixa-nome {
   }
 }
 
+/* Do lado do corte, o anel de foco por dentro começa em --corte e tem 4px (borda e fio branco): no
+   trecho estreito, o texto fica só um pouco mais para dentro que isso, para não encostar nele. */
 @container (max-width: 100px) {
   .faixa-rotulo {
-    padding: 0 calc(var(--corte) + 4px);
-  }
-
-  /* Do lado do corte, o anel de foco por dentro do primeiro e do último trecho começa em --corte e
-     tem 4px (borda e fio branco): o texto fica mais para dentro, para não encostar nele. */
-  .faixa-trecho:last-child .faixa-rotulo {
-    padding-left: calc(var(--corte) + 8px);
-  }
-
-  .faixa-trecho:first-child .faixa-rotulo {
-    padding-right: calc(var(--corte) + 8px);
+    padding: 0 calc(var(--corte) + 8px);
   }
 }
 
@@ -701,22 +748,13 @@ button.faixa-rotulo:hover .faixa-nome {
   }
 }
 
-/* Se um trecho precisa da sigla, todos usam a sigla, montados do mesmo jeito: a sigla em cima e a
-   contagem embaixo, como na execução (data-siglas vem de medirSiglas, em basicos.tsx). */
+/* Se um trecho precisa da sigla, todos usam a sigla (data-siglas vem de medirSiglas, em basicos.tsx). */
 .faixa[data-siglas] .faixa-nome {
   display: none;
 }
 
 .faixa[data-siglas] .faixa-sigla {
   display: inline;
-}
-
-.faixa[data-siglas] .faixa-rotulo {
-  flex-direction: column;
-  flex-wrap: nowrap;
-  align-items: flex-start;
-  justify-content: center;
-  row-gap: 0;
 }
 
 /* Executar: cada trecho se preenche conforme as etapas são concluídas. O preenchimento parcial
@@ -788,25 +826,63 @@ button.faixa-rotulo:hover .faixa-nome {
   color: var(--ink-muted);
 }
 
-/* Muitos trechos: a faixa rola sozinha, e não a página. O respiro dos quatro lados, desfeito pela
-   margem negativa, deixa o recorte da rolagem fora do contorno de foco. */
+/* A faixa mora num trilho branco, que dá acabamento aos trechos lavados (os por fazer ficam a 14%)
+   sem mexer no preenchimento. Com muitos trechos, ela rola sozinha, e não a página; o anel de foco
+   fica por dentro de cada trecho, então o recorte da rolagem não o corta. */
 .faixa-execucao {
   overflow-x: auto;
   scrollbar-width: none;
+  margin: 0;
   padding: 4px;
-  margin: -4px;
+  background: var(--branco);
+  border: 1px solid var(--linha-suave);
+  border-radius: var(--raio-cartao);
+  box-shadow: var(--elevacao-superficie);
 }
 
-/* Fina (cartões, busca, editor e cabeçalho de processo de um setor só): 8px, sem texto. */
+/* A ponta dos trechos é o raio do trilho menos o respiro de 4 (10 no computador, 8 no celular, onde
+   o trilho desce para 12), para as curvas ficarem concêntricas; o anel de foco segue o mesmo raio. */
+.faixa-execucao > .faixa-trecho:first-child .faixa-rotulo,
+.faixa-execucao > .faixa-trecho:first-child:has(.faixa-rotulo:focus-visible)::before {
+  border-radius: calc(var(--raio-cartao) - 4px) 0 0 calc(var(--raio-cartao) - 4px);
+}
+
+.faixa-execucao > .faixa-trecho:last-child .faixa-rotulo,
+.faixa-execucao > .faixa-trecho:last-child:has(.faixa-rotulo:focus-visible)::before {
+  border-radius: 0 calc(var(--raio-cartao) - 4px) calc(var(--raio-cartao) - 4px) 0;
+}
+
+.faixa-execucao > .faixa-trecho:only-child .faixa-rotulo,
+.faixa-execucao > .faixa-trecho:only-child:has(.faixa-rotulo:focus-visible)::before {
+  border-radius: calc(var(--raio-cartao) - 4px);
+}
+
+/* O miolo branco do trecho previsto, 2px para dentro, acompanha a ponta: as listras ficam com a
+   mesma espessura também na curva. */
+.faixa-execucao > .faixa-trecho:last-child[data-previsto] .faixa-rotulo::before {
+  border-radius: 0 calc(var(--raio-cartao) - 6px) calc(var(--raio-cartao) - 6px) 0;
+}
+
+/* Fina (cartões, busca, editor e cabeçalho de processo de um setor só): 8px, sem texto, com as
+   pontas arredondadas. O corte de 2px (8px × tan 14°) com os trechos encostados deixa entre eles
+   uma fenda de 2px no mesmo ângulo. */
 .faixa-fina {
-  --corte: 4px;
+  --corte: 2px;
   --largura-restrito: 15%;
+  overflow: hidden;
+  border-radius: var(--raio-mini);
+}
+
+/* No cabeçalho, quem arredonda é o cartão, que recorta a faixa. */
+.proc-percurso > .faixa-fina {
+  border-radius: 0;
 }
 
 .faixa-fina .faixa-trecho {
   display: block;
   min-width: 10px;
   height: 8px;
+  margin-left: 0;
   background: var(--c);
   container-type: normal;
   clip-path: polygon(var(--corte) 0, 100% 0, calc(100% - var(--corte)) 100%, 0 100%);
@@ -830,10 +906,12 @@ button.faixa-rotulo:hover .faixa-nome {
 
 /* ---------- Seletor de visão ---------- */
 
+/* Trilho e segmento concêntricos: o raio de dentro é o de fora menos o respiro de 3px. */
 .visoes {
   display: inline-flex;
   padding: 3px;
   gap: 2px;
+  border-radius: var(--raio-item);
   background: var(--trilho);
 }
 
@@ -843,28 +921,38 @@ button.faixa-rotulo:hover .faixa-nome {
   gap: 7px;
   height: 34px;
   padding: 0 14px;
+  border-radius: calc(var(--raio-item) - 3px);
   font-size: var(--fs-meta);
   font-weight: 600;
   color: var(--ink-muted);
   background: transparent;
   border: none;
+  transition: color var(--transicao), background var(--transicao), box-shadow var(--transicao);
 }
 
-/* Mesma linguagem da aba ativa: barra azul de 3px embaixo. */
+.visao:hover:not([aria-pressed="true"]) {
+  color: var(--ink);
+  background: rgb(255 255 255 / 0.55);
+}
+
+/* O escolhido é um segmento branco elevado; a barra de 3px fica só na aba, que é outra coisa.
+   O contorno em --ink-soft (5:1 no trilho) é o que garante 3:1 ao estado: fundo e sombra não chegam lá. */
 .visao[aria-pressed="true"] {
   background: var(--branco);
   color: var(--ink);
-  box-shadow: var(--sombra-leve), inset 0 -3px 0 var(--azul);
+  box-shadow: 0 0 0 1px var(--ink-soft), var(--elevacao-2);
 }
 
 /* Escrever / Visualizar nos campos de texto do editor. */
 .visoes.compacta {
   padding: 2px;
+  border-radius: var(--raio-controle);
 }
 
 .visoes.compacta .visao {
   height: 26px;
   padding: 0 10px;
+  border-radius: calc(var(--raio-controle) - 2px);
   font-size: var(--fs-mini);
 }
 
@@ -901,7 +989,8 @@ button.faixa-rotulo:hover .faixa-nome {
   padding: var(--e-4) var(--e-5) var(--e-5);
   background: var(--branco);
   border: 1px solid var(--linha-suave);
-  box-shadow: var(--sombra);
+  border-radius: var(--raio-painel);
+  box-shadow: var(--elevacao-superficie);
 }
 
 .como-ler-cabeca {
@@ -951,20 +1040,23 @@ button.faixa-rotulo:hover .faixa-nome {
 
 .como-ler-amostra .grupo {
   flex: 1;
-  margin: 0 10px 10px 0;
+  margin: 0 0 6px;
 }
 
+/* Na amostra, o cabeçalho é o grupo inteiro: arredonda nos quatro cantos, como o grupo fechado. */
 .como-ler-amostra .grupo-cabeca {
   padding: var(--e-2) var(--e-3);
   border-bottom: none;
+  border-radius: calc(var(--raio-painel) - 1px);
 }
 
-.como-ler-bifurcacao {
+.como-ler-amostra > .fluxo-no {
   flex: 1;
   align-items: center;
 }
 
 .como-ler-passagem {
+  --fundo-marca: var(--branco);
   gap: var(--e-3);
   font-size: var(--fs-meta);
 }
@@ -975,7 +1067,8 @@ button.faixa-rotulo:hover .faixa-nome {
 
 .como-ler-restrito {
   padding: var(--e-2) var(--e-3);
-  border: 1px dashed var(--linha-forte);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio-item);
 }
 
 /* ---------- Caixinha de etapa ---------- */
@@ -987,27 +1080,30 @@ button.faixa-rotulo:hover .faixa-nome {
   flex-direction: column;
   gap: 6px;
   width: 100%;
-  padding: 12px 16px 12px 18px;
+  padding: 12px 16px;
   text-align: left;
   background: var(--branco);
-  border: 1px solid color-mix(in srgb, var(--c) 26%, white);
-  border-left: 4px solid var(--c);
-  transition: transform var(--transicao), box-shadow var(--transicao), background var(--transicao);
+  border: 1px solid color-mix(in srgb, var(--c) 18%, var(--linha-suave));
+  border-radius: var(--raio-item);
+  box-shadow: var(--elevacao-1);
+  transition: border-color var(--transicao), box-shadow var(--transicao), background var(--transicao);
 }
 
+/* A etapa não pula: o hover se lê pelo contorno na cor do setor e pela sombra. */
 .caixa:hover {
-  background: color-mix(in srgb, var(--c) 4%, white);
-  box-shadow: var(--sombra-hover);
-  transform: translateX(2px);
+  border-color: color-mix(in srgb, var(--c) 50%, white);
+  box-shadow: var(--elevacao-2);
 }
 
+/* Aberta no painel: borda azul colada (1px da borda e 1px de anel). No alto contraste, onde a
+   sombra some, quem marca a etapa aberta é o contorno Highlight do bloco forced-colors (globals.css). */
 .caixa[data-selecionada="true"] {
-  background: color-mix(in srgb, var(--c) 9%, white);
-  outline: 2px solid var(--azul);
-  outline-offset: 2px;
+  background: color-mix(in srgb, var(--c) 5%, white);
+  border-color: var(--azul);
+  box-shadow: 0 0 0 1px var(--azul), var(--elevacao-2);
 }
 
-/* Afastado da faixa do setor, o contorno de foco não se confunde com ela. */
+/* Afastado da borda azul da etapa aberta, o contorno de foco não se confunde com ela. */
 .caixa:focus-visible,
 .grupo-cabeca:focus-visible {
   outline-offset: 3px;
@@ -1016,7 +1112,7 @@ button.faixa-rotulo:hover .faixa-nome {
 .caixa-texto {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -1033,7 +1129,9 @@ button.faixa-rotulo:hover .faixa-nome {
   display: block;
   width: 120px;
   height: 72px;
-  border: 1px solid var(--linha);
+  overflow: hidden;
+  border: 1px solid var(--linha-suave);
+  border-radius: var(--raio-controle);
   background: var(--fundo-sutil);
 }
 
@@ -1050,6 +1148,7 @@ button.faixa-rotulo:hover .faixa-nome {
   right: 0;
   bottom: 0;
   padding: 1px 6px;
+  border-radius: var(--raio-mini) 0 0 0;
   font-size: var(--fs-mini);
   font-weight: 600;
   background: var(--azul);
@@ -1077,6 +1176,7 @@ button.faixa-rotulo:hover .faixa-nome {
 }
 
 .caixa-desc {
+  margin-top: 2px;
   font-size: var(--fs-meta);
   color: var(--ink-muted);
   display: -webkit-box;
@@ -1090,6 +1190,7 @@ button.faixa-rotulo:hover .faixa-nome {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+  margin-top: 4px;
 }
 
 .ferramenta {
@@ -1097,10 +1198,11 @@ button.faixa-rotulo:hover .faixa-nome {
   align-items: center;
   gap: 5px;
   padding: 2px 8px;
+  border-radius: var(--raio-mini);
   font-size: var(--fs-mini);
   font-weight: 600;
   background: color-mix(in srgb, var(--azul-claro) 12%, white);
-  color: #0d5577;
+  color: var(--azul-claro-texto);
 }
 
 .anexo-contagem {
@@ -1132,7 +1234,8 @@ button.faixa-rotulo:hover .faixa-nome {
   align-items: start;
 }
 
-/* trilho que liga os números */
+/* Trilho que liga os números, na cor de quem executa: ele muda de cor onde o processo troca de mãos,
+   a Faixa de percurso na vertical. */
 .fluxo-no:not(:last-child)::before {
   content: "";
   position: absolute;
@@ -1140,7 +1243,7 @@ button.faixa-rotulo:hover .faixa-nome {
   top: 40px;
   bottom: -14px;
   width: 2px;
-  background: linear-gradient(var(--linha), var(--linha));
+  background: color-mix(in srgb, var(--c) 40%, white);
 }
 
 .fluxo-num {
@@ -1150,8 +1253,10 @@ button.faixa-rotulo:hover .faixa-nome {
   place-items: center;
   width: 40px;
   height: 40px;
-  background: var(--branco);
-  border: 2px solid var(--c);
+  background: color-mix(in srgb, var(--c) 10%, white);
+  border: 1px solid color-mix(in srgb, var(--c) 60%, white);
+  border-radius: var(--raio-item);
+  color: var(--ink);
   font-size: var(--fs-meta);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -1169,8 +1274,9 @@ button.faixa-rotulo:hover .faixa-nome {
   position: absolute;
   inset: 6px;
   z-index: -1;
-  background: var(--branco);
-  border: 2px solid var(--c);
+  background: color-mix(in srgb, var(--c) 10%, white);
+  border: 1px solid color-mix(in srgb, var(--c) 60%, white);
+  border-radius: var(--raio-mini);
   transform: rotate(45deg);
 }
 
@@ -1186,8 +1292,8 @@ button.faixa-rotulo:hover .faixa-nome {
   transform: rotate(45deg);
 }
 
-/* Passagem entre setores: o trilho passa a ter a cor de quem recebe, e um segmento diagonal curto
-   nas duas cores repete a linguagem da faixa. */
+/* Passagem entre setores: o trilho passa a ter a cor de quem recebe, e duas lascas, de quem entrega
+   e de quem recebe, repetem a faixa, com a mesma fresta entre elas. */
 .fluxo-passagem {
   position: relative;
   display: grid;
@@ -1210,13 +1316,32 @@ button.faixa-rotulo:hover .faixa-nome {
   background: var(--c);
 }
 
+/* A fresta entre as lascas mostra o fundo: no Fluxo, a cor da página, que corta o trilho; no painel,
+   no Executar e no Como ler, o fundo do aviso, que cada um passa em --fundo-marca. */
 .fluxo-passagem-marca {
   position: relative;
   z-index: 1;
   justify-self: center;
-  width: 30px;
+  width: 32px;
   height: 12px;
-  background: linear-gradient(108deg, var(--c-de) 50%, var(--c) 50%);
+  background: linear-gradient(
+    104deg,
+    var(--c-de) calc(50% - 1.5px),
+    var(--fundo-marca, var(--pagina)) calc(50% - 1.5px) calc(50% + 1.5px),
+    var(--c) calc(50% + 1.5px)
+  );
+  clip-path: polygon(3px 0, 100% 0, calc(100% - 3px) 100%, 0 100%);
+}
+
+/* A etiqueta leva a tinta de quem recebe porque é ali que o trilho muda para a cor dele. */
+.fluxo-passagem > span:not(.fluxo-passagem-marca, .sr-only),
+.como-ler-passagem > span:not(.fluxo-passagem-marca) {
+  justify-self: start;
+  padding: 2px 12px;
+  border: 1px solid color-mix(in srgb, var(--c) calc(28% * var(--c-peso)), white);
+  border-radius: var(--raio-pilula);
+  background: color-mix(in srgb, var(--c) calc(9% * var(--c-peso)), white);
+  color: var(--ink-muted);
 }
 
 .fluxo-passagem b {
@@ -1263,24 +1388,32 @@ button.faixa-rotulo:hover .faixa-nome {
   place-items: center;
   width: 40px;
   height: 40px;
+  border-radius: var(--raio-item);
   background: var(--azul);
   color: var(--branco);
 }
 
 /* ---------- Grupo de subprocesso ("caixinha que contém caixinhas") ---------- */
 
+/* Uma folha de trás, vista de frente: branca, contornada na tinta do setor, 4px abaixo e 6px para
+   dentro. É desenho (sem desfoque), não sombra, e acompanha o raio sozinha. */
 .grupo {
   --c: var(--azul);
   position: relative;
-  background: color-mix(in srgb, var(--c) 4%, white);
-  border: 1px solid color-mix(in srgb, var(--c) 34%, white);
+  background: color-mix(in srgb, var(--c) calc(4% * var(--c-peso)), white);
+  border: 1px solid color-mix(in srgb, var(--c) calc(28% * var(--c-peso)), white);
+  border-radius: var(--raio-painel);
   box-shadow:
-    var(--desloca) var(--desloca) 0 calc(-1 * var(--fresta)) var(--pagina),
-    var(--desloca) var(--desloca) 0 0 color-mix(in srgb, var(--c) 30%, white),
-    calc(2 * var(--desloca)) calc(2 * var(--desloca)) 0 calc(-1 * var(--fresta)) var(--pagina),
-    calc(2 * var(--desloca)) calc(2 * var(--desloca)) 0 0 color-mix(in srgb, var(--c) 16%, white);
-  margin-right: calc(2 * var(--desloca));
-  margin-bottom: calc(2 * var(--desloca));
+    0 10px 0 -7px var(--branco),
+    0 10px 0 -6px color-mix(in srgb, var(--c) calc(36% * var(--c-peso)), white),
+    var(--elevacao-1);
+  margin-bottom: 6px;
+}
+
+/* Subprocesso sem acesso, em ciclo ou vazio: não há etapas por trás, então não há folha. */
+.grupo:has(> .grupo-restrito) {
+  box-shadow: var(--elevacao-1);
+  margin-bottom: 0;
 }
 
 /* O título (h3, h4…) só dá estrutura ao leitor de tela: a aparência é a do cabeçalho. */
@@ -1295,13 +1428,25 @@ button.faixa-rotulo:hover .faixa-nome {
   width: 100%;
   padding: 12px 14px 12px 16px;
   text-align: left;
-  background: color-mix(in srgb, var(--c) 12%, white);
+  background: color-mix(in srgb, var(--c) calc(9% * var(--c-peso)), white);
   border: none;
-  border-bottom: 1px solid color-mix(in srgb, var(--c) 24%, white);
+  border-bottom: 1px solid color-mix(in srgb, var(--c) calc(22% * var(--c-peso)), white);
+  border-radius: calc(var(--raio-painel) - 1px) calc(var(--raio-painel) - 1px) 0 0;
+  transition: background var(--transicao);
+}
+
+button.grupo-cabeca:hover {
+  background: color-mix(in srgb, var(--c) calc(14% * var(--c-peso)), white);
 }
 
 .grupo[data-aberto="false"] > .grupo-nivel .grupo-cabeca {
   border-bottom: none;
+}
+
+/* Fechado, o cabeçalho é o grupo inteiro e arredonda embaixo também; o restrito, o ciclo e o vazio
+   ficam com o aviso embaixo dele. */
+.grupo[data-aberto="false"]:not(:has(> .grupo-restrito)) > .grupo-nivel .grupo-cabeca {
+  border-radius: calc(var(--raio-painel) - 1px);
 }
 
 .grupo-cabeca .suave {
@@ -1311,14 +1456,18 @@ button.faixa-rotulo:hover .faixa-nome {
 .grupo-icone {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   flex: none;
+  border-radius: var(--raio-controle);
   background: var(--c);
   color: var(--c-texto, var(--branco));
 }
 
 .grupo-info {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
   flex: 1;
   min-width: 0;
 }
@@ -1329,10 +1478,8 @@ button.faixa-rotulo:hover .faixa-nome {
 
 .grupo-tipo {
   display: block;
-  font-size: var(--fs-mini);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: var(--fs-meta);
+  font-weight: 400;
   color: var(--ink-muted);
 }
 
@@ -1369,6 +1516,7 @@ button.faixa-rotulo:hover .faixa-nome {
   place-items: center;
   width: 30px;
   height: 30px;
+  border-radius: var(--raio-controle);
   color: var(--ink-muted);
   transition: transform var(--transicao);
 }
@@ -1403,9 +1551,11 @@ button.faixa-rotulo:hover .faixa-nome {
   --col: minmax(176px, 1fr);
   --vao: 24px;
   position: relative;
+  overflow: clip;
   border: 1px solid var(--linha-suave);
+  border-radius: var(--raio-painel);
   background: var(--branco);
-  box-shadow: var(--sombra);
+  box-shadow: var(--elevacao-superficie);
 }
 
 .raias-janela {
@@ -1446,6 +1596,7 @@ button.faixa-rotulo:hover .faixa-nome {
    nunca para embaixo da coluna fixa dos nomes, e a primeira coluna volta ao lugar de sempre. */
 .raias-rolagem {
   overflow-x: auto;
+  scrollbar-width: thin;
   overscroll-behavior-x: contain;
   scroll-padding-inline: calc(var(--nome) + var(--vao)) var(--e-4);
 }
@@ -1463,7 +1614,7 @@ button.faixa-rotulo:hover .faixa-nome {
 .raia-fundo {
   grid-column: 1 / -1;
   margin-right: calc(-1 * var(--e-4));
-  background: color-mix(in srgb, var(--c) 5%, white);
+  background: color-mix(in srgb, var(--c) calc(5% * var(--c-peso)), white);
   border-top: 1px solid color-mix(in srgb, var(--c) 22%, white);
 }
 
@@ -1477,15 +1628,25 @@ button.faixa-rotulo:hover .faixa-nome {
   justify-content: center;
   gap: 2px;
   padding: 12px 14px 12px 16px;
-  background: color-mix(in srgb, var(--c) 12%, white);
+  background: color-mix(in srgb, var(--c) calc(12% * var(--c-peso)), white);
   border-top: 1px solid color-mix(in srgb, var(--c) 22%, white);
   border-right: 1px solid color-mix(in srgb, var(--c) 30%, white);
-  box-shadow: inset 4px 0 0 var(--c);
 }
 
 .raia-nome strong {
   font-size: var(--fs-corpo);
   font-weight: 600;
+}
+
+/* A cor de setor tem uma forma só, a lasca: na raia, ela toma o lugar da barra de 4px do nome. */
+.raia-nome strong::before,
+.raia-sigla::before {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 9px;
+  margin-right: 8px;
+  background: var(--c);
 }
 
 .raia-nome small {
@@ -1545,7 +1706,8 @@ button.faixa-rotulo:hover .faixa-nome {
   overflow: hidden;
 }
 
-/* Caixa compacta: numeração e título em até 2 linhas; quem faz e ferramentas ficam no painel. */
+/* Caixa compacta: numeração e título em até 2 linhas; quem faz e ferramentas ficam no painel. Sem a
+   faixa lateral, a cor do setor vai para o contorno e para a numeração. */
 .caixa[data-compacta] {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -1554,10 +1716,17 @@ button.faixa-rotulo:hover .faixa-nome {
   column-gap: var(--e-2);
   min-height: 56px;
   padding: var(--e-2) var(--e-3);
+  border-color: color-mix(in srgb, var(--c) calc(34% * var(--c-peso)), white);
 }
 
+/* Estas duas repetem o hover e a etapa aberta da .caixa: a borda da compacta vem depois delas, com a
+   mesma especificidade, e venceria as duas. */
 .caixa[data-compacta]:hover {
-  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--c) calc(50% * var(--c-peso)), white);
+}
+
+.caixa[data-compacta][data-selecionada="true"] {
+  border-color: var(--azul);
 }
 
 .caixa[data-compacta] .caixa-titulo {
@@ -1570,16 +1739,20 @@ button.faixa-rotulo:hover .faixa-nome {
 }
 
 .raia-num {
-  min-width: 28px;
+  justify-self: start;
+  padding: 1px 6px;
+  border-radius: var(--raio-mini);
+  background: color-mix(in srgb, var(--c) calc(14% * var(--c-peso)), white);
   font-size: var(--fs-mini);
   font-weight: 700;
   letter-spacing: 0.06em;
-  color: var(--ink-soft);
+  color: var(--ink);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-/* "Caminho A de 2 · trocar", preso embaixo da caixa da bifurcação. */
+/* "Caminho A de 2 · trocar" é o rodapé da caixa da bifurcação: o contorno continua o dela, o raio
+   fica só embaixo e a caixa perde os cantos de baixo. */
 .raia-caminho {
   display: flex;
   align-items: center;
@@ -1588,9 +1761,14 @@ button.faixa-rotulo:hover .faixa-nome {
   font-size: var(--fs-mini);
   color: var(--ink-muted);
   background: color-mix(in srgb, var(--c) 4%, white);
-  border: 1px solid color-mix(in srgb, var(--c) 26%, white);
+  border: 1px solid color-mix(in srgb, var(--c) calc(34% * var(--c-peso)), white);
   border-top: 0;
-  border-left: 4px solid var(--c);
+  border-radius: 0 0 var(--raio-item) var(--raio-item);
+}
+
+.raia-pilha li:has(> .raia-caminho) > .caixa {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
 }
 
 .raia-trocar {
@@ -1603,6 +1781,9 @@ button.faixa-rotulo:hover .faixa-nome {
   text-underline-offset: 2px;
 }
 
+/* As ligações vão em currentColor, a cor do texto herdada (o azul do --ink): no alto contraste ela
+   vira a do texto do tema, e elas continuam à vista. Um color declarado no próprio SVG ficaria
+   fixo lá, porque o SVG preserva a cor declarada nele (forced-color-adjust: preserve-parent-color). */
 .raias-conexoes {
   position: absolute;
   left: 0;
@@ -1615,12 +1796,12 @@ button.faixa-rotulo:hover .faixa-nome {
 /* Toda ligação entre colunas é uma passagem para outro setor. */
 .raias-conexoes path {
   fill: none;
-  stroke: var(--azul);
+  stroke: currentColor;
   stroke-width: 2.5;
 }
 
 .raias-conexoes marker path {
-  fill: var(--azul);
+  fill: currentColor;
   stroke: none;
 }
 
@@ -1651,23 +1832,19 @@ button.faixa-rotulo:hover .faixa-nome {
 
 /* ---------- Detalhe da etapa (gaveta) ---------- */
 
-.det-faixa {
-  height: 5px;
-  background: var(--c);
-  flex: none;
-}
-
 .det-cabeca {
+  display: flow-root;
   padding: 20px 24px 18px;
   border-bottom: 1px solid var(--linha-suave);
-  background: color-mix(in srgb, var(--c) 5%, white);
+  background: color-mix(in srgb, var(--c) calc(6% * var(--c-peso)), white);
 }
 
+/* O título abre o painel, sem sobretítulo (a posição da etapa vai para a linha de meta). O fechar
+   flutua no canto, na linha do título, e continua primeiro no Tab: o título contorna o botão, e o
+   que vem abaixo dele volta a ter a largura toda. */
 .det-topo {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
+  float: right;
+  margin: -4px -8px 4px 12px;
 }
 
 .det-contexto {
@@ -1675,7 +1852,6 @@ button.faixa-rotulo:hover .faixa-nome {
 }
 
 .det-cabeca h2 {
-  margin-top: 6px;
   font-size: var(--fs-secao);
   font-weight: 600;
   line-height: 1.25;
@@ -1692,10 +1868,17 @@ button.faixa-rotulo:hover .faixa-nome {
 .det-corpo {
   flex: 1;
   overflow-y: auto;
+  scrollbar-width: thin;
   padding: 20px 24px 28px;
   display: flex;
   flex-direction: column;
   gap: 22px;
+}
+
+/* Corpo que rola sem nada focável dentro vira parada de Tab: o anel vai por dentro, porque por fora
+   o recorte da gaveta corta os lados e o rodapé cobre a base. */
+.det-corpo:focus-visible {
+  outline-offset: -2px;
 }
 
 .det-secao h3 {
@@ -1739,13 +1922,14 @@ button.faixa-rotulo:hover .faixa-nome {
 
 /* A próxima etapa é de outro setor: o mesmo marcador diagonal da passagem no Fluxo. */
 .det-passagem {
+  --fundo-marca: color-mix(in srgb, var(--c) 8%, white);
   display: flex;
   align-items: center;
   gap: var(--e-3);
   padding: var(--e-2) 24px;
   font-size: var(--fs-meta);
   color: var(--ink-muted);
-  background: color-mix(in srgb, var(--c) 8%, white);
+  background: var(--fundo-marca);
   border-top: 1px solid color-mix(in srgb, var(--c) 24%, white);
 }
 
@@ -1813,14 +1997,25 @@ button.faixa-rotulo:hover .faixa-nome {
   color: var(--ink-muted);
 }
 
+/* O contorno é o do .chip-setor: só com o fundo a 10%, a pílula some no cabeçalho do painel, que
+   tem quase a mesma tinta nos setores claros. */
 .caminho-sub a {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 1px 8px 1px 6px;
+  padding: 0 9px 0 8px;
+  border: 1px solid color-mix(in srgb, var(--c) 24%, white);
+  border-radius: var(--raio-pilula);
   background: color-mix(in srgb, var(--c) 10%, white);
-  border-left: 3px solid var(--c);
   font-weight: 600;
+}
+
+.caminho-sub a::before {
+  content: "";
+  flex: none;
+  width: 10px;
+  height: 7px;
+  background: var(--c);
 }
 
 .caminho-sub a:hover {
@@ -1854,21 +2049,23 @@ button.faixa-rotulo:hover .faixa-nome {
   padding: 10px 12px;
   background: var(--branco);
   border: 1px solid var(--linha-suave);
+  border-radius: var(--raio-item);
 }
 
 .anexo-icone {
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   flex: none;
+  border-radius: var(--raio-controle);
   background: var(--fundo-neutro);
   color: var(--azul);
 }
 
 .anexo[data-tipo="SKILL"] .anexo-icone {
-  background: var(--azul);
-  color: var(--branco);
+  background: var(--fundo-ativo);
+  color: var(--azul);
 }
 
 .anexo-info {
@@ -2043,6 +2240,10 @@ button.faixa-rotulo:hover .faixa-nome {
   max-height: calc(100vh - var(--altura-topo));
   max-height: calc(100dvh - var(--altura-topo));
   overflow-y: auto;
+  /* Folga para o anel de foco do item da ponta, que passa 4px dele: sem ela, o item inteiro à vista
+     não faz o índice rolar e o anel sai cortado. */
+  scroll-padding-block: 8px;
+  scrollbar-width: thin;
   padding: 20px 14px 40px 20px;
 }
 
@@ -2054,8 +2255,8 @@ button.faixa-rotulo:hover .faixa-nome {
 
 .exec-grupo {
   margin: 10px 0 4px;
-  padding: 4px 8px;
-  border-left: 3px solid var(--c);
+  padding: 5px 8px;
+  border-radius: var(--raio-controle);
   background: color-mix(in srgb, var(--c) 8%, white);
   font-size: var(--fs-mini);
   font-weight: 600;
@@ -2072,13 +2273,13 @@ button.faixa-rotulo:hover .faixa-nome {
   text-align: left;
   background: transparent;
   border: none;
-  border-left: 3px solid transparent;
+  border-radius: var(--raio-controle);
   font-size: var(--fs-corpo);
   line-height: 1.35;
 }
 
 .exec-item:hover {
-  background: var(--pagina);
+  background: var(--fundo-hover);
 }
 
 /* Etapas que vêm depois do caminho ainda não escolhido: previstas, sem botão. */
@@ -2101,10 +2302,21 @@ button.faixa-rotulo:hover .faixa-nome {
   animation: etapa-nova 700ms ease-out;
 }
 
+/* O anel de 1px é sombra, que o alto contraste apaga: lá, o contorno, transparente aqui, ganha a cor
+   de seleção do tema (bloco forced-colors no fim deste arquivo). O contorno transparente vale só
+   fora do foco: ele venceria o :focus-visible de globals.css por especificidade, e o item atual
+   ficaria sem anel de teclado. Com foco, volta o anel geral, a 2px por fora. */
 .exec-item[data-atual="true"] {
   background: color-mix(in srgb, var(--c) 10%, white);
-  border-left-color: var(--c);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 50%, white);
+  outline: 2px solid transparent;
+  outline-offset: -2px;
   font-weight: 600;
+}
+
+.exec-item[data-atual="true"]:focus-visible {
+  outline-color: var(--foco);
+  outline-offset: 2px;
 }
 
 .exec-item[data-atual="true"] .suave {
@@ -2113,6 +2325,7 @@ button.faixa-rotulo:hover .faixa-nome {
 
 .exec-item-num {
   font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
 }
 
 .exec-check {
@@ -2122,6 +2335,7 @@ button.faixa-rotulo:hover .faixa-nome {
   height: 20px;
   flex: none;
   border: 2px solid color-mix(in srgb, var(--c) 60%, var(--azul-profundo));
+  border-radius: var(--raio-mini);
   background: var(--branco);
   color: var(--branco);
   font-size: var(--fs-mini);
@@ -2149,13 +2363,15 @@ button.faixa-rotulo:hover .faixa-nome {
 }
 
 /* A troca de etapa é só um fade curto. O único movimento próprio do produto é a entrada lateral do
-   cartão quando o processo muda de setor: a troca de mãos. */
+   cartão quando o processo muda de setor: a troca de mãos. O cartão é branco, sem tampa na cor do
+   setor: o setor já está na faixa, no número cheio e no chip. */
 .exec-cartao {
   position: relative;
   padding: 30px 34px 32px;
   background: var(--branco);
   border: 1px solid var(--linha-suave);
-  box-shadow: var(--sombra);
+  border-radius: var(--raio-painel);
+  box-shadow: var(--elevacao-superficie);
   animation: aparecer 160ms ease-out;
 }
 
@@ -2171,6 +2387,7 @@ button.faixa-rotulo:hover .faixa-nome {
 }
 
 .exec-chegada {
+  --fundo-marca: var(--branco);
   display: flex;
   align-items: center;
   gap: var(--e-3);
@@ -2196,14 +2413,16 @@ button.faixa-rotulo:hover .faixa-nome {
 
 /* Ao concluir, o processo passa para outro setor: aviso no ponto da ação, sem pedir clique. */
 .exec-passagem {
+  --fundo-marca: color-mix(in srgb, var(--c) 8%, white);
   display: flex;
   align-items: center;
   gap: var(--e-3);
   padding: var(--e-3) var(--e-4);
   font-size: var(--fs-corpo);
   color: var(--ink-muted);
-  background: color-mix(in srgb, var(--c) 8%, white);
+  background: var(--fundo-marca);
   border: 1px solid color-mix(in srgb, var(--c) 24%, white);
+  border-radius: var(--raio-item);
 }
 
 .exec-passagem .fluxo-passagem-marca {
@@ -2215,16 +2434,6 @@ button.faixa-rotulo:hover .faixa-nome {
   color: var(--ink);
 }
 
-.exec-cartao::before {
-  content: "";
-  position: absolute;
-  left: -1px;
-  right: -1px;
-  top: -1px;
-  height: 5px;
-  background: var(--c);
-}
-
 .exec-contador {
   display: flex;
   align-items: center;
@@ -2232,16 +2441,26 @@ button.faixa-rotulo:hover .faixa-nome {
   flex-wrap: wrap;
 }
 
+/* A posição é meta da etapa, e não rótulo de seção ("Como fazer"): fica no passo menor, como no
+   painel. */
+.exec-contador .meta {
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
 .exec-numero {
   display: grid;
   place-items: center;
-  min-width: 46px;
-  height: 46px;
+  min-width: 44px;
+  height: 44px;
   padding: 0 8px;
+  border-radius: var(--raio-item);
   background: var(--c);
   color: var(--c-texto, var(--branco));
   font-size: var(--fs-lead);
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .exec-cartao h1 {
@@ -2280,6 +2499,7 @@ button.faixa-rotulo:hover .faixa-nome {
 .btn-concluir {
   background: var(--verde);
   color: var(--azul-profundo);
+  box-shadow: var(--elevacao-botao);
 }
 
 .btn-concluir:hover:not(:disabled) {
@@ -2308,20 +2528,17 @@ button.faixa-rotulo:hover .faixa-nome {
   width: 72px;
   height: 72px;
   margin-bottom: 18px;
+  border-radius: 50%;
   background: var(--verde);
   color: var(--azul-profundo);
 }
 
-/* Fim com etapas sem marcar: o selo fica só no contorno e mostra a bandeira do fim, não o check, e
-   a faixa do cartão fica neutra (o verde cheio é só de "concluído"). */
+/* Fim com etapas sem marcar: o selo fica só no contorno e mostra a bandeira do fim, não o check (o
+   verde cheio é só de "concluído"). */
 .exec-final:not([data-completo]) .selo-final {
   background: transparent;
   border: 2px solid var(--verde);
   color: var(--ink);
-}
-
-.exec-final:not([data-completo])::before {
-  background: var(--linha-forte);
 }
 
 .exec-sem-marcar {
@@ -2365,8 +2582,11 @@ button.faixa-rotulo:hover .faixa-nome {
   font-size: var(--fs-corpo);
 }
 
+/* É um div, não um h2/h3: o passo de título de seção vem daqui. */
 .exec-indice-titulo {
   margin-bottom: 8px;
+  font-size: var(--fs-controle);
+  color: var(--ink);
 }
 
 .exec-indice-dica {
@@ -2411,7 +2631,8 @@ button.faixa-rotulo:hover .faixa-nome {
   padding: 24px 26px 26px;
   background: var(--branco);
   border: 1px solid var(--linha-suave);
-  box-shadow: var(--sombra);
+  border-radius: var(--raio-painel);
+  box-shadow: var(--elevacao-superficie);
 }
 
 .editor-secao + .editor-secao {
@@ -2428,11 +2649,12 @@ button.faixa-rotulo:hover .faixa-nome {
 .editor-passo {
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   flex: none;
-  background: var(--azul);
-  color: var(--branco);
+  border-radius: var(--raio-controle);
+  background: var(--fundo-ativo);
+  color: var(--azul);
   font-size: var(--fs-meta);
   font-weight: 700;
 }
@@ -2517,15 +2739,18 @@ button.faixa-rotulo:hover .faixa-nome {
 
 .editor-previa {
   position: sticky;
-  /* abaixo do topo, sem passar por baixo da barra de salvar */
+  /* Abaixo do topo e acima da barra flutuante de salvar: 20px de respiro em cima, 16 de recuo da
+     barra, 66 da barra e 20 de vão até ela. */
   top: calc(var(--altura-topo) + 20px);
-  max-height: calc(100vh - var(--altura-topo) - 106px);
-  max-height: calc(100dvh - var(--altura-topo) - 106px);
+  max-height: calc(100vh - var(--altura-topo) - 122px);
+  max-height: calc(100dvh - var(--altura-topo) - 122px);
   overflow-y: auto;
+  scrollbar-width: thin;
   padding: 18px 18px 22px;
   background: var(--branco);
   border: 1px solid var(--linha-suave);
-  box-shadow: var(--sombra);
+  border-radius: var(--raio-painel);
+  box-shadow: var(--elevacao-superficie);
 }
 
 .editor-previa > .rotulo {
@@ -2544,20 +2769,23 @@ button.faixa-rotulo:hover .faixa-nome {
   margin-bottom: var(--e-2);
 }
 
+/* No computador a barra flutua 16px acima do fim da página; a margem de baixo desfaz o respiro do
+   .conteudo, para ela não sobrar solta no fim da rolagem. No celular ela encosta (bloco de 600px). */
 .editor-barra {
   position: sticky;
-  bottom: 0;
+  bottom: 16px;
   z-index: 15;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  /* encosta nas bordas do .conteudo, anulando o respiro dele */
-  margin: 24px calc(-1 * var(--respiro-x)) calc(-1 * var(--respiro-fim));
-  padding: 14px var(--respiro-x);
+  margin: 24px 0 calc(16px - var(--respiro-fim));
+  padding: 12px 16px;
   background: var(--branco);
-  border-top: 1px solid var(--linha);
+  border: 1px solid var(--linha-suave);
+  border-radius: var(--raio-painel);
+  box-shadow: var(--elevacao-3);
 }
 
 .editor-barra-estado {
@@ -2565,9 +2793,11 @@ button.faixa-rotulo:hover .faixa-nome {
   min-width: 0;
 }
 
+/* Na barra, o aviso tem a altura de um controle e leva o raio dele. */
 .editor-barra .aviso {
   align-items: center;
   padding: 8px 12px;
+  border-radius: var(--raio-controle);
 }
 
 .editor-barra .aviso > span {
@@ -2596,7 +2826,8 @@ button.faixa-rotulo:hover .faixa-nome {
   content: "";
   width: 8px;
   height: 8px;
-  background: var(--azul-claro);
+  border-radius: 50%;
+  background: var(--ambar);
 }
 
 .estado-mudancas[data-falta] {
@@ -2613,22 +2844,24 @@ button.faixa-rotulo:hover .faixa-nome {
   --c: var(--azul);
   position: relative;
   background: var(--branco);
-  border: 1px solid color-mix(in srgb, var(--c) 28%, white);
-  border-left: 4px solid var(--c);
+  border: 1px solid color-mix(in srgb, var(--c) 18%, var(--linha-suave));
+  border-radius: var(--raio-item);
 }
 
+/* A mesma folha única do Fluxo, desenhada embaixo: a primeira sombra é a fresta branca entre a
+   etapa e a folha, a segunda é a folha na tinta do setor (com o peso, para não sumir nos setores
+   claros). */
 .bloco[data-tipo="SUBPROCESSO"] {
-  background: color-mix(in srgb, var(--c) 4%, white);
-  /* A mesma pilha do Fluxo, com uma folha só: no editor o fundo é o branco da seção. */
+  background: color-mix(in srgb, var(--c) calc(4% * var(--c-peso)), white);
   box-shadow:
-    var(--desloca) var(--desloca) 0 calc(-1 * var(--fresta)) var(--branco),
-    var(--desloca) var(--desloca) 0 0 color-mix(in srgb, var(--c) 30%, white);
-  margin-right: var(--desloca);
+    0 9px 0 -6px var(--branco),
+    0 9px 0 -5px color-mix(in srgb, var(--c) calc(34% * var(--c-peso)), white);
+  margin-bottom: 4px;
 }
 
 .bloco[data-arrastando="true"] {
   z-index: 5;
-  box-shadow: var(--sombra-forte);
+  box-shadow: var(--elevacao-4);
   opacity: 0.96;
 }
 
@@ -2636,6 +2869,14 @@ button.faixa-rotulo:hover .faixa-nome {
    etapa que mudou de lugar pisca uma vez. */
 .bloco[data-encaixe] {
   box-shadow: inset 0 3px 0 var(--azul);
+}
+
+/* A linha de encaixe soma à folha do subprocesso em vez de apagá-la. */
+.bloco[data-tipo="SUBPROCESSO"][data-encaixe] {
+  box-shadow:
+    inset 0 3px 0 var(--azul),
+    0 9px 0 -6px var(--branco),
+    0 9px 0 -5px color-mix(in srgb, var(--c) calc(34% * var(--c-peso)), white);
 }
 
 .bloco[data-movida] {
@@ -2738,6 +2979,7 @@ button.faixa-rotulo:hover .faixa-nome {
   color: var(--ink-soft);
   background: transparent;
   border: none;
+  border-radius: var(--raio-controle);
   cursor: grab;
   touch-action: none;
 }
@@ -2753,9 +2995,12 @@ button.faixa-rotulo:hover .faixa-nome {
   padding: 0 4px;
   height: 28px;
   flex: none;
-  border: 2px solid var(--c);
+  border: 1px solid color-mix(in srgb, var(--c) 60%, white);
+  border-radius: var(--raio-controle);
+  background: color-mix(in srgb, var(--c) 10%, white);
   font-size: var(--fs-mini);
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .bloco-titulo {
@@ -2773,6 +3018,7 @@ button.faixa-rotulo:hover .faixa-nome {
 
 .bloco-titulo .input:hover {
   border-color: var(--linha);
+  background: var(--fundo-sutil);
 }
 
 .bloco-titulo .input:focus {
@@ -2824,7 +3070,7 @@ textarea.galho-nome {
 }
 
 .bloco-menu[open] > summary {
-  background: color-mix(in srgb, var(--azul) 7%, transparent);
+  background: var(--fundo-ativo);
   color: var(--ink);
 }
 
@@ -2838,10 +3084,12 @@ textarea.galho-nome {
   min-width: 160px;
   padding: var(--e-1);
   background: var(--branco);
-  border: 1px solid var(--linha);
-  box-shadow: var(--sombra-hover);
+  border: 1px solid var(--linha-suave);
+  border-radius: var(--raio-item);
+  box-shadow: var(--elevacao-3);
 }
 
+/* O raio da lista menos o respiro dela. */
 .bloco-menu-lista button {
   display: flex;
   align-items: center;
@@ -2850,6 +3098,7 @@ textarea.galho-nome {
   padding: 0 var(--e-3);
   background: transparent;
   border: none;
+  border-radius: calc(var(--raio-item) - var(--e-1));
   font-size: var(--fs-meta);
   font-weight: 600;
   text-align: left;
@@ -2857,7 +3106,7 @@ textarea.galho-nome {
 }
 
 .bloco-menu-lista button:hover {
-  background: color-mix(in srgb, var(--azul) 7%, white);
+  background: var(--fundo-ativo);
 }
 
 /* "Inserir aqui" mora no vão entre duas etapas sem aumentá-lo: só aparece com o mouse no vão ou
@@ -2889,6 +3138,7 @@ textarea.galho-nome {
   padding: 0 var(--e-3);
   background: var(--branco);
   border: 1px solid var(--linha-forte);
+  border-radius: var(--raio-pilula);
   font-size: var(--fs-mini);
   font-weight: 600;
   color: var(--ink-muted);
@@ -2922,6 +3172,7 @@ textarea.galho-nome {
   padding: var(--e-2) var(--e-3);
   background: var(--fundo-sutil);
   border: 1px dashed var(--linha-forte);
+  border-radius: var(--raio-item);
 }
 
 .bloco-corpo {
@@ -2929,6 +3180,12 @@ textarea.galho-nome {
   flex-direction: column;
   gap: 14px;
   padding: 6px 16px 18px 44px;
+}
+
+/* Botão fantasma não tem caixa à vista: quem alinha com a coluna de texto é o ícone, que começa
+   12px para dentro (11px de padding do .btn-sm + 1px de borda). Vale no toque, que só muda a altura. */
+.bloco-corpo > .grupo-botoes {
+  margin-inline-start: -12px;
 }
 
 .adicionar-blocos {
@@ -2946,13 +3203,14 @@ textarea.galho-nome {
   text-align: left;
   background: var(--branco);
   border: 1px dashed var(--linha-forte);
+  border-radius: var(--raio-item);
   transition: border-color var(--transicao), background var(--transicao);
 }
 
 .adicionar:hover {
   border-color: var(--azul);
   border-style: solid;
-  background: color-mix(in srgb, var(--azul) 4%, white);
+  background: var(--fundo-hover);
 }
 
 .adicionar strong {
@@ -2965,18 +3223,22 @@ textarea.galho-nome {
   color: var(--ink-soft);
 }
 
+/* Os três "adicionar" com o mesmo ícone-quadro tingido, cheio no hover; muda só o desenho do ícone. */
 .adicionar-icone {
   display: grid;
   place-items: center;
   width: 36px;
   height: 36px;
   flex: none;
-  background: var(--azul);
-  color: var(--branco);
+  border-radius: var(--raio-controle);
+  background: var(--fundo-ativo);
+  color: var(--azul);
+  transition: background var(--transicao), color var(--transicao);
 }
 
-.adicionar.sub .adicionar-icone {
-  background: var(--azul-profundo);
+.adicionar:hover .adicionar-icone {
+  background: var(--azul);
+  color: var(--branco);
 }
 
 .anexo-editor {
@@ -2987,6 +3249,7 @@ textarea.galho-nome {
   padding: 10px;
   background: var(--fundo-sutil);
   border: 1px solid var(--linha-suave);
+  border-radius: var(--raio-item);
 }
 
 .anexo-editor .arquivo-nome {
@@ -3001,6 +3264,7 @@ textarea.galho-nome {
   gap: 10px;
   padding: 16px;
   border: 1px dashed var(--linha-forte);
+  border-radius: var(--raio-item);
   background: var(--fundo-sutil);
   color: var(--ink-muted);
   font-size: var(--fs-meta);
@@ -3031,13 +3295,22 @@ textarea.galho-nome {
   padding: 7px 10px;
   font-size: var(--fs-meta);
   background: color-mix(in srgb, var(--c) 7%, white);
-  border-left: 4px solid var(--c);
+  border-radius: var(--raio-controle);
 }
 
+/* Sem a barra lateral, a cor do setor passa para o contorno da tecla do número. */
 .previa-bloco b {
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 3px;
+  border: 1px solid color-mix(in srgb, var(--c) 60%, white);
+  border-radius: var(--raio-mini);
+  background: var(--branco);
   font-size: var(--fs-mini);
-  color: var(--ink-soft);
-  min-width: 18px;
+  color: var(--ink);
 }
 
 .previa-bloco span {
@@ -3076,18 +3349,29 @@ textarea.galho-nome {
   text-align: left;
   background: var(--branco);
   border: 1px solid var(--linha-suave);
-  border-left: 4px solid var(--c);
-  transition: background var(--transicao), box-shadow var(--transicao);
+  border-radius: var(--raio-item);
+  box-shadow: var(--elevacao-1);
+  transition: background var(--transicao), border-color var(--transicao), box-shadow var(--transicao);
 }
 
 .escolha:hover:not(:disabled) {
   background: color-mix(in srgb, var(--c) 6%, white);
-  box-shadow: var(--sombra-hover);
+  box-shadow: var(--elevacao-2);
 }
 
+/* Desabilitada com forma própria, no cinza do botão desabilitado: lavada a 50%, o texto caía abaixo
+   de 4,5:1, e o --fundo-sutil quase não se separa do branco da escolha habilitada. */
 .escolha:disabled {
-  opacity: 0.5;
+  background: var(--fundo-neutro);
+  color: var(--ink-soft);
+  box-shadow: none;
   cursor: not-allowed;
+}
+
+/* A cor de setor convida ao clique; o cinza a tira sem mexer na luminância do texto. */
+.escolha:disabled .chip-setor,
+.escolha:disabled .faixa {
+  filter: grayscale(1);
 }
 
 .escolha-topo {
@@ -3123,7 +3407,7 @@ textarea.galho-nome {
   content: "";
   position: absolute;
   left: 27px;
-  top: 48px;
+  top: 40px;
   bottom: 0;
   width: 2px;
   background: var(--linha);
@@ -3133,9 +3417,10 @@ textarea.galho-nome {
   display: grid;
   place-items: center;
   width: 56px;
-  height: 48px;
+  height: 40px;
   background: var(--branco);
-  border: 2px solid var(--linha);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio-item);
   font-weight: 700;
   font-size: var(--fs-corpo);
   color: var(--ink-muted);
@@ -3151,16 +3436,24 @@ textarea.galho-nome {
   padding: 14px 18px 16px;
   background: var(--branco);
   border: 1px solid var(--linha-suave);
+  border-radius: var(--raio-cartao);
+  box-shadow: var(--elevacao-superficie);
 }
 
+/* A versão que está na tela: borda azul colada (1px da borda e 1px de anel), como a etapa aberta. */
 .lt-item[data-vendo="true"] .lt-conteudo {
-  box-shadow: 0 0 0 2px var(--azul-claro);
+  border-color: var(--azul);
+  box-shadow: 0 0 0 1px var(--azul), var(--elevacao-superficie);
 }
 
+/* "O que mudou" num bloco neutro: o vermelho fica só para marcar o ponto (marcador do título e fio
+   do menu). */
 .lt-mudanca {
-  margin-top: 8px;
-  padding-left: 12px;
-  border-left: 3px solid var(--vermelho);
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: var(--fundo-sutil);
+  border: 1px solid var(--linha-suave);
+  border-radius: var(--raio-controle);
   white-space: pre-wrap;
 }
 
@@ -3173,18 +3466,33 @@ textarea.galho-nome {
 }
 
 .cmp-etapa {
-  --c: var(--azul);
   padding: 10px 14px;
   background: var(--branco);
   border: 1px solid var(--linha-suave);
-  border-left: 4px solid var(--c);
+  border-radius: var(--raio-item);
 }
 
 .cmp-etapa + .cmp-etapa {
   margin-top: 8px;
 }
 
-/* A etapa que saiu continua legível, riscada; o estado fica só no selo. */
+/* O estado da etapa vai na superfície e no selo, com o texto sempre presente. Sem verde, que é a cor
+   de concluída, e sem a cor do setor, que se confundiria com o estado: o setor fica no chip. */
+.cmp-etapa[data-status="adicionada"] {
+  background: color-mix(in srgb, var(--azul-claro) 7%, white);
+  border-color: color-mix(in srgb, var(--azul-claro) 34%, white);
+}
+
+.cmp-etapa[data-status="alterada"] {
+  background: color-mix(in srgb, var(--ambar) 7%, white);
+  border-color: color-mix(in srgb, var(--ambar) 38%, white);
+}
+
+/* A etapa que saiu continua legível, riscada, sobre o fundo neutro. */
+.cmp-etapa[data-status="removida"] {
+  background: var(--fundo-sutil);
+}
+
 .cmp-etapa[data-status="removida"] .cmp-titulo {
   text-decoration: line-through;
   text-decoration-color: var(--ink-soft);
@@ -3213,12 +3521,22 @@ textarea.galho-nome {
   gap: var(--e-1);
   flex: none;
   height: 22px;
-  padding: 0 var(--e-2);
-  background: var(--branco);
-  border: 1px solid var(--azul);
+  padding: 0 9px;
+  border-radius: var(--raio-pilula);
+  background: var(--fundo-neutro);
   font-size: var(--fs-mini);
   font-weight: 600;
-  color: var(--azul);
+  color: var(--ink-muted);
+}
+
+.cmp-etapa[data-status="adicionada"] .cmp-selo {
+  background: color-mix(in srgb, var(--azul-claro) 18%, white);
+  color: var(--azul-claro-texto);
+}
+
+.cmp-etapa[data-status="alterada"] .cmp-selo {
+  background: color-mix(in srgb, var(--ambar) 18%, white);
+  color: var(--ambar-texto-forte);
 }
 
 .cmp-versao {
@@ -3311,7 +3629,7 @@ textarea.galho-nome {
   gap: var(--e-2);
   padding: var(--e-6) var(--e-5);
   border: 1px dashed var(--linha-forte);
-  border-radius: var(--raio);
+  border-radius: var(--raio-item);
   background: var(--fundo-sutil);
   text-align: center;
   cursor: pointer;
@@ -3456,7 +3774,7 @@ form.form-senha {
 
 .atividade li {
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr);
+  grid-template-columns: 26px minmax(0, 1fr);
   gap: 12px;
   padding: 12px 0;
   border-bottom: 1px solid var(--linha-suave);
@@ -3552,15 +3870,20 @@ form.form-senha {
   max-width: 860px;
 }
 
-/* Aqui a borda de 4px do .escolha não diria nada (no Executar ela é a cor do setor): a escolhida
-   se marca só pelo contorno. */
 .escolha-acesso {
-  border-left: 1px solid var(--linha-suave);
   cursor: pointer;
 }
 
+/* Borda azul colada (1px da borda e 1px de anel), diferente do anel de foco, que fica afastado. */
 .escolha-acesso[data-escolhida] {
-  box-shadow: 0 0 0 2px var(--azul);
+  border-color: var(--azul);
+  box-shadow: 0 0 0 1px var(--azul), var(--elevacao-1);
+  background: color-mix(in srgb, var(--azul) 3%, white);
+}
+
+/* Sem isto, a sombra do hover do .escolha tomaria o lugar do anel e a escolhida perderia 1px. */
+.escolha-acesso[data-escolhida]:hover {
+  box-shadow: 0 0 0 1px var(--azul), var(--elevacao-2);
 }
 
 .escolha-acesso-titulo {
@@ -3590,12 +3913,20 @@ form.form-senha {
   min-width: 0;
 }
 
+/* O e-mail é a palavra mais longa da tabela de pessoas: sem quebra, ele fixa a largura mínima e a
+   tabela transborda o cartão numa janela de 1440 com barra de rolagem. Só quebra quando falta espaço. */
+.pessoa-texto .suave {
+  overflow-wrap: anywhere;
+}
+
 .pessoa-titulo {
   font-weight: 600;
 }
 
+/* Alinhadas à esquerda: a linha sem "Desativar acesso" (o administrador) não empurra as outras
+   ações, e "Editar" cai no mesmo lugar em todas as linhas. */
 .acoes-linha {
-  justify-content: flex-end;
+  justify-content: flex-start;
   flex-wrap: nowrap;
 }
 
@@ -3643,25 +3974,54 @@ form.form-senha {
   align-items: center;
   gap: 7px;
   height: 32px;
-  padding: 0 12px;
+  padding: 0 14px;
+  border-radius: var(--raio-pilula);
   font-size: var(--fs-meta);
   font-weight: 600;
   background: var(--branco);
   border: 1px solid var(--linha);
   color: var(--ink-muted);
+  transition: background var(--duracao-rapida) ease-out, border-color var(--duracao-rapida) ease-out,
+    color var(--duracao-rapida) ease-out, box-shadow var(--duracao-rapida) ease-out;
 }
 
-.filtro[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--c) 12%, white);
-  border-color: var(--c);
+.filtro:hover {
+  border-color: var(--linha-campo);
   color: var(--ink);
-  box-shadow: inset 0 -3px 0 var(--azul);
+}
+
+/* Escopo (um de cada vez): cheio, em azul. Setor (liga e desliga, com a lasca): na tinta do setor,
+   com a borda dobrada por dentro para o estado não depender só do fundo claro. A borda escurece com
+   o azul-profundo porque a cor pura do azul-claro, do verde e do âmbar fica abaixo de 3:1 contra a
+   página; misturada, a pior das dez cores da paleta fica em 3,8:1 contra a página e contra a tinta. */
+.filtro[aria-pressed="true"] {
+  background: var(--azul);
+  border-color: var(--azul);
+  color: var(--branco);
+}
+
+.filtro:has(.ponto)[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--c) 12%, white);
+  border-color: color-mix(in srgb, var(--c) 75%, var(--azul-profundo));
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 75%, var(--azul-profundo));
 }
 
 .filtro .ponto {
-  width: 8px;
+  width: 11px;
   height: 8px;
   background: var(--c);
+}
+
+/* Lasca, a mesma regra de globals.css (.chip-setor::before e companhia) para as peças desta folha. */
+.filtro .ponto,
+.setor-linha-cor,
+.caminho-sub a::before,
+.raia-nome strong::before,
+.raia-sigla::before,
+.proc-cabeca:not(.com-faixa) h1::before {
+  border-radius: 1px;
+  transform: skewX(var(--inclinacao));
 }
 
 .grade-inicio {
@@ -3752,12 +4112,13 @@ form.form-senha {
 .galho {
   background: var(--branco);
   border: 1px solid var(--linha-suave);
+  border-radius: var(--raio-cartao);
 }
 
 /* A cor do setor não marca estado: quem diz "no percurso" é a etiqueta. */
 .galho[data-ativo] {
   border-color: var(--linha);
-  box-shadow: var(--sombra);
+  box-shadow: var(--elevacao-1);
 }
 
 .galho-topo {
@@ -3767,6 +4128,7 @@ form.form-senha {
   padding: 10px 14px;
   background: color-mix(in srgb, var(--c) 5%, white);
   border-bottom: 1px solid var(--linha-suave);
+  border-radius: calc(var(--raio-cartao) - 1px) calc(var(--raio-cartao) - 1px) 0 0;
 }
 
 /* Onde os caminhos voltam a se encontrar (ou o aviso de que cada um termina o processo). */
@@ -3787,20 +4149,25 @@ form.form-senha {
   margin-top: 3px;
 }
 
+/* A letra do caminho: tingida no Fluxo e cheia só no caminho que está no percurso. Na hora de
+   decidir (painel e Executar), a letra faz parte do botão de escolha e fica sempre cheia. */
 .galho-letra {
   display: grid;
   place-items: center;
   width: 28px;
   height: 28px;
   flex: none;
+  border-radius: var(--raio-controle);
   font-weight: 700;
   font-size: var(--fs-controle);
-  color: var(--branco);
-  background: var(--azul);
+  color: var(--azul);
+  background: color-mix(in srgb, var(--azul) 12%, white);
 }
 
-.galho[data-ativo] .galho-letra {
-  background: var(--azul-profundo);
+.galho[data-ativo] .galho-letra,
+.opcao-galho .galho-letra {
+  background: var(--azul);
+  color: var(--branco);
 }
 
 .galho-info {
@@ -3822,6 +4189,7 @@ form.form-senha {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  border-radius: var(--raio-pilula);
   font-size: var(--fs-mini);
   font-weight: 600;
   color: var(--ink-soft);
@@ -3850,6 +4218,7 @@ form.form-senha {
   align-items: center;
   gap: 5px;
   padding: 1px 8px;
+  border-radius: var(--raio-pilula);
   font-weight: 600;
   background: var(--trilho);
 }
@@ -3873,20 +4242,32 @@ form.form-senha {
   text-align: left;
   background: var(--branco);
   border: 1px solid var(--linha);
+  border-radius: var(--raio-item);
 }
 
+/* Sem como escolher (no painel da página do processo), a opção é um div e fica sem a sombra de
+   contato, que é a marca do que se clica. */
 button.opcao-galho {
-  transition: border-color var(--transicao), background var(--transicao);
+  box-shadow: var(--elevacao-1);
+  transition: border-color var(--transicao), background var(--transicao), box-shadow var(--transicao);
 }
 
 button.opcao-galho:hover {
   border-color: var(--azul);
   background: color-mix(in srgb, var(--azul) 4%, white);
+  box-shadow: var(--elevacao-2);
 }
 
+/* Escolhido: borda azul colada (1px da borda e 1px de anel). */
 .opcao-galho[aria-pressed="true"] {
   border-color: var(--azul);
   background: color-mix(in srgb, var(--azul) 6%, white);
+  box-shadow: 0 0 0 1px var(--azul);
+}
+
+/* Sem isto, a sombra do hover tomaria o lugar do anel e o escolhido perderia 1px. */
+button.opcao-galho[aria-pressed="true"]:hover {
+  box-shadow: 0 0 0 1px var(--azul), var(--elevacao-2);
 }
 
 .opcao-galho[aria-pressed="true"] .galho-estado {
@@ -3902,7 +4283,7 @@ button.opcao-galho:hover {
 
 /* Editor: a bifurcação com os caminhos e as etapas de cada um. */
 .bloco[data-tipo="DECISAO"] {
-  background: color-mix(in srgb, var(--c) 3%, white);
+  background: var(--branco);
 }
 
 .bloco-decisao-tipo {
@@ -3919,13 +4300,15 @@ button.opcao-galho:hover {
   padding: 4px 14px 14px 24px;
 }
 
+/* Caminho: superfície rebaixada, sem contorno próprio, com as etapas brancas dentro. Um nível troca
+   de superfície ou de contorno, nunca as duas coisas. */
 .galho-editor {
   display: flex;
   flex-direction: column;
   gap: 8px;
   padding: 12px;
-  background: var(--branco);
-  border: 1px solid var(--linha);
+  background: var(--pagina);
+  border-radius: var(--raio-item);
 }
 
 .galho-cabeca {
@@ -3966,12 +4349,6 @@ button.opcao-galho:hover {
   font-size: var(--fs-meta);
 }
 
-.adicionar.decisao .adicionar-icone {
-  background: var(--branco);
-  color: var(--azul);
-  border: 1px solid var(--azul);
-}
-
 .previa-bloco.decisao {
   font-weight: 600;
 }
@@ -3992,15 +4369,18 @@ button.opcao-galho:hover {
 .exec-instrucoes {
   background: var(--branco);
   border: 1px solid var(--linha-suave);
-  box-shadow: var(--sombra);
+  border-radius: var(--raio-cartao);
+  box-shadow: var(--elevacao-superficie);
 }
 
+/* O raio de dentro (o do cartão menos a borda) leva o contorno de foco do botão ao canto do cartão. */
 .exec-instrucoes-cabeca {
   display: flex;
   align-items: center;
   gap: 10px;
   width: 100%;
   padding: 12px 16px;
+  border-radius: calc(var(--raio-cartao) - 1px);
   background: transparent;
   border: none;
   font-weight: 600;
@@ -4101,7 +4481,7 @@ button.opcao-galho:hover {
     padding: 12px clamp(16px, 4vw, 56px) calc(12px + env(safe-area-inset-bottom));
     background: var(--branco);
     border-top: 1px solid var(--linha-suave);
-    box-shadow: 0 -6px 18px rgba(0, 33, 66, 0.06);
+    box-shadow: var(--elevacao-barra);
     flex-wrap: nowrap;
   }
 
@@ -4116,8 +4496,9 @@ button.opcao-galho:hover {
     box-shadow: none;
   }
 
+  /* A altura continua a de 48px do computador: é a ação mais usada e, no celular, fica na zona do
+     polegar. */
   .exec-acoes .btn {
-    height: 44px;
     padding: 0 14px;
   }
 
@@ -4127,10 +4508,6 @@ button.opcao-galho:hover {
 
   .exec-cartao {
     padding: 22px 20px 24px;
-  }
-
-  .editor-barra {
-    padding: 12px var(--respiro-x);
   }
 
   .adicionar-blocos,
@@ -4153,10 +4530,6 @@ button.opcao-galho:hover {
 
   .proc-cabeca {
     padding: 20px 18px;
-  }
-
-  .grupo {
-    margin-right: 6px;
   }
 
   .grupo-corpo {
@@ -4196,6 +4569,11 @@ button.opcao-galho:hover {
 }
 
 @media (max-width: 600px) {
+  /* O herói é o cartão de abertura do Início, e no celular ocupa a largura: raio de cartão. */
+  .heroi {
+    border-radius: var(--raio-cartao);
+  }
+
   /* No celular, "Próxima" ocupa o que sobra ao lado do "Anterior", na linha do polegar. A ordem
      na tela é a do HTML, para o Tab seguir o que se vê. */
   .det-pe .det-proxima {
@@ -4297,8 +4675,9 @@ button.opcao-galho:hover {
     row-gap: var(--e-2);
   }
 
+  /* 44px: o ícone de 32px e o vão de 12px, para a segunda linha começar alinhada ao título. */
   .grupo-info {
-    flex: 1 1 calc(100% - 46px);
+    flex: 1 1 calc(100% - 44px);
   }
 
   .grupo-meta {
@@ -4306,7 +4685,7 @@ button.opcao-galho:hover {
     align-items: center;
     gap: 10px;
     flex: 1 0 100%;
-    padding-left: 46px;
+    padding-left: 44px;
   }
 
   .grupo-meta .grupo-alternar {
@@ -4320,10 +4699,13 @@ button.opcao-galho:hover {
     gap: 10px;
   }
 
+  /* O número encolhe para 32px e a etiqueta dentro do subprocesso para 22px: o raio desce junto,
+     para nenhum dos dois virar pílula. */
   .fluxo-num,
   .fluxo-fim-marca {
     width: 32px;
     height: 32px;
+    border-radius: var(--raio-controle);
   }
 
   .fluxo-no:not(:last-child)::before {
@@ -4353,6 +4735,7 @@ button.opcao-galho:hover {
     height: 22px;
     justify-self: start;
     padding: 0 6px;
+    border-radius: var(--raio-mini);
     font-size: var(--fs-mini);
   }
 
@@ -4422,6 +4805,11 @@ button.opcao-galho:hover {
     font-size: var(--fs-label);
     font-weight: 700;
     letter-spacing: 0.08em;
+  }
+
+  .raia-sigla::before {
+    margin: 0 0 8px;
+    transform: skewY(var(--inclinacao));
   }
 
   /* Respiro de 12px para os selos caberem numa linha a 390px. */
@@ -4523,7 +4911,17 @@ button.opcao-galho:hover {
     padding-inline: var(--e-4);
   }
 
-  /* Barra de salvar no celular: o aviso ocupa a linha de cima, os botões a de baixo. */
+  /* Barra de salvar no celular: volta a encostar nas bordas do .conteudo, anulando o respiro dele
+     (região da tela, sem raio). O aviso ocupa a linha de cima, os botões a de baixo. */
+  .editor-barra {
+    bottom: 0;
+    margin: 24px calc(-1 * var(--respiro-x)) calc(-1 * var(--respiro-fim));
+    padding: 12px var(--respiro-x);
+    border-width: 1px 0 0;
+    border-radius: 0;
+    box-shadow: var(--elevacao-barra);
+  }
+
   .editor-barra > div:first-child {
     flex-basis: 100%;
     font-size: var(--fs-meta);
@@ -4548,7 +4946,7 @@ button.opcao-galho:hover {
 }
 
 @media (pointer: coarse) {
-  /* Toque: alvos de 44px no editor e nos seletores, sem mudar nada no mouse. */
+  /* Toque: alvos de 44px, sem mudar nada no mouse. */
   .bloco-alca {
     width: 44px;
     height: 44px;
@@ -4568,8 +4966,66 @@ button.opcao-galho:hover {
     align-items: center;
   }
 
+  /* A pílula do filtro continua com 34px na tela; a área de toque chega a 44px por fora (32px por
+     dentro da borda + 2 × 6px). */
   .filtro {
-    height: 40px;
+    position: relative;
+    height: 34px;
+  }
+
+  .filtro::after {
+    content: "";
+    position: absolute;
+    inset: -6px 0;
+  }
+
+  /* Quando os filtros quebram linha, o vão de 10px faz as áreas de toque de duas linhas se
+     encostarem sem se cruzar. O motivo é o toque, não a largura: vale também no tablet. */
+  .filtros {
+    row-gap: 10px;
+  }
+
+  /* Links curtos fora de texto corrido ("Dentro de" do Executar e da gaveta, Primeiros passos):
+     o desenho não muda, a área de toque cresce por fora. A pílula do "Dentro de" tem 20px por
+     dentro da borda + 2 × 12px; o link do Primeiros passos, 23px + 2 × 11px. */
+  .caminho-sub a,
+  .primeiros-passos-lista a {
+    position: relative;
+  }
+
+  .caminho-sub a::after {
+    content: "";
+    position: absolute;
+    inset: -12px 0;
+  }
+
+  .primeiros-passos-lista a::after {
+    content: "";
+    position: absolute;
+    inset: -11px 0;
+  }
+
+  /* O logo do Executar é um link (volta ao processo): alvo de 44×44 com a marca no centro. O
+     "Sair", também filho direto, é .btn e fica com o inline-flex do botão. */
+  .exec-topo > a:not(.btn) {
+    display: inline-grid;
+    place-items: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .dica > summary {
+    min-height: 44px;
+  }
+
+  /* 11px: com a linha de 23px, o link chega a 45px de alvo (com 10px, ficava em 43). O padding já
+     separa as linhas; o vão de 4px por cima delas soltava o grupo. */
+  .heroi-atalhos {
+    row-gap: 0;
+  }
+
+  .heroi-atalhos a {
+    padding-block: 11px;
   }
 
   .bloco-acoes {
@@ -4602,6 +5058,84 @@ button.opcao-galho:hover {
   }
 }
 
+@media (forced-colors: active) {
+  /* A regra geral de aria-current em globals.css perde para o contorno transparente do item atual
+     por especificidade, e não por ordem: aqui ele ganha a cor de seleção do tema. Com foco, a regra
+     :focus-visible do item atual, mais específica, leva o contorno para 2px por fora. */
+  .exec-item[data-atual="true"] {
+    outline-color: Highlight;
+  }
+
+  /* Como o escolhido de globals.css: tracejado fora do foco, para não ser lido como um segundo anel
+     de foco ao lado do item focado. */
+  .exec-item[data-atual="true"]:not(:focus-visible) {
+    outline-style: dashed;
+  }
+
+  /* O anel por dentro do trecho viraria CanvasText de 2px, quase igual à borda de 1px das vizinhas,
+     enquanto o trecho atual leva o contorno Highlight: em Highlight, o foco é que se destaca. */
+  .faixa-trecho:has(.faixa-rotulo:focus-visible)::before {
+    border-color: Highlight;
+  }
+
+  /* O trilho do Fluxo é fundo, que o modo forçado apaga: vira borda, e os números deixam de ficar
+     soltos. */
+  .fluxo-no:not(:last-child)::before,
+  .fluxo-passagem::before {
+    width: 0;
+    border-left: 2px solid CanvasText;
+  }
+
+  /* A ligação do Mapa tem 12px: numa borda dashed tão curta o navegador desenha um traço contínuo,
+     igual ao da passagem. Fica o mesmo gradiente, na cor do texto do tema. */
+  .raia-pilha > li + li::before {
+    forced-color-adjust: none;
+    background: repeating-linear-gradient(to bottom, CanvasText 0 3px, transparent 3px 6px);
+  }
+
+  /* O marcador de passagem mantém as cores dos setores, como a lasca: é só amostra, e o nome de quem
+     recebe está na etiqueta ao lado. A fresta passa a ser o fundo do tema. */
+  .fluxo-passagem-marca {
+    --fundo-marca: Canvas;
+    forced-color-adjust: none;
+  }
+
+  /* O caminho da bifurcação se separa só pelo fundo, que aqui vira Canvas: sem esta borda, um
+     caminho emenda no outro. */
+  .galho-editor {
+    border: 1px solid CanvasText;
+  }
+
+  /* Sem fundo, o corte diagonal não separa nada: cada trecho da Faixa vira uma caixa com borda,
+     a 4px da vizinha. Sem o clip-path, que cortaria a borda do lado do corte. */
+  .faixa:not(.faixa-fina) > .faixa-trecho:not(:first-child) {
+    margin-left: 4px;
+  }
+
+  .faixa:not(.faixa-fina) .faixa-rotulo {
+    clip-path: none;
+    border: 1px solid CanvasText;
+  }
+
+  /* O fio vermelho do trecho atual viraria Canvas e abriria um buraco na borda de baixo da caixa.
+     Em Highlight, cor de sistema que o modo forçado preserva, reforça o contorno do mesmo estado. */
+  .faixa-trecho[aria-current="step"]::after {
+    background: Highlight;
+  }
+
+  /* As amostras da legenda do Mapa são desenhadas com fundo, que o modo forçado apaga: viram borda,
+     como as ligações que explicam. A amostra .mesma tem altura própria, mais específica. */
+  .raias-legenda i {
+    height: 0;
+    border-top: 2.5px solid CanvasText;
+  }
+
+  .raias-legenda i.mesma {
+    height: 0;
+    border-top: 2px dashed CanvasText;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .fluxo-no[data-destaque] > :is(.caixa, .grupo, .bifurcacao),
   .raia-celula[data-destaque] li:first-child > .caixa,
@@ -4619,12 +5153,5 @@ button.opcao-galho:hover {
 
   .det-troca[data-direcao] {
     animation-name: aparecer;
-  }
-
-  .caixa:hover,
-  .caixa[data-compacta]:hover,
-  .cp:hover,
-  .setor-cartao:hover {
-    transform: none;
   }
 }

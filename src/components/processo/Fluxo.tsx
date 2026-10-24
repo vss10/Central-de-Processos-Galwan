@@ -205,11 +205,11 @@ function Grupo(props: Props & { no: NoEtapa; sub: NoSub; numeracao: string; segu
         <Icone nome={sub.restrito ? "cadeado" : "subprocesso"} />
       </span>
       <span className="grupo-info">
+        <span className="grupo-titulo">{sub.titulo}</span>
         <span className="grupo-tipo">
           Subprocesso · {sub.codigo} · v{sub.versao}
           {sub.versao < sub.versaoVigente && ` (como era nesta versão; hoje v${sub.versaoVigente})`}
         </span>
-        <span className="grupo-titulo">{sub.titulo}</span>
       </span>
       {/* No celular, chip, contagem e seta descem juntos para a segunda linha do cabeçalho. */}
       <span className="grupo-meta">

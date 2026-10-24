@@ -75,7 +75,16 @@ export function Raias({
         const x2 = b.left - base.left - 2;
         const y2 = b.top + b.height / 2 - base.top;
         const meio = x1 + (x2 - x1) / 2;
-        novas.push(Math.abs(y1 - y2) < 1 ? `M${x1} ${y1} H${x2}` : `M${x1} ${y1} H${meio} V${y2} H${x2}`);
+        if (Math.abs(y1 - y2) < 1) {
+          novas.push(`M${x1} ${y1} H${x2}`);
+          continue;
+        }
+        // Dobras com curva de até 8px: menor que a metade da descida e que o trecho reto até o meio.
+        const r = Math.max(0, Math.min(8, Math.abs(y2 - y1) / 2, meio - x1));
+        const s = Math.sign(y2 - y1);
+        novas.push(
+          `M${x1} ${y1} H${meio - r} Q${meio} ${y1} ${meio} ${y1 + s * r} V${y2 - s * r} Q${meio} ${y2} ${meio + r} ${y2} H${x2}`,
+        );
       }
       setLinhas(novas);
       setTamanho({ w: el.scrollWidth, h: el.scrollHeight });

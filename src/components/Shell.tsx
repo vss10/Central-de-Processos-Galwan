@@ -119,7 +119,7 @@ export function Shell({ usuario, setores, children }: Props) {
             <kbd className="tecla">Ctrl K</kbd>
           </button>
           <div className="topo-acoes">
-            <Link href="/processos/novo" className="btn btn-primario btn-sm" aria-label="Documentar processo">
+            <Link href="/processos/novo" className="btn btn-tonal btn-sm" aria-label="Documentar processo">
               <Icone nome="mais" tamanho={16} /> <span>Documentar processo</span>
             </Link>
             <form action={sair}>

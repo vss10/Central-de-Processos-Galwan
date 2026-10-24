@@ -44,6 +44,7 @@ import { contagemDoProcesso, juntarComE } from "@/lib/texto";
 import type { EtapaEntrada, GalhoEntrada, NumerosProcesso, SetorMini } from "@/lib/tipos";
 import { Icone } from "../Icone";
 import { CabecalhoPagina, ChipSetor, FaixaPercurso } from "../basicos";
+import { Modal } from "../Modal";
 import { useSaidaProtegida } from "../saidaProtegida";
 import type { ItemBusca } from "../BuscaRapida";
 import { CampoMarkdown } from "./CampoMarkdown";
@@ -102,6 +103,7 @@ function marcasDeErro(erro: Erro | null, id: string, descricao?: string) {
     props: { "aria-invalid": ativo || undefined, "aria-describedby": descritores || undefined },
     mensagem: ativo ? (
       <span id={`${id}-erro`} className="campo-erro">
+        <Icone nome="alerta" tamanho={14} />
         {erro.texto}
       </span>
     ) : null,
@@ -167,6 +169,8 @@ export function EditorProcesso({ processoId, codigo, numeroVersao, setores, pode
   const [erro, setErro] = useState<Erro | null>(null);
   const [alterado, setAlterado] = useState(Boolean(importacao));
   const [removida, setRemovida] = useState<Removida | null>(null);
+  // Caminho com etapas esperando a confirmação para sair.
+  const [removendoGalho, setRemovendoGalho] = useState<{ decisao: string; galho: GalhoEntrada; texto: string } | null>(null);
   // Etapa que acabou de mudar de lugar: o fundo pisca uma vez para o olho acompanhar.
   const [movida, setMovida] = useState<string | null>(null);
   const [anuncio, setAnuncio] = useState("");
@@ -242,11 +246,16 @@ export function EditorProcesso({ processoId, codigo, numeroVersao, setores, pode
     setAlterado(true);
   }
 
+  // Remover um caminho vazio não perde trabalho, então não pede confirmação.
+  function pedirRemocaoGalho(decisao: string, galho: GalhoEntrada) {
+    const n = doLugar(dados.etapas, galho.chave).length;
+    if (!n) return removerGalho(decisao, galho);
+    const nome = galho.titulo || "sem nome";
+    setRemovendoGalho({ decisao, galho, texto: `Remover o caminho "${nome}" e ${n === 1 ? "a etapa dele" : `as ${n} etapas dele`}?` });
+  }
+
   function removerGalho(decisao: string, galho: GalhoEntrada) {
     const etapasDoGalho = doLugar(dados.etapas, galho.chave);
-    const nome = galho.titulo || "sem nome";
-    const n = etapasDoGalho.length;
-    if (n && !window.confirm(`Remover o caminho "${nome}" e ${n === 1 ? "a etapa dele" : `as ${n} etapas dele`}?`)) return;
     const saem = new Set(etapasDoGalho.map((e) => e.chave));
     setDados((d) => ({
       ...d,
@@ -257,6 +266,8 @@ export function EditorProcesso({ processoId, codigo, numeroVersao, setores, pode
     }));
     if (removida?.lugar === galho.chave) setRemovida(null);
     setAlterado(true);
+    // A lixeira do caminho sai da tela junto com ele; o foco vai para a pergunta da bifurcação.
+    setTimeout(() => document.getElementById(`titulo-${decisao}`)?.focus(), 30);
   }
 
   function escolherSub(p: ItemBusca) {
@@ -577,7 +588,7 @@ export function EditorProcesso({ processoId, codigo, numeroVersao, setores, pode
               type="button"
               className="btn btn-fantasma btn-icone btn-sm"
               disabled={total <= 2}
-              onClick={() => removerGalho(decisao.chave, g)}
+              onClick={() => pedirRemocaoGalho(decisao.chave, g)}
               aria-label={`Remover caminho ${letra}`}
               title={total <= 2 ? "Uma bifurcação precisa de pelo menos dois caminhos" : "Remover caminho"}
             >
@@ -825,7 +836,7 @@ export function EditorProcesso({ processoId, codigo, numeroVersao, setores, pode
                   <small>Uma tarefa feita por alguém</small>
                 </span>
               </button>
-              <button type="button" className="adicionar sub" onClick={() => setEscolhendo({ trocar: null, galho: null })}>
+              <button type="button" className="adicionar" onClick={() => setEscolhendo({ trocar: null, galho: null })}>
                 <span className="adicionar-icone">
                   <Icone nome="subprocesso" />
                 </span>
@@ -834,7 +845,7 @@ export function EditorProcesso({ processoId, codigo, numeroVersao, setores, pode
                   <small>Um processo que já existe, mantido pelo setor dele</small>
                 </span>
               </button>
-              <button type="button" className="adicionar decisao" onClick={() => adicionarBifurcacao()}>
+              <button type="button" className="adicionar" onClick={() => adicionarBifurcacao()}>
                 <span className="adicionar-icone">
                   <Icone nome="galhos" />
                 </span>
@@ -967,6 +978,35 @@ export function EditorProcesso({ processoId, codigo, numeroVersao, setores, pode
 
       {escolhendo && (
         <EscolherProcesso excluir={processoId} aoEscolher={escolherSub} aoFechar={() => setEscolhendo(null)} />
+      )}
+
+      {removendoGalho && (
+        <Modal
+          titulo="Remover caminho"
+          aoFechar={() => setRemovendoGalho(null)}
+          rodape={
+            <>
+              {/* data-fechar: o foco ao abrir pula o Cancelar e vai para a confirmação, como na caixa de confirmação do navegador. */}
+              <button type="button" className="btn btn-fantasma" onClick={() => setRemovendoGalho(null)} data-fechar>
+                Cancelar
+              </button>
+              {/* O foco abre neste botão; a descrição faz o leitor de tela ler a pergunta junto, como na caixa de confirmação do navegador. */}
+              <button
+                type="button"
+                className="btn btn-perigo"
+                aria-describedby="remover-caminho-texto"
+                onClick={() => {
+                  removerGalho(removendoGalho.decisao, removendoGalho.galho);
+                  setRemovendoGalho(null);
+                }}
+              >
+                Remover caminho
+              </button>
+            </>
+          }
+        >
+          <p id="remover-caminho-texto">{removendoGalho.texto}</p>
+        </Modal>
       )}
     </ErroContexto>
   );
@@ -1129,7 +1169,7 @@ function BotaoAbrir({
   return (
     <button
       type="button"
-      className="btn btn-secundario btn-sm"
+      className="btn btn-fantasma btn-sm"
       onClick={clicar}
       aria-expanded={aberta}
       aria-controls={corpo}
@@ -1325,11 +1365,11 @@ function Bloco({
               </p>
               <div className="grupo-botoes">
                 {etapa.subprocessoId && (
-                  <Link href={`/processos/${etapa.subprocessoId}`} target="_blank" className="btn btn-secundario btn-sm">
+                  <Link href={`/processos/${etapa.subprocessoId}`} target="_blank" className="btn btn-fantasma btn-sm">
                     <Icone nome="olho" tamanho={16} /> Ver processo completo{etapa.sub ? ` (${etapa.sub.codigo})` : ""}
                   </Link>
                 )}
-                <button type="button" className="btn btn-secundario btn-sm" onClick={aoTrocar}>
+                <button type="button" className="btn btn-fantasma btn-sm" onClick={aoTrocar}>
                   <Icone nome="reiniciar" tamanho={16} /> Trocar subprocesso
                 </button>
               </div>

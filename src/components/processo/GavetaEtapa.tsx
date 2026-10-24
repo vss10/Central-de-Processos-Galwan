@@ -287,13 +287,8 @@ export function GavetaEtapa({
         <p className="sr-only" aria-live="polite">
           {anuncio}
         </p>
-        <div className="det-faixa" />
         <div className="det-cabeca">
           <div className="det-topo">
-            <span className="rotulo">
-              Etapa {passo.numeracao}
-              {posicao && ` · ${posicao}`}
-            </span>
             <button type="button" className="btn btn-fantasma btn-icone btn-sm" onClick={aoFechar} aria-label="Fechar" data-fechar>
               <Icone nome="fechar" />
             </button>
@@ -303,6 +298,10 @@ export function GavetaEtapa({
             <h2 id={idTitulo}>{no.titulo}</h2>
             <div className="det-linha">
               <ChipSetor setor={no.setor} />
+              <span className="rotulo">
+                Etapa {passo.numeracao}
+                {posicao && ` · ${posicao}`}
+              </span>
               {no.responsavel && (
                 <span className="info-item">
                   <Icone nome="pessoa" tamanho={14} /> {no.responsavel}

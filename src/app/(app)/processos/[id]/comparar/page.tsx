@@ -2,7 +2,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { exigirUsuario } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { estiloSetor } from "@/lib/cores";
 import { dataHora, normalizar, plural } from "@/lib/formatos";
 import { TIPO_IMAGEM } from "@/lib/imagens";
 import { podeVer } from "@/lib/permissoes";
@@ -186,8 +185,7 @@ export default async function PaginaComparar({
   const anexosNovos = anexosGeraisDepois.filter((n) => !anexosGeraisAntes.includes(n));
   const anexosSairam = anexosGeraisAntes.filter((n) => !anexosGeraisDepois.includes(n));
 
-  // Estado da etapa em selo azul sobre branco, com ícone e texto: verde, âmbar e vermelho de fundo
-  // se confundiriam com as cores dos setores.
+  // O estado da etapa nunca fica só na cor: o selo leva ícone e texto.
   const seloStatus: Record<Exclude<Status, "igual">, { rotulo: string; icone: NomeIcone }> = {
     alterada: { rotulo: "Alterada", icone: "editar" },
     adicionada: { rotulo: "Nova", icone: "mais" },
@@ -280,7 +278,7 @@ export default async function PaginaComparar({
             <section>
               <h2 className="rotulo cmp-coluna-titulo">Etapas na versão {de}</h2>
               {statusAntes.map(({ e, status }, i) => (
-                <div key={e.chave} className="cmp-etapa" data-status={status} style={estiloSetor(e.setor.cor)}>
+                <div key={e.chave} className="cmp-etapa" data-status={status}>
                   <div className="cmp-etapa-topo">
                     <span className="cmp-titulo">
                       {i + 1}. {e.sub && <Icone nome="subprocesso" tamanho={14} />} {e.titulo}
@@ -295,7 +293,7 @@ export default async function PaginaComparar({
             <section>
               <h2 className="rotulo cmp-coluna-titulo">Etapas na versão {para}</h2>
               {statusDepois.map(({ e, status, campos }, i) => (
-                <div key={e.chave} className="cmp-etapa" data-status={status} style={estiloSetor(e.setor.cor)}>
+                <div key={e.chave} className="cmp-etapa" data-status={status}>
                   <div className="cmp-etapa-topo">
                     <span className="cmp-titulo">
                       {i + 1}. {e.sub && <Icone nome="subprocesso" tamanho={14} />} {e.titulo}

@@ -278,6 +278,7 @@ export function CampoMarkdown({
       />
       {aviso && (
         <span className="campo-erro" role="alert">
+          <Icone nome="alerta" tamanho={14} />
           {aviso}
         </span>
       )}

@@ -479,12 +479,15 @@ function ComoLer() {
       <ul className="como-ler-amostras">
         <li>
           <span className="como-ler-amostra" aria-hidden>
-            <span className="caixa" style={estiloSetor(setor.cor)}>
-              <span className="caixa-titulo">Conferir a documentação</span>
+            <span className="fluxo-no" style={estiloSetor(setor.cor)}>
+              <span className="fluxo-num">1</span>
+              <span className="caixa" style={estiloSetor(setor.cor)}>
+                <span className="caixa-titulo">Conferir a documentação</span>
+              </span>
             </span>
           </span>
           <span>
-            <b>Etapa.</b> Uma tarefa feita por alguém do setor da barra colorida. Abra a etapa para ver como fazer.
+            <b>Etapa.</b> Uma tarefa feita por alguém do setor da cor do número. Abra a etapa para ver como fazer.
           </span>
         </li>
         <li>
@@ -493,7 +496,7 @@ function ComoLer() {
               className="fluxo-passagem-marca"
               style={{ ...estiloSetor(outro.cor), ["--c-de" as string]: setor.cor }}
             />
-            <span>
+            <span style={estiloSetor(outro.cor)}>
               Passa para <b>{outro.nome}</b>
             </span>
           </span>
@@ -509,8 +512,8 @@ function ComoLer() {
                   <Icone nome="subprocesso" />
                 </span>
                 <span className="grupo-info">
-                  <span className="grupo-tipo">Subprocesso</span>
                   <span className="grupo-titulo">Processo de outro setor</span>
+                  <span className="grupo-tipo">Subprocesso</span>
                 </span>
               </span>
             </span>
@@ -522,16 +525,16 @@ function ComoLer() {
         </li>
         <li>
           <span className="como-ler-amostra" aria-hidden>
-            <span className="fluxo-no como-ler-bifurcacao" data-tipo="DECISAO" style={estiloSetor(setor.cor)}>
+            <span className="fluxo-no" data-tipo="DECISAO" style={estiloSetor(setor.cor)}>
               <span className="fluxo-num">3</span>
               <span className="caixa" data-tipo="DECISAO" style={estiloSetor(setor.cor)}>
+                <span className="caixa-titulo">
+                  <Icone nome="galhos" tamanho={14} /> Qual caminho seguir?
+                </span>
                 <span className="caixa-topo">
                   <span className="info-item">
                     <Icone nome="pessoa" tamanho={14} /> Decide: gestor
                   </span>
-                </span>
-                <span className="caixa-titulo">
-                  <Icone nome="galhos" tamanho={14} /> Qual caminho seguir?
                 </span>
               </span>
             </span>

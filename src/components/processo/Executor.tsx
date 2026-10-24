@@ -514,7 +514,7 @@ export function Executor({ processoId, codigo, titulo, versao, instrucoes, etapa
           )}
 
           {final ? (
-            <article className="exec-cartao exec-final" data-completo={todasMarcadas || undefined} style={estiloSetor("var(--verde)")}>
+            <article className="exec-cartao exec-final" data-completo={todasMarcadas || undefined}>
               <span className="selo-final">
                 <Icone nome={todasMarcadas ? "check" : "bandeira"} tamanho={36} />
               </span>
@@ -593,7 +593,7 @@ export function Executor({ processoId, codigo, titulo, versao, instrucoes, etapa
               <div className="exec-contador">
                 <span className="exec-numero">{passo.numeracao}</span>
                 {/* A posição é progresso entre todos os itens, e não "a quinta de sete partes restritas". */}
-                <span className="rotulo">
+                <span className="meta">
                   {restrito ? `${atual + 1} de ${totalTexto} · Parte restrita` : `Etapa ${atual + 1} de ${totalTexto}`}
                 </span>
                 <span className="grupo-botoes exec-cartao-setor">

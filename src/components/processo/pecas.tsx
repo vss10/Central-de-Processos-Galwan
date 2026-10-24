@@ -88,6 +88,9 @@ export function CaixaEtapa({
       ) : (
         <>
           <div className="caixa-texto">
+            <div className="caixa-titulo">
+              {iconeTitulo} {no.titulo}
+            </div>
             <div className="caixa-topo">
               {mudaDeSetor && <ChipSetor setor={no.setor} passa={!!setorContexto} />}
               {no.responsavel && (
@@ -100,9 +103,6 @@ export function CaixaEtapa({
                   <Icone nome="relogio" tamanho={14} /> {no.prazo}
                 </span>
               )}
-            </div>
-            <div className="caixa-titulo">
-              {iconeTitulo} {no.titulo}
             </div>
             {no.descricao && <div className="caixa-desc">{previaTexto(no.descricao)}</div>}
             {(ferramentas.length > 0 || no.anexos.length > 0) && (

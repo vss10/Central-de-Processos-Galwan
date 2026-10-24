@@ -41,8 +41,16 @@ export function textoSobre(cor: string) {
   return comBranco >= comAzulProfundo ? "var(--branco)" : "var(--azul-profundo)";
 }
 
+// --c-peso multiplica as tintas do setor no CSS: as cores claras (as que pedem texto azul-profundo
+// por cima) somem a 3–8% sobre a página e precisam de mais tinta. A cor que não se mede leva 1, para
+// o elemento não herdar o peso de um setor claro em volta dele.
 export function estiloSetor(cor: string): CSSProperties {
   // Cor que já vem como variável CSS (ex.: var(--verde)) não tem como ser medida aqui.
-  if (!HEX.test(cor)) return { ["--c" as string]: cor } as CSSProperties;
-  return { ["--c" as string]: cor, ["--c-texto" as string]: textoSobre(cor) } as CSSProperties;
+  if (!HEX.test(cor)) return { ["--c" as string]: cor, ["--c-peso" as string]: "1" } as CSSProperties;
+  const texto = textoSobre(cor);
+  return {
+    ["--c" as string]: cor,
+    ["--c-texto" as string]: texto,
+    ["--c-peso" as string]: texto === "var(--azul-profundo)" ? "1.6" : "1",
+  } as CSSProperties;
 }
