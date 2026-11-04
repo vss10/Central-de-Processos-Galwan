@@ -142,13 +142,22 @@ export async function salvarSetor(id: string | null, dados: z.input<typeof esque
   });
   if (conflito) return { ok: false, erro: "Já existe um setor com esse nome ou sigla." };
 
-  if (id) {
-    const atual = await db.setor.findUnique({ where: { id } });
-    if (!atual) return { ok: false, erro: "Setor não encontrado." };
+  const atual = id ? await db.setor.findUnique({ where: { id } }) : null;
+  if (id && !atual) return { ok: false, erro: "Setor não encontrado." };
+
+  // Cada setor tem cor própria: é ela que mostra no mapa por quais setores o processo passa. Quem
+  // ficou com cor repetida antes desta regra pode manter a sua até escolher outra.
+  if (!atual || atual.cor.toLowerCase() !== cor.toLowerCase()) {
+    const outros = await db.setor.findMany({ where: atual ? { NOT: { id: atual.id } } : {}, select: { nome: true, cor: true } });
+    const dono = outros.find((s) => s.cor.toLowerCase() === cor.toLowerCase());
+    if (dono) return { ok: false, erro: `Essa cor já é do setor ${dono.nome}. Escolha outra.` };
+  }
+
+  if (atual) {
     if (atual.sigla !== sigla) {
       return { ok: false, erro: "A sigla não pode mudar depois de criada — ela compõe o código dos processos." };
     }
-    await db.setor.update({ where: { id }, data: { nome, slug, cor, descricao } });
+    await db.setor.update({ where: { id: atual.id }, data: { nome, slug, cor, descricao } });
     const mudancas = [
       atual.nome !== nome && `nome de ${atual.nome} para ${nome}`,
       atual.cor.toLowerCase() !== cor.toLowerCase() && `cor para ${cor}`,

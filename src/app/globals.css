@@ -916,6 +916,28 @@ h3.rotulo {
   outline-offset: 7px;
 }
 
+/* 10px entre a amostra e a sigla: o foco vai até 9px para fora e não pode passar por cima dela. */
+.cor-item {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 10px;
+}
+
+/* Cor de outro setor: o risco diz que não está disponível sem esconder a cor, e a sigla embaixo
+   diz de quem é (a sigla também é o que sobra no alto contraste, que apaga as cores). */
+.cor-opcao[aria-disabled="true"] {
+  cursor: not-allowed;
+  background-image: linear-gradient(to top right, transparent calc(50% - 1.5px), var(--branco) calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px));
+}
+
+.cor-dono {
+  font-size: var(--fs-mini);
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ink-muted);
+}
+
 .linha-campos {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));

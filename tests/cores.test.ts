@@ -22,6 +22,28 @@ describe("cor de setor", () => {
     expect(cores).not.toContain("#a90a12");
   });
 
+  it("não repete cor nem nome na paleta e deixa a sigla legível em todas as cores", () => {
+    // Contraste da WCAG 2 calculado aqui mesmo, para conferir o código sem depender dele.
+    const luz = (cor: string) => {
+      const [r, g, b] = [1, 3, 5].map((i) => {
+        const v = parseInt(cor.slice(i, i + 2), 16) / 255;
+        return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contraste = (a: string, b: string) => {
+      const [claro, escuro] = [luz(a), luz(b)].sort((x, y) => y - x);
+      return (claro + 0.05) / (escuro + 0.05);
+    };
+    const cores = PALETA_SETORES.map((c) => c.cor.toLowerCase());
+    expect(new Set(cores).size).toBe(cores.length);
+    expect(new Set(PALETA_SETORES.map((c) => c.nome)).size).toBe(cores.length);
+    for (const cor of cores) {
+      const texto = textoSobre(cor) === "var(--branco)" ? "#ffffff" : "#002142";
+      expect(contraste(cor, texto), cor).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it("só calcula a cor do texto quando a cor do setor é um hexadecimal", () => {
     expect(estiloSetor("#29a3d9")).toEqual({ "--c": "#29a3d9", "--c-texto": "var(--azul-profundo)", "--c-peso": "1.6" });
     expect(estiloSetor("var(--verde)")).toEqual({ "--c": "var(--verde)", "--c-peso": "1" });

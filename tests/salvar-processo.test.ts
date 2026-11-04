@@ -22,6 +22,7 @@ type Modulos = {
   db: typeof import("@/lib/db").db;
   salvarProcesso: typeof import("@/lib/acoes/processos").salvarProcesso;
   criarUsuario: typeof import("@/lib/acoes/admin").criarUsuario;
+  salvarSetor: typeof import("@/lib/acoes/admin").salvarSetor;
 };
 let m: Modulos;
 let setorId: string;
@@ -53,6 +54,7 @@ beforeAll(async () => {
     db: (await import("@/lib/db")).db,
     salvarProcesso: (await import("@/lib/acoes/processos")).salvarProcesso,
     criarUsuario: (await import("@/lib/acoes/admin")).criarUsuario,
+    salvarSetor: (await import("@/lib/acoes/admin")).salvarSetor,
   };
   const setor = await m.db.setor.create({ data: { nome: "Jurídico", slug: "juridico", sigla: "JUR", cor: "#1c3b66" } });
   setorId = setor.id;
@@ -138,6 +140,35 @@ describe("auditoria da administração", () => {
     const evento = await m.db.evento.findFirstOrThrow({ where: { tipo: "PESSOA_CRIADA" } });
     expect(evento).toMatchObject({ processoId: null, usuarioId: ana.id });
     expect(evento.descricao).toContain("Carla Souza");
+  });
+});
+
+describe("cor do setor", () => {
+  const setor = (nome: string, sigla: string, cor: string) => ({ nome, sigla, cor, descricao: "" });
+
+  it("recusa setor novo com a cor de outro setor, com ou sem maiúsculas", async () => {
+    atual = { ...ana, papel: "ADMIN" };
+    expect((await m.salvarSetor(null, setor("Obra", "OBR", "#d98a14"))).ok).toBe(true);
+    const r = await m.salvarSetor(null, setor("Engenharia", "ENG", "#D98A14"));
+    expect(r).toEqual({ ok: false, erro: "Essa cor já é do setor Obra. Escolha outra." });
+    expect(await m.db.setor.count({ where: { sigla: "ENG" } })).toBe(0);
+  });
+
+  it("recusa trocar para a cor de outro setor", async () => {
+    atual = { ...ana, papel: "ADMIN" };
+    await m.salvarSetor(null, setor("Projetos", "PRJ", "#5b6b7f"));
+    const projetos = await m.db.setor.findUniqueOrThrow({ where: { sigla: "PRJ" } });
+    const r = await m.salvarSetor(projetos.id, setor("Projetos", "PRJ", "#d98a14"));
+    expect(r).toEqual({ ok: false, erro: "Essa cor já é do setor Obra. Escolha outra." });
+    expect((await m.db.setor.findUniqueOrThrow({ where: { id: projetos.id } })).cor).toBe("#5b6b7f");
+  });
+
+  it("quem ficou com cor repetida antes da regra salva outras mudanças sem trocar a cor", async () => {
+    atual = { ...ana, papel: "ADMIN" };
+    const antigo = await m.db.setor.create({ data: { nome: "Administrativo", slug: "administrativo", sigla: "ADM", cor: "#d98a14" } });
+    const r = await m.salvarSetor(antigo.id, { ...setor("Administrativo", "ADM", "#d98a14"), descricao: "Rotinas administrativas." });
+    expect(r.ok).toBe(true);
+    expect((await m.db.setor.findUniqueOrThrow({ where: { id: antigo.id } })).descricao).toBe("Rotinas administrativas.");
   });
 });
 

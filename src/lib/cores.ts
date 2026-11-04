@@ -3,6 +3,8 @@ import type { CSSProperties } from "react";
 // Paleta das cores de setor. Fica de fora quem já é cor de interface (azul-institucional do
 // texto e dos botões, azul-profundo e vermelho-institucional dos fios): um setor com essas cores
 // se confundiria com a própria tela. As cores aparecem como faixa, marcador e fundo suave.
+// As seis últimas foram escolhidas pela distância perceptual (CIEDE2000) até as outras e até as
+// cores da interface, na mesma faixa de luz e saturação das primeiras e com a sigla legível por cima.
 export const PALETA_SETORES = [
   { nome: "Azul claro", cor: "#29a3d9" },
   { nome: "Verde", cor: "#21ab73" },
@@ -14,6 +16,12 @@ export const PALETA_SETORES = [
   { nome: "Ardósia", cor: "#5b6b7f" },
   { nome: "Magenta", cor: "#b83f7a" },
   { nome: "Oliva", cor: "#5f7724" },
+  { nome: "Terracota", cor: "#c47466" },
+  { nome: "Mostarda", cor: "#b39b2e" },
+  { nome: "Verde-folha", cor: "#62a830" },
+  { nome: "Turquesa", cor: "#3bb0ac" },
+  { nome: "Lavanda", cor: "#9b83c3" },
+  { nome: "Orquídea", cor: "#e75fc5" },
 ] as const;
 
 const HEX = /^#[0-9a-f]{6}$/i;

@@ -18,7 +18,7 @@ export function GestaoSetores({ setores }: { setores: Setor[] }) {
   const [erro, setErro] = useState<string | null>(null);
 
   const usadas = new Set(setores.map((s) => s.cor.toLowerCase()));
-  const livre = PALETA_SETORES.find((c) => !usadas.has(c.cor))?.cor ?? PALETA_SETORES[0].cor;
+  const livre = PALETA_SETORES.find((c) => !usadas.has(c.cor))?.cor;
 
   function salvar() {
     if (!editando) return;
@@ -40,6 +40,9 @@ export function GestaoSetores({ setores }: { setores: Setor[] }) {
     corSalva && !PALETA_SETORES.some((c) => c.cor === corSalva.toLowerCase())
       ? [{ nome: "Cor atual (fora da paleta)", cor: corSalva }, ...PALETA_SETORES]
       : PALETA_SETORES;
+  // Cada setor tem cor própria (o servidor também confere): a cor de outro setor aparece com a sigla
+  // dele e não pode ser escolhida.
+  const donoDaCor = new Map(setores.filter((s) => s.id !== editando?.id).map((s) => [s.cor.toLowerCase(), s]));
 
   return (
     <>
@@ -49,7 +52,7 @@ export function GestaoSetores({ setores }: { setores: Setor[] }) {
           className="btn btn-primario"
           onClick={() => {
             setErro(null);
-            setEditando({ id: null, form: { nome: "", sigla: "", cor: livre, descricao: "" } });
+            setEditando({ id: null, form: { nome: "", sigla: "", cor: livre ?? "", descricao: "" } });
           }}
         >
           <Icone nome="mais" tamanho={16} /> Novo setor
@@ -120,22 +123,39 @@ export function GestaoSetores({ setores }: { setores: Setor[] }) {
             </div>
             <div className="campo">
               <span className="campo-rotulo">Cor do setor</span>
+              {!editando.id && !livre && (
+                <div className="aviso">
+                  <Icone nome="alerta" /> Todas as cores da paleta já são de algum setor. Para criar outro, a paleta precisa de
+                  mais cores: fale com a TI.
+                </div>
+              )}
               <div className="cores-setor" role="group" aria-label="Cor do setor">
                 {opcoesCor.map((c) => {
                   const escolhida = f.cor.toLowerCase() === c.cor.toLowerCase();
+                  const dono = donoDaCor.get(c.cor.toLowerCase());
+                  // A cor repetida de antes da regra continua escolhida até a pessoa trocar.
+                  const bloqueada = !!dono && !escolhida;
+                  const descricao = dono ? `${c.nome}, já é do setor ${dono.nome}` : c.nome;
                   return (
-                    <button
-                      key={c.cor}
-                      type="button"
-                      className="cor-opcao"
-                      title={c.nome}
-                      aria-label={c.nome}
-                      aria-pressed={escolhida}
-                      onClick={() => mudar({ cor: c.cor })}
-                      style={estiloSetor(c.cor)}
-                    >
-                      {escolhida && <Icone nome="check" tamanho={18} />}
-                    </button>
+                    <span key={c.cor} className="cor-item">
+                      <button
+                        type="button"
+                        className="cor-opcao"
+                        title={descricao}
+                        aria-label={descricao}
+                        aria-pressed={escolhida}
+                        aria-disabled={bloqueada || undefined}
+                        onClick={() => !bloqueada && mudar({ cor: c.cor })}
+                        style={estiloSetor(c.cor)}
+                      >
+                        {escolhida && <Icone nome="check" tamanho={18} />}
+                      </button>
+                      {dono && (
+                        <span className="cor-dono" aria-hidden>
+                          {dono.sigla}
+                        </span>
+                      )}
+                    </span>
                   );
                 })}
               </div>
