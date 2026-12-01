@@ -2,6 +2,9 @@
 //
 // Ver um processo:   administrador, qualquer pessoa do setor dono, setores com quem ele foi
 //                    compartilhado, ou todos quando ele é público.
+// Saber que existe:  quem vê e, fora o oculto, toda a Galwan: o nome, o código, o setor e o resumo
+//                    aparecem com cadeado para os outros setores, que podem pedir acesso. O oculto não
+//                    aparece para quem não o vê, nem pelo nome.
 // Editar / registrar nova versão / mudar acesso:
 //                    administrador, o responsável pelo processo ou o gestor do setor dono —
 //                    e, fora o administrador, só quem também pode ver. O responsável que muda de
@@ -30,6 +33,10 @@ export function podeVer(u: QuemAcessa, p: ProcessoAcesso) {
   );
 }
 
+export function podeSaberQueExiste(u: QuemAcessa, p: ProcessoAcesso) {
+  return p.visibilidade !== "OCULTO" || podeVer(u, p);
+}
+
 export function podeEditar(u: QuemAcessa, p: ProcessoEdicao) {
   if (ehAdmin(u)) return true;
   return podeVer(u, p) && (p.responsavelId === u.id || (u.papel === "GESTOR" && p.setorId === u.setorId));
@@ -45,4 +52,10 @@ export function filtroVisiveis(u: QuemAcessa): Prisma.ProcessoWhereInput {
       { compartilhamentos: { some: { setorId: u.setorId } } },
     ],
   };
+}
+
+// Filtro equivalente a `podeSaberQueExiste`.
+export function filtroConhecidos(u: QuemAcessa): Prisma.ProcessoWhereInput {
+  if (ehAdmin(u)) return {};
+  return { OR: [{ visibilidade: { not: "OCULTO" } }, filtroVisiveis(u)] };
 }

@@ -80,6 +80,13 @@ export function SeloAcesso({
       </span>
     );
   }
+  if (visibilidade === "OCULTO") {
+    return (
+      <span className="selo acesso" title="Os outros setores não veem nem o nome deste processo">
+        <Icone nome="olho-fechado" tamanho={13} /> Oculto
+      </span>
+    );
+  }
   if (compartilhado > 0) {
     return (
       <span className="selo acesso" title={nomes?.length ? `Compartilhado com ${juntarComE(nomes)}` : "Compartilhado com outros setores"}>
@@ -277,6 +284,27 @@ export function ContagemProcesso({
 }
 
 export function CartaoProcesso({ p }: { p: ProcessoResumo }) {
+  // Sem acesso, o cartão mostra só o que a pessoa pode saber: setor, nome, código e resumo. Abrir
+  // leva à página bloqueada, onde ela pede acesso.
+  if (p.restrito) {
+    return (
+      <Link href={`/processos/${p.id}`} className="cp" data-restrito style={estiloSetor(p.setor.cor)}>
+        <div className="cp-topo">
+          <ChipSetor setor={p.setor} />
+          <span className="selo acesso">
+            <Icone nome="cadeado" tamanho={13} /> Sem acesso
+          </span>
+          {p.arquivado && <span className="selo arquivado">Arquivado</span>}
+        </div>
+        <h3 className="cp-titulo">{p.titulo}</h3>
+        {p.resumo && <p className="cp-resumo">{p.resumo}</p>}
+        <p className="cp-conta">Processo do setor {p.setor.nome}. Abra para pedir acesso.</p>
+        <div className="cp-rodape">
+          <span className="codigo">{p.codigo}</span>
+        </div>
+      </Link>
+    );
+  }
   return (
     <Link href={`/processos/${p.id}`} className="cp" style={estiloSetor(p.setor.cor)}>
       <div className="cp-topo">

@@ -6,7 +6,8 @@
 // - "historico": vendo uma versão antiga, cada subprocesso aparece na versão que estava
 //   vigente quando aquela versão foi registrada (Etapa.subprocessoVersao), em todos os níveis.
 
-import { podeVer, type QuemAcessa } from "./permissoes";
+import { podeSaberQueExiste, podeVer, type QuemAcessa } from "./permissoes";
+import { tituloOculto } from "./texto";
 import type { AnexoView, NoEtapa, NoSub, SetorMini, TipoAnexo, TipoEtapa } from "./tipos";
 
 export type ModoArvore = "vigente" | "historico";
@@ -167,18 +168,20 @@ function montarSub(
   const p = acervo.processos.get(processoId);
   if (!p) return null;
   const restrito = !podeVer(u, p);
+  const oculto = restrito && !podeSaberQueExiste(u, p);
   const ciclo = caminho.includes(p.id) || caminho.length >= PROFUNDIDADE_MAXIMA;
   const numero = versaoDoSub(modo, etapa, p);
   const etapas = acervo.versoes.get(chaveVersao(p.id, numero));
   return {
     processoId: p.id,
-    codigo: p.codigo,
-    titulo: p.titulo,
-    resumo: restrito ? "" : p.resumo,
+    codigo: oculto ? "" : p.codigo,
+    titulo: oculto ? tituloOculto(p.setor.nome) : p.titulo,
+    resumo: oculto ? "" : p.resumo,
     setor: mini(p.setor),
     versao: numero,
     versaoVigente: p.versaoAtual,
     restrito,
+    oculto,
     ciclo,
     arquivado: p.arquivado,
     etapas: restrito || ciclo || !etapas ? [] : montarNos(u, etapas, mini(p.setor), [...caminho, p.id], modo, acervo),

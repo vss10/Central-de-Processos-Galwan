@@ -2,7 +2,7 @@
 import type { Trecho } from "./arvore";
 
 export type Papel = "ADMIN" | "GESTOR" | "MEMBRO";
-export type Visibilidade = "SETOR" | "PUBLICO";
+export type Visibilidade = "SETOR" | "PUBLICO" | "OCULTO";
 export type TipoEtapa = "TAREFA" | "SUBPROCESSO" | "DECISAO";
 export type TipoAnexo = "SKILL" | "MODELO" | "DOCUMENTO" | "LINK";
 
@@ -51,6 +51,8 @@ export type ProcessoResumo = {
   atualizadoEm: string;
   compartilhadoCom: string[];
   numeros: NumerosProcesso;
+  // Sem acesso: só nome, código, setor e resumo; palavras-chave e responsável vêm vazios.
+  restrito: boolean;
 };
 
 // Os números de um processo, calculados por numerosDoProcesso (arvore.ts) com a mesma regra no
@@ -83,6 +85,8 @@ export type NoSub = {
   versao: number; // versão mostrada (a vigente, ou a da época numa versão antiga do pai)
   versaoVigente: number;
   restrito: boolean;
+  // Restrito e oculto: vem sem título, código nem resumo, só com o setor.
+  oculto: boolean;
   ciclo: boolean;
   arquivado: boolean;
   etapas: NoEtapa[];

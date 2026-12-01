@@ -438,6 +438,21 @@ h3.rotulo {
   font-variant-numeric: tabular-nums;
 }
 
+/* Pedidos esperando resposta: a contagem vira selo claro sobre o azul, para o item chamar a atenção
+   sem usar a cor de um setor nem o vermelho, que é só fio. */
+.nav-alerta {
+  min-width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  padding: 0 6px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--raio-pilula);
+  background: var(--branco);
+  color: var(--azul);
+  font-weight: 700;
+}
+
 .lateral-rodape {
   position: relative;
   z-index: 1;

@@ -48,11 +48,39 @@ describe("textos do percurso", () => {
     expect(fraseDoEvento("OUTRO", "fez algo")).toMatchObject({ verbo: "fez algo", tituloNaFrase: false });
   });
 
-  it("orienta a pedir ao gestor do setor dono", () => {
+  it("escreve o processo oculto e os pedidos de acesso como frases", () => {
+    expect(fraseDoEvento("ACESSO", "ocultou o processo dos outros setores")).toMatchObject({ verbo: "ocultou", complemento: " dos outros setores", nota: "" });
+    expect(fraseDoEvento("ACESSO", "ocultou o processo dos outros setores e compartilhou com Obra, RH")).toMatchObject({
+      verbo: "ocultou",
+      nota: "Compartilhado com Obra, RH.",
+    });
+    expect(fraseDoEvento("PEDIU_ACESSO", "pediu acesso para o setor Financeiro")).toMatchObject({
+      verbo: "pediu acesso a",
+      complemento: " para o setor Financeiro",
+      tituloNaFrase: true,
+    });
+    expect(fraseDoEvento("ACESSO", "liberou o acesso ao setor Financeiro, a pedido de Ana Lima")).toMatchObject({
+      verbo: "liberou",
+      complemento: " para o setor Financeiro",
+      nota: "A pedido de Ana Lima.",
+    });
+    expect(fraseDoEvento("ACESSO", "recusou o pedido de acesso do setor Financeiro, feito por Ana Lima")).toMatchObject({
+      verbo: "recusou o pedido de acesso a",
+      nota: "Feito por Ana Lima.",
+    });
+  });
+
+  it("orienta a pedir acesso, que vai para o responsável e o gestor do setor dono", () => {
     expect(avisoRestrito("Jurídico", "JUR-001")).toBe(
-      "O setor Jurídico conduz esta parte. Para ver as etapas, peça ao gestor do setor Jurídico que compartilhe JUR-001 com o seu setor.",
+      "O setor Jurídico conduz esta parte (JUR-001). Para ver as etapas, peça acesso: o pedido vai para o responsável e o gestor do setor Jurídico.",
     );
     expect(avisoRestrito("Jurídico")).toContain("gestor do setor Jurídico");
+  });
+
+  it("na parte oculta só diz de quem é, sem convidar a pedir", () => {
+    const aviso = avisoRestrito("Jurídico", undefined, true);
+    expect(aviso).toBe("O setor Jurídico conduz esta parte, que não é aberta a outros setores.");
+    expect(aviso).not.toContain("peça");
   });
 });
 

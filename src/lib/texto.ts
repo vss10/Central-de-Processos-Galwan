@@ -60,13 +60,24 @@ export function contagemDoProcesso(n: Pick<NumerosProcesso, "etapas" | "restrito
   return partesDaContagem(n).join(" · ");
 }
 
-// A mesma orientação no Fluxo, no painel da etapa e na página bloqueada. Aponta para o gestor do
-// setor dono porque, pelas regras de acesso, é ele quem pode compartilhar.
-export function avisoRestrito(setor: string, codigo?: string) {
+// A mesma orientação no Fluxo, no painel da etapa e na página bloqueada. O pedido de acesso vai
+// para quem, pelas regras de acesso, pode compartilhar: o responsável e o gestor do setor dono.
+// Sem código é a parte oculta, que não se pede porque a pessoa nem sabe qual processo é.
+export function avisoRestrito(setor: string, codigo?: string, oculto = false) {
+  if (oculto) return `O setor ${setor} conduz esta parte, que não é aberta a outros setores.`;
   return codigo
-    ? `O setor ${setor} conduz esta parte. Para ver as etapas, peça ao gestor do setor ${setor} que compartilhe ${codigo} com o seu setor.`
-    : `O setor ${setor} conduz este processo. Para ver as etapas, peça ao gestor do setor ${setor} que o compartilhe com o seu setor.`;
+    ? `O setor ${setor} conduz esta parte (${codigo}). Para ver as etapas, peça acesso: o pedido vai para o responsável e o gestor do setor ${setor}.`
+    : `O setor ${setor} conduz este processo. Para ver as etapas, peça acesso: o pedido vai para o responsável e o gestor do setor ${setor}.`;
 }
+
+// O mesmo aviso no botão e na página bloqueada quando o setor da pessoa já pediu acesso; `quem`
+// vazio é a própria pessoa.
+export function avisoJaPedido(quem: string | null, setor: string, quando: string, setorDono: string) {
+  return `${quem ? `${quem} já pediu` : "Você já pediu"} acesso para o setor ${setor} em ${quando}. O pedido está com o responsável e o gestor do setor ${setorDono}.`;
+}
+
+// O subprocesso oculto aparece no fluxo de quem não o vê só como uma etapa do setor dele.
+export const tituloOculto = (setor: string) => `Etapa restrita do setor ${setor}`;
 
 // Itens de lista de tarefas ("- [ ] Documentos pessoais") fora dos blocos de código.
 export function contarTarefas(md: string) {
@@ -99,7 +110,15 @@ export function fraseDoEvento(tipo: string, descricao: string, notaInteira = fal
     if (com) return frase("compartilhou", ` com ${com[1]}`);
     const restrito = /^restringiu o acesso ao setor (.+)$/.exec(descricao);
     if (restrito) return frase("restringiu", ` ao setor ${restrito[1]}`);
+    const oculto = /^ocultou o processo dos outros setores(?: e compartilhou com (.+))?$/.exec(descricao);
+    if (oculto) return frase("ocultou", " dos outros setores", oculto[1] ? `Compartilhado com ${oculto[1]}.` : "");
+    const liberou = /^liberou o acesso ao setor (.+), a pedido de (.+)$/.exec(descricao);
+    if (liberou) return frase("liberou", ` para o setor ${liberou[1]}`, `A pedido de ${liberou[2]}.`);
+    const recusou = /^recusou o pedido de acesso do setor (.+), feito por (.+)$/.exec(descricao);
+    if (recusou) return frase("recusou o pedido de acesso a", ` do setor ${recusou[1]}`, `Feito por ${recusou[2]}.`);
   }
+  const pediu = /^pediu acesso para o setor (.+)$/.exec(descricao);
+  if (tipo === "PEDIU_ACESSO" && pediu) return frase("pediu acesso a", ` para o setor ${pediu[1]}`);
   const responsavel = /^passou a responsabilidade (?:de (.+) )?para (.+)$/.exec(descricao);
   if (tipo === "RESPONSAVEL" && responsavel) {
     return frase("passou a responsabilidade de", ` para ${responsavel[2]}`, responsavel[1] ? `Antes, com ${responsavel[1]}.` : "");

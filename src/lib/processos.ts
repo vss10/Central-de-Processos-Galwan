@@ -2,7 +2,8 @@
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { TIPO_IMAGEM } from "./imagens";
-import { filtroVisiveis, podeVer, type QuemAcessa } from "./permissoes";
+import { filtroConhecidos, filtroVisiveis, podeSaberQueExiste, podeVer, type QuemAcessa } from "./permissoes";
+import { tituloOculto } from "./texto";
 import {
   PROFUNDIDADE_MAXIMA,
   chaveVersao,
@@ -30,22 +31,28 @@ const includeResumo = {
 
 type ProcessoComResumo = Prisma.ProcessoGetPayload<{ include: typeof includeResumo }>;
 
-function paraResumo(p: ProcessoComResumo, numeros: NumerosProcesso): ProcessoResumo {
+// Quem não vê o processo recebe o nome, o código, o setor e o resumo, para saber do que se trata
+// antes de pedir acesso; o oculto chega aqui só pelo editor de um processo que já o encaixava, e
+// então vem sem nome, código nem resumo, como na árvore.
+function paraResumo(u: QuemAcessa, p: ProcessoComResumo, numeros: NumerosProcesso): ProcessoResumo {
+  const restrito = !podeVer(u, p);
+  const oculto = restrito && !podeSaberQueExiste(u, p);
   return {
     id: p.id,
-    codigo: p.codigo,
-    titulo: p.titulo,
-    resumo: p.resumo,
-    tags: p.tags ? p.tags.split(",").map((t) => t.trim()).filter(Boolean) : [],
+    codigo: oculto ? "" : p.codigo,
+    titulo: oculto ? tituloOculto(p.setor.nome) : p.titulo,
+    resumo: oculto ? "" : p.resumo,
+    tags: !restrito && p.tags ? p.tags.split(",").map((t) => t.trim()).filter(Boolean) : [],
     visibilidade: p.visibilidade as Visibilidade,
     arquivado: p.arquivado,
     exemplo: p.exemplo,
     setor: mini(p.setor),
-    responsavel: p.responsavel,
+    responsavel: restrito ? { id: "", nome: "" } : p.responsavel,
     versao: p.versaoAtual,
     atualizadoEm: p.atualizadoEm.toISOString(),
-    compartilhadoCom: p.compartilhamentos.map((c) => c.setorId),
+    compartilhadoCom: restrito ? [] : p.compartilhamentos.map((c) => c.setorId),
     numeros,
+    restrito,
   };
 }
 
@@ -59,19 +66,21 @@ async function resumir(u: QuemAcessa, lista: ProcessoComResumo[]): Promise<Proce
   for (const v of versoes) acervo.versoes.set(chaveVersao(v.processoId, v.numero), estruturar(v.etapas));
   await carregarAcervo(u, versoes.flatMap((v) => v.etapas), "vigente", acervo, versoesResumidas);
   return lista.map((p) => {
-    if (!podeVer(u, p)) return paraResumo(p, numerosRestrito(mini(p.setor)));
+    if (!podeVer(u, p)) return paraResumo(u, p, numerosRestrito(mini(p.setor)));
     const raiz = acervo.versoes.get(chaveVersao(p.id, p.versaoAtual)) ?? [];
-    return paraResumo(p, numerosDoProcesso(montarNos(u, raiz, mini(p.setor), [p.id], "vigente", acervo)));
+    return paraResumo(u, p, numerosDoProcesso(montarNos(u, raiz, mini(p.setor), [p.id], "vigente", acervo)));
   });
 }
 
+// `comRestritos`: inclui, com cadeado, os processos de outros setores que a pessoa não vê mas sabe
+// que existem (a biblioteca, a página do setor e a busca); sem ele, só os que ela abre.
 export async function listarProcessos(
   u: QuemAcessa,
   where: Prisma.ProcessoWhereInput = {},
-  opcoes: { take?: number; orderBy?: Prisma.ProcessoOrderByWithRelationInput } = {},
+  opcoes: { take?: number; orderBy?: Prisma.ProcessoOrderByWithRelationInput; comRestritos?: boolean } = {},
 ): Promise<ProcessoResumo[]> {
   const lista = await db.processo.findMany({
-    where: { AND: [filtroVisiveis(u), where] },
+    where: { AND: [opcoes.comRestritos ? filtroConhecidos(u) : filtroVisiveis(u), where] },
     include: includeResumo,
     orderBy: opcoes.orderBy ?? { atualizadoEm: "desc" },
     take: opcoes.take,
@@ -210,8 +219,11 @@ export async function carregarProcesso(u: QuemAcessa, id: string, numeroVersao?:
       },
     },
   });
-  if (!p) return null;
-  if (!podeVer(u, p)) return { proibido: true as const, processo: { titulo: p.titulo, setor: mini(p.setor) } };
+  // O oculto responde como se não existisse, para não confirmar nem o nome a quem não o vê.
+  if (!p || !podeSaberQueExiste(u, p)) return null;
+  if (!podeVer(u, p)) {
+    return { proibido: true as const, processo: { id: p.id, codigo: p.codigo, titulo: p.titulo, resumo: p.resumo, setor: mini(p.setor) } };
+  }
 
   const numero = numeroVersao ?? p.versaoAtual;
   const versao = await db.versao.findUnique({
@@ -258,7 +270,7 @@ export async function listarOndeEUsado(u: QuemAcessa, processoId: string) {
   const vistos = new Map<string, { id: string; codigo: string; titulo: string; setor: SetorMini; restrito: boolean; arquivado: boolean }>();
   for (const { versao } of etapas) {
     const p = versao.processo;
-    if (versao.numero !== p.versaoAtual || vistos.has(p.id)) continue;
+    if (versao.numero !== p.versaoAtual || vistos.has(p.id) || !podeSaberQueExiste(u, p)) continue;
     vistos.set(p.id, {
       id: p.id,
       codigo: p.codigo,

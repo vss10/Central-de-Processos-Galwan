@@ -7,7 +7,7 @@ export const metadata = { title: "Processos" };
 
 export default async function PaginaProcessos({ searchParams }: { searchParams: Promise<{ filtro?: string }> }) {
   const u = await exigirUsuario();
-  const [processos, setores] = await Promise.all([listarProcessos(u), listarSetores()]);
+  const [processos, setores] = await Promise.all([listarProcessos(u, {}, { comRestritos: true }), listarSetores()]);
   const { filtro } = await searchParams;
 
   return (
@@ -18,7 +18,7 @@ export default async function PaginaProcessos({ searchParams }: { searchParams: 
             Todos os <b>processos</b>
           </>
         }
-        apoio="Os processos do seu setor, os compartilhados com ele e os abertos para toda a Galwan."
+        apoio="Os processos do seu setor, os compartilhados com ele e os abertos para toda a Galwan. Os de outros setores aparecem com cadeado: abra para pedir acesso."
       />
       <Biblioteca processos={processos} setores={setores} usuarioId={u.id} setorUsuario={u.setorId} filtroInicial={filtro} />
     </>

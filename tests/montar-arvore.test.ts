@@ -100,7 +100,7 @@ describe("histórico de processos compostos", () => {
 });
 
 describe("permissões e ciclos na árvore", () => {
-  it("subprocesso sem acesso aparece com cadeado e sem conteúdo", () => {
+  it("subprocesso sem acesso aparece com cadeado e o resumo, sem as etapas", () => {
     const acervo: Acervo = {
       processos: new Map([["jur1", proc("jur1", JUR, 1)]]),
       versoes: new Map([[chaveVersao("jur1", 1), [tarefa("segredo")]]]),
@@ -108,8 +108,34 @@ describe("permissões e ciclos na árvore", () => {
     const [no] = montarNos(membroCom, [encaixe("jur1", 1)], COM, ["raiz"], "vigente", acervo);
     expect(no.sub?.restrito).toBe(true);
     expect(no.sub?.etapas).toEqual([]);
-    expect(no.sub?.resumo).toBe("");
+    expect(no.sub?.resumo).toBe("Resumo de jur1");
     expect(versoesPendentes(membroCom, [encaixe("jur1", 1)], "vigente", acervo)).toEqual([]);
+  });
+
+  it("subprocesso sem acesso e só do setor mostra nome e código, e não é oculto", () => {
+    const acervo: Acervo = { processos: new Map([["jur1", proc("jur1", JUR, 1)]]), versoes: new Map() };
+    const [no] = montarNos(membroCom, [encaixe("jur1", 1)], COM, ["raiz"], "vigente", acervo);
+    expect([no.titulo, no.sub?.codigo, no.sub?.oculto]).toEqual(["Processo jur1", "JUR1", false]);
+  });
+
+  it("subprocesso oculto sem acesso vira etapa restrita do setor, sem nome nem código", () => {
+    const acervo: Acervo = {
+      processos: new Map([["jur1", proc("jur1", JUR, 1, { visibilidade: "OCULTO" })]]),
+      versoes: new Map([[chaveVersao("jur1", 1), [tarefa("segredo")]]]),
+    };
+    const [no] = montarNos(membroCom, [encaixe("jur1", 1)], COM, ["raiz"], "vigente", acervo);
+    expect(no.sub).toMatchObject({ restrito: true, oculto: true, codigo: "", titulo: "Etapa restrita do setor JUR", resumo: "", etapas: [] });
+    expect(no.titulo).toBe("Etapa restrita do setor JUR");
+    expect(no.setor).toEqual(JUR);
+  });
+
+  it("subprocesso oculto aparece inteiro para quem tem acesso", () => {
+    const acervo: Acervo = {
+      processos: new Map([["jur1", proc("jur1", JUR, 1, { visibilidade: "OCULTO" })]]),
+      versoes: new Map([[chaveVersao("jur1", 1), [tarefa("segredo")]]]),
+    };
+    const [no] = montarNos(admin, [encaixe("jur1", 1)], COM, ["raiz"], "vigente", acervo);
+    expect(no.sub).toMatchObject({ restrito: false, oculto: false, codigo: "JUR1", titulo: "Processo jur1" });
   });
 
   it("ciclo é interrompido", () => {

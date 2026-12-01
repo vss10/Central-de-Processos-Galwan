@@ -21,6 +21,7 @@ import { Icone } from "../Icone";
 import { ChipSetor, Markdown } from "../basicos";
 import { ListaAnexos } from "../ListaAnexos";
 import { avisoRestrito, contarTarefas, listaFerramentas } from "@/lib/texto";
+import { PedirAcesso } from "./PedirAcesso";
 
 // Lista de tarefas que se marca (no Executar). Cada item é identificado pela posição dele no
 // texto, que não muda dentro de uma versão.
@@ -124,10 +125,19 @@ export function DetalheEtapa({
         </section>
       )}
       {bloqueado === "restrito" && no.sub && (
-        <div className="aviso">
-          <Icone nome="cadeado" tamanho={16} />
-          <span>{avisoRestrito(no.sub.setor.nome, no.sub.codigo)}</span>
-        </div>
+        <>
+          {no.sub.resumo && (
+            <section className="det-secao">
+              <h3 className="rotulo">Resumo</h3>
+              <p>{no.sub.resumo}</p>
+            </section>
+          )}
+          <div className="aviso">
+            <Icone nome="cadeado" tamanho={16} />
+            <span>{avisoRestrito(no.sub.setor.nome, no.sub.codigo, no.sub.oculto)}</span>
+          </div>
+          {!no.sub.oculto && <PedirAcesso processoId={no.sub.processoId} compacto />}
+        </>
       )}
       {bloqueado === "ciclo" && (
         <div className="aviso atencao">

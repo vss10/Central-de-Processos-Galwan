@@ -13,10 +13,11 @@ import { PrenderFoco } from "./useCamada";
 type Props = {
   usuario: { nome: string; email: string; papel: string; setor: string; cargo: string };
   setores: { slug: string; nome: string; cor: string; total: number }[];
+  pedidos: number; // pedidos de acesso esperando resposta desta pessoa
   children: ReactNode;
 };
 
-export function Shell({ usuario, setores, children }: Props) {
+export function Shell({ usuario, setores, pedidos, children }: Props) {
   const caminho = usePathname();
   const [menuAberto, setMenuAberto] = useState(false);
   const [buscaAberta, setBuscaAberta] = useState(false);
@@ -66,6 +67,18 @@ export function Shell({ usuario, setores, children }: Props) {
           {item("/processos", "processos", "Todos os processos")}
           {item("/processos/novo", "mais", "Documentar processo")}
           {item("/processos/importar", "importar", "Importar processo")}
+          {/* Só aparece quando há o que responder (ou na própria página, para o item não sumir
+              debaixo de quem acabou de responder o último). */}
+          {(pedidos > 0 || caminho === "/pedidos") && (
+            <Link href="/pedidos" className="nav-item" aria-current={ativo("/pedidos") ? "page" : undefined}>
+              <Icone nome="cadeado" /> Pedidos de acesso
+              {pedidos > 0 && (
+                <span className="nav-contagem nav-alerta" aria-label={`${pedidos} esperando resposta`}>
+                  {pedidos}
+                </span>
+              )}
+            </Link>
+          )}
 
           <div className="nav-grupo">Setores</div>
           {setores.map((s) => (

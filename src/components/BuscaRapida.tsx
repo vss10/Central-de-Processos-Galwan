@@ -21,6 +21,7 @@ export type ItemBusca = {
   arquivado: boolean;
   versao: number;
   numeros: NumerosProcesso;
+  restrito: boolean;
 };
 
 let cache: ItemBusca[] | null = null;
@@ -188,7 +189,13 @@ export function BuscaRapida({ aoFechar }: { aoFechar: () => void }) {
                 </div>
                 <div className="suave">
                   <Realce texto={p.codigo} termos={termos} /> · <Realce texto={p.setor.nome} termos={termos} /> ·{" "}
-                  <ContagemProcesso numeros={p.numeros} />
+                  {p.restrito ? (
+                    <span className="paleta-sem-acesso">
+                      <Icone nome="cadeado" tamanho={12} /> sem acesso
+                    </span>
+                  ) : (
+                    <ContagemProcesso numeros={p.numeros} />
+                  )}
                   {p.arquivado ? " · arquivado" : ""}
                 </div>
                 <TrechoDoResultado p={p} termos={termos} />

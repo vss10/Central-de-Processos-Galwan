@@ -8,7 +8,7 @@ import { exigirUsuario } from "../auth";
 import { podeEditar, podeVer } from "../permissoes";
 import { contemProcesso } from "../processos";
 import { MIMES_IMAGEM, TAMANHO_MAXIMO_IMAGEM, TIPO_IMAGEM, chavesCitadas } from "../imagens";
-import type { ProcessoEntrada, Resultado } from "../tipos";
+import type { ProcessoEntrada, Resultado, Visibilidade } from "../tipos";
 
 const texto = (max: number) => z.string().trim().max(max);
 
@@ -365,11 +365,7 @@ async function avisoConflito(processoId: string) {
   return `${quem} enquanto você editava. Para não apagar essa mudança, copie o que você alterou, abra o editor de novo e aplique sobre a versão atual.`;
 }
 
-export async function atualizarAcesso(
-  processoId: string,
-  visibilidade: "SETOR" | "PUBLICO",
-  setoresIds: string[],
-): Promise<Resultado> {
+export async function atualizarAcesso(processoId: string, visibilidade: Visibilidade, setoresIds: string[]): Promise<Resultado> {
   const u = await exigirUsuario();
   const p = await db.processo.findUnique({
     where: { id: processoId },
@@ -377,10 +373,11 @@ export async function atualizarAcesso(
   });
   if (!p) return { ok: false, erro: "Processo não encontrado." };
   if (!podeEditar(u, p)) return { ok: false, erro: "Você não pode alterar o acesso deste processo." };
-  if (visibilidade !== "SETOR" && visibilidade !== "PUBLICO") return { ok: false, erro: "Visibilidade inválida." };
+  if (!["SETOR", "PUBLICO", "OCULTO"].includes(visibilidade)) return { ok: false, erro: "Visibilidade inválida." };
 
   const validos = await db.setor.findMany({ where: { id: { in: setoresIds } }, select: { id: true, nome: true } });
-  const alvo = validos.filter((s) => s.id !== p.setorId);
+  const alvo = visibilidade === "PUBLICO" ? [] : validos.filter((s) => s.id !== p.setorId);
+  const com = alvo.map((s) => s.nome).join(", ");
 
   await db.$transaction([
     db.processo.update({ where: { id: p.id }, data: { visibilidade } }),
@@ -396,9 +393,11 @@ export async function atualizarAcesso(
         descricao:
           visibilidade === "PUBLICO"
             ? "abriu o processo para toda a Galwan"
-            : alvo.length
-              ? `compartilhou com ${alvo.map((s) => s.nome).join(", ")}`
-              : `restringiu o acesso ao setor ${p.setor.nome}`,
+            : visibilidade === "OCULTO"
+              ? `ocultou o processo dos outros setores${com ? ` e compartilhou com ${com}` : ""}`
+              : com
+                ? `compartilhou com ${com}`
+                : `restringiu o acesso ao setor ${p.setor.nome}`,
       },
     }),
   ]);

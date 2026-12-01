@@ -25,6 +25,7 @@ model Setor {
   processos         Processo[]
   compartilhamentos Compartilhamento[]
   etapas            Etapa[]
+  pedidosAcesso     PedidoAcesso[]
 }
 
 model Usuario {
@@ -45,9 +46,11 @@ model Usuario {
   processos         Processo[]         @relation("Responsavel")
   versoes           Versao[]
   anexos            Anexo[]
-  compartilhamentos Compartilhamento[]
-  eventos           Evento[]
-  uploads           Upload[]
+  compartilhamentos  Compartilhamento[]
+  eventos            Evento[]
+  uploads            Upload[]
+  pedidosFeitos      PedidoAcesso[]     @relation("PedidosFeitos")
+  pedidosRespondidos PedidoAcesso[]     @relation("PedidosRespondidos")
 }
 
 model Processo {
@@ -56,7 +59,7 @@ model Processo {
   titulo        String
   resumo        String   @default("")
   tags          String   @default("") // separadas por vírgula
-  visibilidade  String   @default("SETOR") // SETOR | PUBLICO
+  visibilidade  String   @default("SETOR") // SETOR | PUBLICO | OCULTO
   arquivado     Boolean  @default(false)
   exemplo       Boolean  @default(false)
   versaoAtual   Int      @default(1)
@@ -71,6 +74,7 @@ model Processo {
   compartilhamentos Compartilhamento[]
   usadoEm           Etapa[]            @relation("Subprocesso")
   eventos           Evento[]
+  pedidosAcesso     PedidoAcesso[]
 
   @@index([setorId])
   @@index([responsavelId])
@@ -193,7 +197,7 @@ model Upload {
 
 model Evento {
   id         String   @id @default(cuid())
-  // Processos: CRIOU | NOVA_VERSAO | ACESSO | RESPONSAVEL | ARQUIVOU | REATIVOU
+  // Processos: CRIOU | NOVA_VERSAO | ACESSO | PEDIU_ACESSO | RESPONSAVEL | ARQUIVOU | REATIVOU
   // Administração (sem processo): PESSOA_CRIADA | PESSOA_ALTERADA | PESSOA_DESATIVADA |
   //   PESSOA_REATIVADA | SENHA_REDEFINIDA | SETOR_CRIADO | SETOR_ALTERADO
   tipo       String
@@ -210,6 +214,26 @@ model Evento {
 
 // Tentativas de login malsucedidas, por e-mail e por IP. Fica no banco para valer depois
 // de reiniciar o servidor e entre várias instâncias.
+// Pedido de acesso a um processo que a pessoa vê com cadeado. Aprovar compartilha o processo com o
+// setor de quem pediu, como o compartilhamento feito pelo painel Acesso.
+model PedidoAcesso {
+  id              String    @id @default(cuid())
+  processoId      String
+  setorId         String // setor de quem pediu, no momento do pedido
+  solicitanteId   String
+  status          String    @default("PENDENTE") // PENDENTE | APROVADO | RECUSADO
+  criadoEm        DateTime  @default(now())
+  respondidoPorId String?
+  respondidoEm    DateTime?
+
+  processo      Processo @relation(fields: [processoId], references: [id], onDelete: Cascade)
+  setor         Setor    @relation(fields: [setorId], references: [id], onDelete: Cascade)
+  solicitante   Usuario  @relation("PedidosFeitos", fields: [solicitanteId], references: [id])
+  respondidoPor Usuario? @relation("PedidosRespondidos", fields: [respondidoPorId], references: [id])
+
+  @@index([status, processoId])
+}
+
 model TentativaLogin {
   chave      String   @id // "email:<e-mail>" ou "ip:<endereço>"
   tentativas Int      @default(0)

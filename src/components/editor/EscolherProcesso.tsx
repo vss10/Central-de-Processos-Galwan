@@ -31,12 +31,13 @@ export function EscolherProcesso({
 
   const setores = useMemo(() => {
     const m = new Map<string, SetorMini>();
-    (itens ?? []).forEach((p) => m.set(p.setor.id, p.setor));
+    (itens ?? []).filter((p) => !p.restrito).forEach((p) => m.set(p.setor.id, p.setor));
     return [...m.values()];
   }, [itens]);
 
+  // Só encaixa o que a pessoa vê: o servidor recusa subprocesso novo sem acesso.
   const lista = useMemo(
-    () => filtrarItens(itens ?? [], termo).filter((p) => (!setor || p.setor.id === setor) && !p.arquivado),
+    () => filtrarItens(itens ?? [], termo).filter((p) => (!setor || p.setor.id === setor) && !p.arquivado && !p.restrito),
     [itens, termo, setor],
   );
 

@@ -5155,3 +5155,104 @@ button.opcao-galho[aria-pressed="true"]:hover {
     animation-name: aparecer;
   }
 }
+
+/* ---------- Sem acesso e pedidos de acesso ---------- */
+
+/* Processo de outro setor que a pessoa não vê: o mesmo cartão, mais quieto; o selo e o texto dizem
+   por quê, e abrir leva à página onde ela pede acesso. */
+.cp[data-restrito] {
+  background: var(--fundo-sutil);
+  box-shadow: none;
+}
+
+.cp[data-restrito] .cp-titulo {
+  color: var(--ink-muted);
+}
+
+.cp[data-restrito] .cp-conta {
+  margin-top: 0;
+}
+
+.paleta-sem-acesso {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pedir-acesso {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--e-2);
+  margin-top: var(--e-4);
+}
+
+.pedido-enviado {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: var(--e-4);
+  font-size: var(--fs-controle);
+  color: var(--ink-muted);
+}
+
+.pedido-enviado > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--verde-texto);
+}
+
+/* No fluxo, o botão fica ao lado do aviso e desce para a linha de baixo quando falta largura. */
+.grupo-restrito {
+  flex-wrap: wrap;
+}
+
+/* Resumo do subprocesso sem acesso, logo acima do aviso com cadeado. */
+.grupo-resumo-restrito {
+  margin: 0;
+  padding: 14px 16px 0;
+  font-size: var(--fs-controle);
+}
+
+.grupo-restrito > span {
+  flex: 1 1 320px;
+}
+
+.grupo-restrito .pedir-acesso,
+.grupo-restrito .pedido-enviado {
+  margin-top: 0;
+}
+
+.lista-pedidos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-3);
+  margin: var(--e-5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pedido {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-3) var(--e-4);
+  padding: 14px 16px;
+  background: var(--branco);
+  border: 1px solid var(--linha-suave);
+  border-radius: var(--raio-cartao);
+  box-shadow: var(--elevacao-superficie);
+}
+
+.pedido-texto {
+  flex: 1 1 320px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pedido-acoes {
+  flex: none;
+}

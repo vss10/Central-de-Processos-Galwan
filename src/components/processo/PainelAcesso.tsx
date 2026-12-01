@@ -5,14 +5,14 @@ import { useState, useTransition } from "react";
 import { arquivarProcesso, atualizarAcesso, transferirResponsavel } from "@/lib/acoes/processos";
 import { estiloSetor } from "@/lib/cores";
 import { plural } from "@/lib/formatos";
-import type { SetorMini } from "@/lib/tipos";
+import type { SetorMini, Visibilidade } from "@/lib/tipos";
 import { Icone } from "../Icone";
 
 type Props = {
   processo: {
     id: string;
     titulo: string;
-    visibilidade: "SETOR" | "PUBLICO";
+    visibilidade: Visibilidade;
     arquivado: boolean;
     setorId: string;
     setorNome: string;
@@ -71,15 +71,19 @@ export function PainelAcesso({ processo, setores, pessoas, usadoEm }: Props) {
       <section className="cartao cartao-corpo pilha">
         <div>
           <h2 className="titulo-secao">Quem pode ver este processo</h2>
-          <p className="apoio">
-            Todo o setor {processo.setorNome} sempre vê. Você pode abrir para outros setores ou para toda a Galwan.
-          </p>
+          <p className="apoio">Todo o setor {processo.setorNome} sempre vê. Escolha o que os outros setores veem.</p>
         </div>
-        <div className="grade grade-2">
+        <div className="grade grade-3">
           {(
             [
-              ["SETOR", "cadeado", `Só o ${processo.setorNome} e setores escolhidos`, `${processo.setorNome} e os setores marcados abaixo.`],
-              ["PUBLICO", "globo", "Toda a Galwan", "Qualquer pessoa da Galwan com acesso à Central."],
+              ["PUBLICO", "globo", "Toda a Galwan", "Qualquer pessoa da Galwan vê e abre."],
+              [
+                "SETOR",
+                "cadeado",
+                `Só o ${processo.setorNome} e setores escolhidos`,
+                "Os outros setores veem o nome e o resumo, com cadeado, e podem pedir acesso.",
+              ],
+              ["OCULTO", "olho-fechado", "Oculto", "Os outros setores não veem nem o nome. Só quem tem acesso sabe que ele existe."],
             ] as const
           ).map(([valor, icone, titulo, texto]) => (
             <label key={valor} className="escolha escolha-acesso" data-escolhida={visibilidade === valor || undefined}>
@@ -96,7 +100,7 @@ export function PainelAcesso({ processo, setores, pessoas, usadoEm }: Props) {
             </label>
           ))}
         </div>
-        {visibilidade === "SETOR" && (
+        {visibilidade !== "PUBLICO" && (
           <div>
             <div className="campo-rotulo painel-acesso-rotulo">Compartilhar também com</div>
             <div className="filtros sem-margem">
@@ -124,7 +128,7 @@ export function PainelAcesso({ processo, setores, pessoas, usadoEm }: Props) {
             onClick={() =>
               executar(
                 "acesso",
-                () => atualizarAcesso(processo.id, visibilidade, visibilidade === "SETOR" ? [...compartilhados] : []),
+                () => atualizarAcesso(processo.id, visibilidade, visibilidade === "PUBLICO" ? [] : [...compartilhados]),
                 "Acesso atualizado.",
               )
             }

@@ -4,9 +4,9 @@ import { exigirUsuario } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { dataHora, normalizar, plural } from "@/lib/formatos";
 import { TIPO_IMAGEM } from "@/lib/imagens";
-import { podeVer } from "@/lib/permissoes";
+import { podeSaberQueExiste, podeVer, type QuemAcessa } from "@/lib/permissoes";
 import { mini } from "@/lib/processos";
-import { juntarComE } from "@/lib/texto";
+import { juntarComE, tituloOculto } from "@/lib/texto";
 import type { SetorMini } from "@/lib/tipos";
 import { Icone, type NomeIcone } from "@/components/Icone";
 import { CabecalhoPagina, ChipSetor, Markdown } from "@/components/basicos";
@@ -43,7 +43,9 @@ async function carregarVersao(processoId: string, numero: number) {
         orderBy: { ordem: "asc" },
         include: {
           setor: true,
-          subprocesso: { select: { id: true, titulo: true, setor: true } },
+          subprocesso: {
+            select: { id: true, titulo: true, setor: true, setorId: true, visibilidade: true, compartilhamentos: { select: { setorId: true } } },
+          },
           galhos: { orderBy: { ordem: "asc" }, select: { id: true, titulo: true } },
         },
       },
@@ -77,7 +79,7 @@ function emOrdem(v: Versao) {
   return lista;
 }
 
-function paraComparacao(v: Versao, setorDono: SetorMini): EtapaCmp[] {
+function paraComparacao(u: QuemAcessa, v: Versao, setorDono: SetorMini): EtapaCmp[] {
   const usadas = new Map<string, number>();
   const setorDe = (e: EtapaVersao) => (e.subprocesso ? mini(e.subprocesso.setor) : e.setor ? mini(e.setor) : setorDono);
   return emOrdem(v).map(({ e, caminho, anterior }) => {
@@ -89,7 +91,8 @@ function paraComparacao(v: Versao, setorDono: SetorMini): EtapaCmp[] {
     const n = (usadas.get(base) ?? 0) + 1;
     usadas.set(base, n);
     const setor = setorDe(e);
-    const titulo = sub?.titulo ?? e.titulo;
+    // Subprocesso oculto para quem compara: só o setor, como no fluxo.
+    const titulo = sub ? (podeSaberQueExiste(u, sub) ? sub.titulo : tituloOculto(sub.setor.nome)) : e.titulo;
     return {
       chave: `${base}#${n}`,
       titulo: caminho ? `Caminho “${caminho}” › ${titulo}` : decisao ? `Bifurcação: ${titulo}` : titulo,
@@ -148,8 +151,8 @@ export default async function PaginaComparar({
   if (!vDe || !vPara) notFound();
 
   const setorDono = mini(p.setor);
-  const antes = paraComparacao(vDe, setorDono);
-  const depois = paraComparacao(vPara, setorDono);
+  const antes = paraComparacao(u, vDe, setorDono);
+  const depois = paraComparacao(u, vPara, setorDono);
   const mapaAntes = new Map(antes.map((e) => [e.chave, e]));
   const mapaDepois = new Map(depois.map((e) => [e.chave, e]));
 

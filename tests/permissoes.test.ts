@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filtroVisiveis, podeEditar, podeVer } from "@/lib/permissoes";
+import { filtroConhecidos, filtroVisiveis, podeEditar, podeSaberQueExiste, podeVer } from "@/lib/permissoes";
 
 const JUR = "setor-jur";
 const FIN = "setor-fin";
@@ -42,4 +42,22 @@ describe("filtro de consulta", () => {
     expect(filtroVisiveis(pessoa("MEMBRO", FIN))).toEqual({
       OR: [{ setorId: FIN }, { visibilidade: "PUBLICO" }, { compartilhamentos: { some: { setorId: FIN } } }],
     }));
+  it("os conhecidos: tudo que não é oculto, mais o que a pessoa vê", () =>
+    expect(filtroConhecidos(pessoa("MEMBRO", FIN))).toEqual({
+      OR: [{ visibilidade: { not: "OCULTO" } }, filtroVisiveis(pessoa("MEMBRO", FIN))],
+    }));
+  it("administrador conhece tudo, sem filtro", () => expect(filtroConhecidos(pessoa("ADMIN", JUR))).toEqual({}));
+});
+
+describe("quem sabe que um processo existe", () => {
+  it("só o setor: os outros setores sabem, mas não veem", () => {
+    expect(podeSaberQueExiste(pessoa("MEMBRO", FIN), processo())).toBe(true);
+    expect(podeVer(pessoa("MEMBRO", FIN), processo())).toBe(false);
+  });
+  it("oculto: os outros setores nem sabem", () =>
+    expect(podeSaberQueExiste(pessoa("GESTOR", FIN), processo({ visibilidade: "OCULTO" }))).toBe(false));
+  it("oculto: o setor dono vê", () => expect(podeVer(pessoa("MEMBRO", JUR), processo({ visibilidade: "OCULTO" }))).toBe(true));
+  it("oculto compartilhado: o setor escolhido vê", () =>
+    expect(podeVer(pessoa("MEMBRO", FIN), processo({ visibilidade: "OCULTO", compartilhamentos: [{ setorId: FIN }] }))).toBe(true));
+  it("oculto: o administrador vê", () => expect(podeVer(pessoa("ADMIN", FIN), processo({ visibilidade: "OCULTO" }))).toBe(true));
 });

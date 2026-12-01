@@ -7,6 +7,7 @@ import { estiloSetor } from "@/lib/cores";
 import { plural } from "@/lib/formatos";
 import type { NoEtapa, NoSub, SetorMini } from "@/lib/tipos";
 import { avisoRestrito } from "@/lib/texto";
+import { PedirAcesso } from "./PedirAcesso";
 import { Icone } from "../Icone";
 import { ChipSetor, Markdown, PontosSetores } from "../basicos";
 import { CaixaEtapa } from "./pecas";
@@ -207,8 +208,14 @@ function Grupo(props: Props & { no: NoEtapa; sub: NoSub; numeracao: string; segu
       <span className="grupo-info">
         <span className="grupo-titulo">{sub.titulo}</span>
         <span className="grupo-tipo">
-          Subprocesso · {sub.codigo} · v{sub.versao}
-          {sub.versao < sub.versaoVigente && ` (como era nesta versão; hoje v${sub.versaoVigente})`}
+          {sub.oculto ? (
+            "Parte restrita"
+          ) : (
+            <>
+              Subprocesso · {sub.codigo} · v{sub.versao}
+              {sub.versao < sub.versaoVigente && ` (como era nesta versão; hoje v${sub.versaoVigente})`}
+            </>
+          )}
         </span>
       </span>
       {/* No celular, chip, contagem e seta descem juntos para a segunda linha do cabeçalho. */}
@@ -249,9 +256,12 @@ function Grupo(props: Props & { no: NoEtapa; sub: NoSub; numeracao: string; segu
         )}
       </Titulo>
       {bloqueado && notaEncaixe && <div className="grupo-corpo">{notaEncaixe}</div>}
+      {sub.restrito && sub.resumo && <p className="grupo-resumo-restrito">{sub.resumo}</p>}
       {sub.restrito && (
         <div className="grupo-restrito">
-          <Icone nome="cadeado" tamanho={16} /> {avisoRestrito(sub.setor.nome, sub.codigo)}
+          <Icone nome="cadeado" tamanho={16} />
+          <span>{avisoRestrito(sub.setor.nome, sub.codigo, sub.oculto)}</span>
+          {!sub.oculto && <PedirAcesso processoId={sub.processoId} compacto />}
         </div>
       )}
       {sub.ciclo && !sub.restrito && (

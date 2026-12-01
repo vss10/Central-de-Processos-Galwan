@@ -24,8 +24,10 @@ export default async function PaginaSetor({ params }: { params: Promise<{ slug: 
   });
   if (!setor) notFound();
 
-  const [todos, setores] = await Promise.all([listarProcessos(u), listarSetores()]);
+  const [todos, setores] = await Promise.all([listarProcessos(u, {}, { comRestritos: true }), listarSetores()]);
   const doSetor = todos.filter((p) => p.setor.id === setor.id);
+  const ativos = doSetor.filter((p) => !p.arquivado);
+  const comCadeado = ativos.filter((p) => p.restrito).length;
   const passamPorAqui = todos.filter(
     (p) => p.setor.id !== setor.id && !p.arquivado && p.numeros.setores.some((s) => s.id === setor.id),
   );
@@ -46,16 +48,16 @@ export default async function PaginaSetor({ params }: { params: Promise<{ slug: 
             )}
             <div className="proc-meta">
               <span>
-                <Icone nome="processos" tamanho={16} />{" "}
-                {plural(doSetor.filter((p) => !p.arquivado).length, "processo visível", "processos visíveis")} para você
+                <Icone nome="processos" tamanho={16} /> {plural(ativos.length, "processo", "processos")}
+                {comCadeado > 0 && ` · ${comCadeado} com cadeado`}
               </span>
               <span>
                 <Icone nome="usuarios" tamanho={16} /> {plural(setor._count.usuarios, "pessoa", "pessoas")}
               </span>
               {!ehMeuSetor && (
                 <span>
-                  <Icone nome="cadeado" tamanho={16} /> Você vê só o que está aberto para toda a Galwan ou compartilhado com o
-                  seu setor
+                  <Icone nome="cadeado" tamanho={16} /> Os processos com cadeado abrem para quem tem acesso; abra um deles para
+                  pedir
                 </span>
               )}
             </div>

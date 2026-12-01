@@ -1320,8 +1320,10 @@ function Bloco({
         {ehSub ? (
           <div className="bloco-titulo bloco-sub-titulo">
             <span className="grupo-tipo">
-              Subprocesso · {etapa.sub?.codigo ?? ""}
-              {etapa.sub && ` · ${contagemDoProcesso(etapa.sub.numeros)}`}
+              {/* Sem código é um subprocesso oculto que a pessoa não vê: só o setor dele aparece. */}
+              {etapa.sub && !etapa.sub.codigo
+                ? "Parte restrita"
+                : `Subprocesso · ${etapa.sub?.codigo ?? ""}${etapa.sub ? ` · ${contagemDoProcesso(etapa.sub.numeros)}` : ""}`}
             </span>
             <strong>{etapa.titulo}</strong>
             {!aberta && resumo && <span className="bloco-resumo">{resumo}</span>}
@@ -1361,10 +1363,12 @@ function Bloco({
             <>
               {etapa.sub && <FaixaPercurso variante="fina" trechos={etapa.sub.numeros.trechos} />}
               <p className="suave">
-                As etapas deste subprocesso vêm de {etapa.sub?.codigo} e são mantidas pelo setor {setor.nome}.
+                {etapa.sub && !etapa.sub.codigo
+                  ? `Esta parte é conduzida pelo setor ${setor.nome}, que não a abre a outros setores.`
+                  : `As etapas deste subprocesso vêm de ${etapa.sub?.codigo} e são mantidas pelo setor ${setor.nome}.`}
               </p>
               <div className="grupo-botoes">
-                {etapa.subprocessoId && (
+                {etapa.subprocessoId && etapa.sub?.codigo !== "" && (
                   <Link href={`/processos/${etapa.subprocessoId}`} target="_blank" className="btn btn-fantasma btn-sm">
                     <Icone nome="olho" tamanho={16} /> Ver processo completo{etapa.sub ? ` (${etapa.sub.codigo})` : ""}
                   </Link>

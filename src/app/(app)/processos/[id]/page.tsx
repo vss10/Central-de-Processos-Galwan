@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { exigirUsuario } from "@/lib/auth";
+import { exigirUsuario, getUsuarioAtual } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { estiloSetor } from "@/lib/cores";
 import { data, dataHora, plural, relativo } from "@/lib/formatos";
-import { podeEditar } from "@/lib/permissoes";
+import { pedidoAberto } from "@/lib/pedidos";
+import { podeEditar, podeSaberQueExiste } from "@/lib/permissoes";
 import { carregarProcesso, listarOndeEUsado, listarSetores } from "@/lib/processos";
 import { achatar, todasAsEtapas } from "@/lib/arvore";
 import { Icone } from "@/components/Icone";
@@ -22,15 +23,23 @@ import {
   VisoesProcesso,
 } from "@/components/processo/VisoesProcesso";
 import { PainelAcesso } from "@/components/processo/PainelAcesso";
-import { avisoRestrito, listaFerramentas } from "@/lib/texto";
-import type { AnexoView } from "@/lib/tipos";
+import { PedirAcesso } from "@/components/processo/PedirAcesso";
+import { avisoJaPedido, avisoRestrito, listaFerramentas } from "@/lib/texto";
+import type { AnexoView, Visibilidade } from "@/lib/tipos";
 
 type Aba = "fluxo" | "documentacao" | "historico" | "uso" | "acesso";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const p = await db.processo.findUnique({ where: { id }, select: { codigo: true } });
-  return { title: p?.codigo ?? "Processo" };
+  const [u, p] = await Promise.all([
+    getUsuarioAtual(),
+    db.processo.findUnique({
+      where: { id },
+      select: { codigo: true, setorId: true, visibilidade: true, compartilhamentos: { select: { setorId: true } } },
+    }),
+  ]);
+  // O título da aba não pode confirmar o código de um processo oculto.
+  return { title: p && u && podeSaberQueExiste(u, p) ? p.codigo : "Processo" };
 }
 
 export default async function PaginaProcesso({
@@ -48,17 +57,28 @@ export default async function PaginaProcesso({
   if (!dados) notFound();
 
   if (dados.proibido) {
+    const bloqueado = dados.processo;
+    const aberto = await pedidoAberto(u, bloqueado.id);
+    const jaPedido = aberto
+      ? avisoJaPedido(aberto.solicitante.id === u.id ? null : aberto.solicitante.nome, u.setor.nome, dataHora(aberto.criadoEm), bloqueado.setor.nome)
+      : null;
     return (
       <div className="coluna-estreita">
         <div className="trilha">
           <Link href="/processos">Processos</Link>
+          <Icone nome="chevron-direita" tamanho={12} />
+          <Link href={`/setores/${bloqueado.setor.slug}`}>{bloqueado.setor.nome}</Link>
+          <Icone nome="chevron-direita" tamanho={12} />
+          <span>{bloqueado.codigo}</span>
         </div>
-        <h1 className="titulo-pagina">{dados.processo.titulo}</h1>
+        <h1 className="titulo-pagina">{bloqueado.titulo}</h1>
         <span className="marcador" />
+        {bloqueado.resumo && <p className="proc-resumo">{bloqueado.resumo}</p>}
         <div className="aviso aviso-bloqueado">
           <Icone nome="cadeado" tamanho={16} />
-          <span>{avisoRestrito(dados.processo.setor.nome)}</span>
+          <span>{avisoRestrito(bloqueado.setor.nome)}</span>
         </div>
+        <PedirAcesso processoId={bloqueado.id} jaPedido={jaPedido} />
       </div>
     );
   }
@@ -358,7 +378,7 @@ export default async function PaginaProcesso({
           processo={{
             id: p.id,
             titulo: p.titulo,
-            visibilidade: p.visibilidade as "SETOR" | "PUBLICO",
+            visibilidade: p.visibilidade as Visibilidade,
             arquivado: p.arquivado,
             setorId: p.setorId,
             setorNome: p.setor.nome,
