@@ -27,16 +27,20 @@ type Props = {
 
 type Secao = "acesso" | "responsavel" | "arquivo";
 
-// As três opções de acesso: no painel Acesso e ao documentar um processo novo.
+// As três opções de acesso: no painel Acesso, ao documentar um processo novo e no cadastro de
+// aplicações.
 export function EscolhaVisibilidade({
   setorNome,
   valor,
   aoMudar,
+  oQue = "processo",
 }: {
   setorNome: string;
   valor: Visibilidade;
   aoMudar: (v: Visibilidade) => void;
+  oQue?: "processo" | "aplicacao";
 }) {
+  const aplicacao = oQue === "aplicacao";
   return (
     <div className="grade grade-3">
       {(
@@ -46,9 +50,16 @@ export function EscolhaVisibilidade({
             "SETOR",
             "cadeado",
             `Só o ${setorNome} e setores escolhidos`,
-            "Os outros setores veem o nome e o resumo, com cadeado, e podem pedir acesso.",
+            aplicacao
+              ? "Os outros setores veem o nome e para que serve, sem o link, e podem pedir acesso."
+              : "Os outros setores veem o nome e o resumo, com cadeado, e podem pedir acesso.",
           ],
-          ["OCULTO", "olho-fechado", "Oculto", "Os outros setores não veem nem o nome. Só quem tem acesso sabe que ele existe."],
+          [
+            "OCULTO",
+            "olho-fechado",
+            aplicacao ? "Oculta" : "Oculto",
+            `Os outros setores não veem nem o nome. Só quem tem acesso sabe que ${aplicacao ? "ela" : "ele"} existe.`,
+          ],
         ] as const
       ).map(([opcao, icone, titulo, texto]) => (
         <label key={opcao} className="escolha escolha-acesso" data-escolhida={valor === opcao || undefined}>

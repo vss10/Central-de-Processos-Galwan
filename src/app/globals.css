@@ -1895,40 +1895,6 @@ a.chip-setor:hover {
   animation: brilho 1.4s ease-in-out infinite;
 }
 
-.esqueleto-pagina {
-  padding-top: 4px;
-}
-
-.esqueleto-trilha {
-  width: 120px;
-  height: 12px;
-}
-
-.esqueleto-titulo {
-  width: min(520px, 80%);
-  height: 34px;
-  margin-top: 14px;
-}
-
-/* Ocupa o lugar do marcador vermelho, que é fio: fio não arredonda. */
-.esqueleto-marcador {
-  width: 52px;
-  height: 3px;
-  margin-top: 14px;
-  border-radius: 0;
-}
-
-.esqueleto-grade {
-  display: grid;
-  gap: 14px;
-  margin-top: 32px;
-}
-
-.esqueleto-bloco {
-  height: 96px;
-  border-radius: var(--raio-cartao);
-}
-
 @keyframes brilho {
   from {
     background-position: 100% 0;

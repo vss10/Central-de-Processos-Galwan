@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { responderPedido } from "@/lib/acoes/pedidos";
+import { responderPedido, responderPedidoAplicacao } from "@/lib/acoes/pedidos";
 import { relativo } from "@/lib/formatos";
 import type { PedidoPendente } from "@/lib/pedidos";
 import { Icone } from "./Icone";
@@ -19,7 +19,7 @@ export function ListaPedidos({ pedidos }: { pedidos: PedidoPendente[] }) {
     setErro(null);
     setEmAndamento(p.id);
     iniciar(async () => {
-      const r = await responderPedido(p.id, aprovar);
+      const r = p.tipo === "APLICACAO" ? await responderPedidoAplicacao(p.id, aprovar) : await responderPedido(p.id, aprovar);
       setEmAndamento(null);
       if (!r.ok) return setErro(r.erro);
       setAnuncio(aprovar ? `Acesso liberado para o setor ${p.setor.nome}.` : `Pedido do setor ${p.setor.nome} recusado.`);
@@ -45,9 +45,7 @@ export function ListaPedidos({ pedidos }: { pedidos: PedidoPendente[] }) {
                 <b>{p.solicitante.nome}</b> pediu acesso para o setor <b>{p.setor.nome}</b>
               </p>
               <p className="suave">
-                <Link href={`/processos/${p.processo.id}`}>
-                  {p.processo.codigo} · {p.processo.titulo}
-                </Link>{" "}
+                <Link href={p.alvo.href}>{p.alvo.titulo}</Link>{" "}
                 · {relativo(p.criadoEm)}
               </p>
             </div>

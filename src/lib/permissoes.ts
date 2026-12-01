@@ -9,6 +9,10 @@
 //                    administrador, o responsável pelo processo ou o gestor do setor dono —
 //                    e, fora o administrador, só quem também pode ver. O responsável que muda de
 //                    setor deixa de editar um processo que não vê mais.
+//
+// Aplicações seguem as mesmas regras de ver e de saber que existe; quem não vê a aplicação não
+// recebe o link. Cadastrar, editar, mudar acesso e responder pedidos: administrador e gestor do
+// setor dono.
 
 import type { Prisma } from "@prisma/client";
 
@@ -58,4 +62,20 @@ export function filtroVisiveis(u: QuemAcessa): Prisma.ProcessoWhereInput {
 export function filtroConhecidos(u: QuemAcessa): Prisma.ProcessoWhereInput {
   if (ehAdmin(u)) return {};
   return { OR: [{ visibilidade: { not: "OCULTO" } }, filtroVisiveis(u)] };
+}
+
+export function podeEditarAplicacao(u: QuemAcessa, a: { setorId: string }) {
+  return ehAdmin(u) || (u.papel === "GESTOR" && a.setorId === u.setorId);
+}
+
+// `filtroConhecidos` para aplicações.
+export function filtroAplicacoesConhecidas(u: QuemAcessa): Prisma.AplicacaoWhereInput {
+  if (ehAdmin(u)) return {};
+  return {
+    OR: [
+      { visibilidade: { not: "OCULTO" } },
+      { setorId: u.setorId },
+      { compartilhamentos: { some: { setorId: u.setorId } } },
+    ],
+  };
 }

@@ -71,9 +71,10 @@ export function avisoRestrito(setor: string, codigo?: string, oculto = false) {
 }
 
 // O mesmo aviso no botão e na página bloqueada quando o setor da pessoa já pediu acesso; `quem`
-// vazio é a própria pessoa.
-export function avisoJaPedido(quem: string | null, setor: string, quando: string, setorDono: string) {
-  return `${quem ? `${quem} já pediu` : "Você já pediu"} acesso para o setor ${setor} em ${quando}. O pedido está com o responsável e o gestor do setor ${setorDono}.`;
+// vazio é a própria pessoa. A aplicação não tem responsável: o pedido fica com o gestor.
+export function avisoJaPedido(quem: string | null, setor: string, quando: string, setorDono: string, aplicacao = false) {
+  const comQuem = aplicacao ? `o gestor do setor ${setorDono}` : `o responsável e o gestor do setor ${setorDono}`;
+  return `${quem ? `${quem} já pediu` : "Você já pediu"} acesso para o setor ${setor} em ${quando}. O pedido está com ${comQuem}.`;
 }
 
 // O subprocesso oculto aparece no fluxo de quem não o vê só como uma etapa do setor dele.

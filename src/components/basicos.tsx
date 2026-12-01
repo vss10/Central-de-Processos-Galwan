@@ -82,7 +82,7 @@ export function SeloAcesso({
   }
   if (visibilidade === "OCULTO") {
     return (
-      <span className="selo acesso" title="Os outros setores não veem nem o nome deste processo">
+      <span className="selo acesso" title="Os outros setores não veem nem o nome">
         <Icone nome="olho-fechado" tamanho={13} /> Oculto
       </span>
     );

@@ -29,7 +29,23 @@ async function main() {
 
   const pessoas = await db.usuario.findMany({
     where: { email: { endsWith: "@exemplo.galwan" } },
-    include: { _count: { select: { processos: true, versoes: true, anexos: true, eventos: true, compartilhamentos: true } } },
+    include: {
+      _count: {
+        select: {
+          processos: true,
+          versoes: true,
+          anexos: true,
+          eventos: true,
+          compartilhamentos: true,
+          pedidosFeitos: true,
+          pedidosRespondidos: true,
+          aplicacoes: true,
+          compartilhamentosAplicacao: true,
+          pedidosAplicacaoFeitos: true,
+          pedidosAplicacaoRespondidos: true,
+        },
+      },
+    },
   });
   for (const p of pessoas) {
     const temRegistros = Object.values(p._count).some((n) => n > 0);

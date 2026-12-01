@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "../db";
 import { exigirUsuario } from "../auth";
 import { dataHora } from "../formatos";
-import { podeEditar, podeSaberQueExiste, podeVer } from "../permissoes";
+import { podeEditar, podeEditarAplicacao, podeSaberQueExiste, podeVer } from "../permissoes";
 import { avisoJaPedido } from "../texto";
 import type { Resultado } from "../tipos";
 
@@ -75,6 +75,84 @@ export async function responderPedido(pedidoId: string, aprovar: boolean): Promi
         descricao: aprovar
           ? `liberou o acesso ao setor ${pedido.setor.nome}, a pedido de ${pedido.solicitante.nome}`
           : `recusou o pedido de acesso do setor ${pedido.setor.nome}, feito por ${pedido.solicitante.nome}`,
+      },
+    });
+    return true;
+  });
+  if (!respondido) return { ok: false, erro: "Este pedido já foi respondido." };
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+// Os mesmos pedidos, para aplicações: liberar mostra o link ao setor de quem pediu. O acesso dentro
+// da aplicação (o login dela) continua sendo dado nela.
+export async function pedirAcessoAplicacao(aplicacaoId: string): Promise<Resultado<{ mensagem: string }>> {
+  const u = await exigirUsuario();
+  const a = await db.aplicacao.findUnique({
+    where: { id: aplicacaoId },
+    include: { setor: { select: { nome: true } }, compartilhamentos: { select: { setorId: true } } },
+  });
+  if (!a || !podeSaberQueExiste(u, a)) return { ok: false, erro: "Aplicação não encontrada." };
+  if (podeVer(u, a)) return { ok: false, erro: "Você já tem acesso a esta aplicação." };
+
+  const aberto = await db.pedidoAplicacao.findFirst({
+    where: { aplicacaoId: a.id, setorId: u.setorId, status: "PENDENTE" },
+    include: { solicitante: { select: { id: true, nome: true } } },
+  });
+  if (aberto) {
+    const quem = aberto.solicitante.id === u.id ? null : aberto.solicitante.nome;
+    return { ok: true, mensagem: avisoJaPedido(quem, u.setor.nome, dataHora(aberto.criadoEm), a.setor.nome, true) };
+  }
+
+  await db.$transaction([
+    db.pedidoAplicacao.create({ data: { aplicacaoId: a.id, setorId: u.setorId, solicitanteId: u.id } }),
+    db.evento.create({
+      data: {
+        tipo: "PEDIU_ACESSO_APLICACAO",
+        usuarioId: u.id,
+        descricao: `pediu acesso à aplicação ${a.nome}, do setor ${a.setor.nome}, para o setor ${u.setor.nome}`,
+      },
+    }),
+  ]);
+  revalidatePath("/", "layout");
+  return { ok: true, mensagem: `Pedido enviado. Ele aparece para o gestor do setor ${a.setor.nome} na Central.` };
+}
+
+export async function responderPedidoAplicacao(pedidoId: string, aprovar: boolean): Promise<Resultado> {
+  const u = await exigirUsuario();
+  const pedido = await db.pedidoAplicacao.findUnique({
+    where: { id: pedidoId },
+    include: {
+      aplicacao: { include: { setor: { select: { nome: true } } } },
+      setor: { select: { nome: true } },
+      solicitante: { select: { nome: true } },
+    },
+  });
+  if (!pedido) return { ok: false, erro: "Pedido não encontrado." };
+  if (!podeEditarAplicacao(u, pedido.aplicacao)) return { ok: false, erro: "Você não pode liberar o acesso desta aplicação." };
+  if (pedido.status !== "PENDENTE") return { ok: false, erro: "Este pedido já foi respondido." };
+
+  const resposta = { status: aprovar ? "APROVADO" : "RECUSADO", respondidoPorId: u.id, respondidoEm: new Date() };
+  const chave = { aplicacaoId: pedido.aplicacaoId, setorId: pedido.setorId };
+  const { nome, setor } = pedido.aplicacao;
+  const respondido = await db.$transaction(async (tx) => {
+    const marcado = await tx.pedidoAplicacao.updateMany({ where: { id: pedido.id, status: "PENDENTE" }, data: resposta });
+    if (!marcado.count) return false;
+    if (aprovar) {
+      await tx.compartilhamentoAplicacao.upsert({
+        where: { aplicacaoId_setorId: chave },
+        create: { ...chave, criadoPorId: u.id },
+        update: {},
+      });
+      await tx.pedidoAplicacao.updateMany({ where: { ...chave, status: "PENDENTE" }, data: resposta });
+    }
+    await tx.evento.create({
+      data: {
+        tipo: "APLICACAO_ACESSO",
+        usuarioId: u.id,
+        descricao: aprovar
+          ? `liberou a aplicação ${nome}, do setor ${setor.nome}, para o setor ${pedido.setor.nome}, a pedido de ${pedido.solicitante.nome}`
+          : `recusou o pedido de acesso à aplicação ${nome}, do setor ${setor.nome}, feito por ${pedido.solicitante.nome} (${pedido.setor.nome})`,
       },
     });
     return true;

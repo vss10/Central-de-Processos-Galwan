@@ -15,7 +15,7 @@ export const ROTULO_PAPEL: Record<Papel, string> = {
 // O que cada papel pode fazer, dito do mesmo jeito no cadastro de pessoas e no texto da página.
 export const DESCRICAO_PAPEL: Record<Papel, string> = {
   MEMBRO: "vê e documenta processos do setor.",
-  GESTOR: "também edita qualquer processo do setor e controla o acesso.",
+  GESTOR: "também edita qualquer processo do setor, cadastra as aplicações dele e controla o acesso.",
   ADMIN: "gerencia tudo.",
 };
 
@@ -163,3 +163,27 @@ export type ProcessoEntrada = {
 };
 
 export type Resultado<T extends object = object> = ({ ok: true } & T) | { ok: false; erro: string };
+
+export type AplicacaoCartao = {
+  id: string;
+  nome: string;
+  descricao: string;
+  setor: SetorMini;
+  visibilidade: Visibilidade;
+  // Só para quem vê a aplicação: sem acesso, o link não sai do servidor.
+  url: string | null;
+  restrita: boolean;
+  editavel: boolean;
+  compartilhadoCom: string[]; // só para quem edita
+  jaPedido: string | null; // aviso do pedido do setor de quem vê, ainda sem resposta
+};
+
+export type AplicacaoEntrada = {
+  aplicacaoId: string | null;
+  setorId: string; // só na criação
+  nome: string;
+  descricao: string;
+  url: string;
+  visibilidade: Visibilidade;
+  setoresIds: string[]; // compartilhada também com estes setores, fora o público
+};

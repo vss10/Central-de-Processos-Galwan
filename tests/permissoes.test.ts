@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filtroConhecidos, filtroVisiveis, podeEditar, podeSaberQueExiste, podeVer } from "@/lib/permissoes";
+import { filtroAplicacoesConhecidas, filtroConhecidos, filtroVisiveis, podeEditar, podeEditarAplicacao, podeSaberQueExiste, podeVer } from "@/lib/permissoes";
 
 const JUR = "setor-jur";
 const FIN = "setor-fin";
@@ -60,4 +60,18 @@ describe("quem sabe que um processo existe", () => {
   it("oculto compartilhado: o setor escolhido vê", () =>
     expect(podeVer(pessoa("MEMBRO", FIN), processo({ visibilidade: "OCULTO", compartilhamentos: [{ setorId: FIN }] }))).toBe(true));
   it("oculto: o administrador vê", () => expect(podeVer(pessoa("ADMIN", FIN), processo({ visibilidade: "OCULTO" }))).toBe(true));
+});
+
+describe("quem cuida de uma aplicação", () => {
+  const aplicacao = { setorId: JUR };
+  it("gestor do setor dono cadastra e edita", () => expect(podeEditarAplicacao(pessoa("GESTOR", JUR), aplicacao)).toBe(true));
+  it("membro do setor dono não", () => expect(podeEditarAplicacao(pessoa("MEMBRO", JUR), aplicacao)).toBe(false));
+  it("gestor de outro setor não", () => expect(podeEditarAplicacao(pessoa("GESTOR", FIN), aplicacao)).toBe(false));
+  it("administrador sim", () => expect(podeEditarAplicacao(pessoa("ADMIN", FIN), aplicacao)).toBe(true));
+  it("o filtro de aplicações conhecidas deixa de fora só a oculta de outro setor", () => {
+    expect(filtroAplicacoesConhecidas(pessoa("ADMIN", FIN))).toEqual({});
+    expect(filtroAplicacoesConhecidas(pessoa("MEMBRO", FIN))).toEqual({
+      OR: [{ visibilidade: { not: "OCULTO" } }, { setorId: FIN }, { compartilhamentos: { some: { setorId: FIN } } }],
+    });
+  });
 });

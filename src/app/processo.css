@@ -5256,3 +5256,133 @@ button.opcao-galho[aria-pressed="true"]:hover {
 .pedido-acoes {
   flex: none;
 }
+
+/* ---------- Aplicações ---------- */
+
+/* Mesma família do cartão de processo, mas não é um link inteiro: tem o botão de abrir, o de
+   pedir acesso e o de editar. */
+.ca {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px 14px;
+  background: var(--branco);
+  border: 1px solid var(--linha-suave);
+  border-radius: var(--raio-cartao);
+  box-shadow: var(--elevacao-superficie);
+  scroll-margin-top: var(--e-6);
+}
+
+/* Vindo do link de um pedido de acesso (/aplicacoes#aplicacao-…), o cartão se destaca. */
+.ca:target {
+  border-color: var(--azul);
+  box-shadow: 0 0 0 1px var(--azul), var(--elevacao-2);
+}
+
+.ca[data-restrita] {
+  background: var(--fundo-sutil);
+  box-shadow: none;
+}
+
+.ca-topo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ca-editar {
+  margin-left: auto;
+}
+
+.ca-nome {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-lead);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.ca-nome > svg {
+  flex: none;
+  color: var(--ink-muted);
+}
+
+.ca[data-restrita] .ca-nome {
+  color: var(--ink-muted);
+}
+
+.ca-descricao {
+  font-size: var(--fs-controle);
+  color: var(--ink-muted);
+}
+
+.ca-rodape {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--linha-suave);
+}
+
+.ca-sem-link {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  flex: 1 1 200px;
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+}
+
+.ca-sem-link > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.ca-rodape .pedir-acesso,
+.ca-rodape .pedido-enviado {
+  margin-top: 0;
+}
+
+.ca-rodape .pedido-enviado {
+  font-size: var(--fs-meta);
+}
+
+.secao-aplicacoes {
+  margin-top: 40px;
+}
+
+.secao-aplicacoes-cabeca {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--e-4);
+  margin-bottom: var(--e-4);
+}
+
+.grupo-aplicacoes + .grupo-aplicacoes {
+  margin-top: var(--e-6);
+}
+
+.grupo-aplicacoes-titulo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: var(--e-3);
+  font-size: var(--fs-controle);
+  font-weight: 500;
+}
+
+.form-aplicacao-remover,
+.form-aplicacao-confirmar {
+  margin-right: auto;
+}
+
+.form-aplicacao-confirmar {
+  font-size: var(--fs-controle);
+}

@@ -186,6 +186,20 @@ const ICONES = {
     </>
   ),
   bandeira: <path d="M5 21V4h13l-2.5 4.5L18 13H5" />,
+  aplicacao: (
+    <>
+      <path d="M3.5 4.5h17v15h-17z" />
+      <path d="M3.5 9h17" />
+      <path d="M6.5 6.75h1.5M10 6.75h1.5" />
+    </>
+  ),
+  externo: (
+    <>
+      <path d="M13.5 4.5h6v6" />
+      <path d="m19.5 4.5-8 8" />
+      <path d="M17.5 13.5v6h-13v-13h6" />
+    </>
+  ),
   imagem: (
     <>
       <path d="M3 5h18v14H3z" />

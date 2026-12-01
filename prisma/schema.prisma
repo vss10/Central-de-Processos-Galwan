@@ -26,6 +26,10 @@ model Setor {
   compartilhamentos Compartilhamento[]
   etapas            Etapa[]
   pedidosAcesso     PedidoAcesso[]
+
+  aplicacoes                 Aplicacao[]
+  compartilhamentosAplicacao CompartilhamentoAplicacao[]
+  pedidosAplicacao           PedidoAplicacao[]
 }
 
 model Usuario {
@@ -51,6 +55,11 @@ model Usuario {
   uploads            Upload[]
   pedidosFeitos      PedidoAcesso[]     @relation("PedidosFeitos")
   pedidosRespondidos PedidoAcesso[]     @relation("PedidosRespondidos")
+
+  aplicacoes                  Aplicacao[]
+  compartilhamentosAplicacao  CompartilhamentoAplicacao[]
+  pedidosAplicacaoFeitos      PedidoAplicacao[]           @relation("PedidosAplicacaoFeitos")
+  pedidosAplicacaoRespondidos PedidoAplicacao[]           @relation("PedidosAplicacaoRespondidos")
 }
 
 model Processo {
@@ -200,6 +209,8 @@ model Evento {
   // Processos: CRIOU | NOVA_VERSAO | ACESSO | PEDIU_ACESSO | RESPONSAVEL | ARQUIVOU | REATIVOU
   // Administração (sem processo): PESSOA_CRIADA | PESSOA_ALTERADA | PESSOA_DESATIVADA |
   //   PESSOA_REATIVADA | SENHA_REDEFINIDA | SETOR_CRIADO | SETOR_ALTERADO
+  // Aplicações (sem processo): APLICACAO_CRIADA | APLICACAO_ALTERADA | APLICACAO_REMOVIDA |
+  //   APLICACAO_ACESSO | PEDIU_ACESSO_APLICACAO
   tipo       String
   descricao  String
   processoId String?
@@ -232,6 +243,59 @@ model PedidoAcesso {
   respondidoPor Usuario? @relation("PedidosRespondidos", fields: [respondidoPorId], references: [id])
 
   @@index([status, processoId])
+}
+
+// Sistema, painel, planilha ou automação de um setor. O acesso segue as regras do processo: quem
+// não vê a aplicação sabe que ela existe e para que serve, mas não recebe o link; a oculta não
+// aparece para os outros setores.
+model Aplicacao {
+  id           String   @id @default(cuid())
+  nome         String
+  descricao    String   @default("")
+  url          String
+  visibilidade String   @default("SETOR") // SETOR | PUBLICO | OCULTO
+  setorId      String
+  criadoPorId  String
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  setor             Setor                       @relation(fields: [setorId], references: [id])
+  criadoPor         Usuario                     @relation(fields: [criadoPorId], references: [id])
+  compartilhamentos CompartilhamentoAplicacao[]
+  pedidos           PedidoAplicacao[]
+
+  @@index([setorId])
+}
+
+model CompartilhamentoAplicacao {
+  aplicacaoId String
+  setorId     String
+  criadoPorId String
+  criadoEm    DateTime @default(now())
+
+  aplicacao Aplicacao @relation(fields: [aplicacaoId], references: [id], onDelete: Cascade)
+  setor     Setor     @relation(fields: [setorId], references: [id], onDelete: Cascade)
+  criadoPor Usuario   @relation(fields: [criadoPorId], references: [id])
+
+  @@id([aplicacaoId, setorId])
+}
+
+model PedidoAplicacao {
+  id              String    @id @default(cuid())
+  aplicacaoId     String
+  setorId         String // setor de quem pediu, no momento do pedido
+  solicitanteId   String
+  status          String    @default("PENDENTE") // PENDENTE | APROVADO | RECUSADO
+  criadoEm        DateTime  @default(now())
+  respondidoPorId String?
+  respondidoEm    DateTime?
+
+  aplicacao     Aplicacao @relation(fields: [aplicacaoId], references: [id], onDelete: Cascade)
+  setor         Setor     @relation(fields: [setorId], references: [id], onDelete: Cascade)
+  solicitante   Usuario   @relation("PedidosAplicacaoFeitos", fields: [solicitanteId], references: [id])
+  respondidoPor Usuario?  @relation("PedidosAplicacaoRespondidos", fields: [respondidoPorId], references: [id])
+
+  @@index([status, aplicacaoId])
 }
 
 model TentativaLogin {

@@ -65,6 +65,7 @@ export function Shell({ usuario, setores, pedidos, children }: Props) {
         <nav className="lateral-nav" aria-label="Principal">
           {item("/", "inicio", "Início")}
           {item("/processos", "processos", "Todos os processos")}
+          {item("/aplicacoes", "aplicacao", "Aplicações")}
           {item("/processos/novo", "mais", "Documentar processo")}
           {item("/processos/importar", "importar", "Importar processo")}
           {/* Só aparece quando há o que responder (ou na própria página, para o item não sumir

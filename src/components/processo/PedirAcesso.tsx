@@ -1,11 +1,18 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { pedirAcesso } from "@/lib/acoes/pedidos";
+import { pedirAcesso, pedirAcessoAplicacao } from "@/lib/acoes/pedidos";
 import { Icone } from "../Icone";
 
+type Alvo = { processoId: string; aplicacaoId?: never } | { aplicacaoId: string; processoId?: never };
+
 // `jaPedido`: o aviso de que o setor da pessoa já pediu, quando a página já sabe disso.
-export function PedirAcesso({ processoId, jaPedido = null, compacto = false }: { processoId: string; jaPedido?: string | null; compacto?: boolean }) {
+export function PedirAcesso({
+  processoId,
+  aplicacaoId,
+  jaPedido = null,
+  compacto = false,
+}: Alvo & { jaPedido?: string | null; compacto?: boolean }) {
   const [mensagem, setMensagem] = useState(jaPedido);
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, iniciar] = useTransition();
@@ -26,7 +33,7 @@ export function PedirAcesso({ processoId, jaPedido = null, compacto = false }: {
         onClick={() =>
           iniciar(async () => {
             setErro(null);
-            const r = await pedirAcesso(processoId);
+            const r = aplicacaoId ? await pedirAcessoAplicacao(aplicacaoId) : await pedirAcesso(processoId!);
             if (r.ok) setMensagem(r.mensagem);
             else setErro(r.erro);
           })

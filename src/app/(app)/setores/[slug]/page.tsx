@@ -4,10 +4,14 @@ import { exigirUsuario } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { estiloSetor } from "@/lib/cores";
 import { plural } from "@/lib/formatos";
-import { listarProcessos, listarSetores } from "@/lib/processos";
+import { listarAplicacoes } from "@/lib/aplicacoes";
+import { podeEditarAplicacao } from "@/lib/permissoes";
+import { listarProcessos, listarSetores, mini } from "@/lib/processos";
 import { Icone } from "@/components/Icone";
 import { CartaoProcesso } from "@/components/basicos";
 import { Biblioteca } from "@/components/Biblioteca";
+import { BotaoCadastrarAplicacao } from "@/components/aplicacoes/FormAplicacao";
+import { CartaoAplicacao } from "@/components/aplicacoes/CartaoAplicacao";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -24,7 +28,12 @@ export default async function PaginaSetor({ params }: { params: Promise<{ slug: 
   });
   if (!setor) notFound();
 
-  const [todos, setores] = await Promise.all([listarProcessos(u, {}, { comRestritos: true }), listarSetores()]);
+  const [todos, setores, aplicacoes] = await Promise.all([
+    listarProcessos(u, {}, { comRestritos: true }),
+    listarSetores(),
+    listarAplicacoes(u, { setorId: setor.id }),
+  ]);
+  const cadastraAplicacoes = podeEditarAplicacao(u, { setorId: setor.id });
   const doSetor = todos.filter((p) => p.setor.id === setor.id);
   const ativos = doSetor.filter((p) => !p.arquivado);
   const comCadeado = ativos.filter((p) => p.restrito).length;
@@ -52,6 +61,9 @@ export default async function PaginaSetor({ params }: { params: Promise<{ slug: 
                 {comCadeado > 0 && ` · ${comCadeado} com cadeado`}
               </span>
               <span>
+                <Icone nome="aplicacao" tamanho={16} /> {plural(aplicacoes.length, "aplicação", "aplicações")}
+              </span>
+              <span>
                 <Icone nome="usuarios" tamanho={16} /> {plural(setor._count.usuarios, "pessoa", "pessoas")}
               </span>
               {!ehMeuSetor && (
@@ -71,6 +83,33 @@ export default async function PaginaSetor({ params }: { params: Promise<{ slug: 
       </section>
 
       <Biblioteca processos={doSetor} setores={setores} usuarioId={u.id} setorUsuario={u.setorId} esconderSetores />
+
+      <section className="secao-aplicacoes" aria-labelledby="aplicacoes-do-setor">
+        <div className="secao-aplicacoes-cabeca">
+          <div>
+            <h2 id="aplicacoes-do-setor" className="titulo-secao">
+              Aplicações
+            </h2>
+            <p className="apoio">
+              {aplicacoes.some((a) => a.restrita)
+                ? "Você vê o que existe e para que serve. O link aparece só para quem tem acesso."
+                : `Sistemas, painéis e automações que o ${setor.nome} usa.`}
+            </p>
+          </div>
+          {cadastraAplicacoes && <BotaoCadastrarAplicacao setores={setores} setoresDono={[mini(setor)]} />}
+        </div>
+        {aplicacoes.length ? (
+          <div className="grade grade-cartoes">
+            {aplicacoes.map((a) => (
+              <CartaoAplicacao key={a.id} a={a} setores={setores} />
+            ))}
+          </div>
+        ) : (
+          <p className="suave">
+            {cadastraAplicacoes ? "Nenhuma aplicação cadastrada. Use Cadastrar aplicação para a primeira." : "Nenhuma aplicação cadastrada."}
+          </p>
+        )}
+      </section>
 
       {passamPorAqui.length > 0 && (
         <section className="passam-por-aqui">
