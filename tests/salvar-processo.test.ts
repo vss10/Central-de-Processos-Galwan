@@ -33,6 +33,7 @@ const entrada = (extra: Partial<ProcessoEntrada> = {}): ProcessoEntrada => ({
   processoId: null,
   versaoBase: null,
   setorId: null,
+  visibilidade: null,
   titulo: "Revisão de contrato",
   resumo: "",
   tags: [],
@@ -272,5 +273,31 @@ describe("bifurcação ao salvar", () => {
     const dentro = { ...decisao(["x", "y"]), chave: "d2", galhoChave: "a" };
     const r = await m.salvarProcesso(entrada({ etapas: [decisao(["a", "b"]), dentro] }));
     expect(r).toEqual({ ok: false, erro: expect.stringContaining("dentro de um caminho de outra bifurcação") });
+  });
+});
+
+describe("acesso escolhido ao documentar", () => {
+  it("o processo novo nasce com o acesso escolhido; sem escolha, só o setor", async () => {
+    atual = ana;
+    const oculto = await m.salvarProcesso(entrada({ titulo: "Processo oculto", visibilidade: "OCULTO" }));
+    const padrao = await m.salvarProcesso(entrada({ titulo: "Processo do setor" }));
+    if (!oculto.ok || !padrao.ok) throw new Error("não salvou");
+    expect((await m.db.processo.findUniqueOrThrow({ where: { id: oculto.id } })).visibilidade).toBe("OCULTO");
+    expect((await m.db.processo.findUniqueOrThrow({ where: { id: padrao.id } })).visibilidade).toBe("SETOR");
+  });
+
+  it("uma nova versão não muda o acesso, mesmo que a escolha venha junto", async () => {
+    atual = ana;
+    const criado = await m.salvarProcesso(entrada({ titulo: "Processo público", visibilidade: "PUBLICO" }));
+    if (!criado.ok) throw new Error(criado.erro);
+    const v2 = await m.salvarProcesso(entrada({ processoId: criado.id, versaoBase: 1, mudancas: "Ajuste", visibilidade: "OCULTO" }));
+    expect(v2.ok).toBe(true);
+    expect((await m.db.processo.findUniqueOrThrow({ where: { id: criado.id } })).visibilidade).toBe("PUBLICO");
+  });
+
+  it("recusa um acesso que não existe", async () => {
+    atual = ana;
+    const r = await m.salvarProcesso(entrada({ visibilidade: "TODOS" as never }));
+    expect(r.ok).toBe(false);
   });
 });

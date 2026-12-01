@@ -27,6 +27,42 @@ type Props = {
 
 type Secao = "acesso" | "responsavel" | "arquivo";
 
+// As três opções de acesso: no painel Acesso e ao documentar um processo novo.
+export function EscolhaVisibilidade({
+  setorNome,
+  valor,
+  aoMudar,
+}: {
+  setorNome: string;
+  valor: Visibilidade;
+  aoMudar: (v: Visibilidade) => void;
+}) {
+  return (
+    <div className="grade grade-3">
+      {(
+        [
+          ["PUBLICO", "globo", "Toda a Galwan", "Qualquer pessoa da Galwan vê e abre."],
+          [
+            "SETOR",
+            "cadeado",
+            `Só o ${setorNome} e setores escolhidos`,
+            "Os outros setores veem o nome e o resumo, com cadeado, e podem pedir acesso.",
+          ],
+          ["OCULTO", "olho-fechado", "Oculto", "Os outros setores não veem nem o nome. Só quem tem acesso sabe que ele existe."],
+        ] as const
+      ).map(([opcao, icone, titulo, texto]) => (
+        <label key={opcao} className="escolha escolha-acesso" data-escolhida={valor === opcao || undefined}>
+          <span className="escolha-acesso-titulo">
+            <input type="radio" name="visibilidade" checked={valor === opcao} onChange={() => aoMudar(opcao)} />
+            <Icone nome={icone} /> <strong>{titulo}</strong>
+          </span>
+          <span className="suave">{texto}</span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
 export function PainelAcesso({ processo, setores, pessoas, usadoEm }: Props) {
   const router = useRouter();
   const [pendente, iniciar] = useTransition();
@@ -73,33 +109,7 @@ export function PainelAcesso({ processo, setores, pessoas, usadoEm }: Props) {
           <h2 className="titulo-secao">Quem pode ver este processo</h2>
           <p className="apoio">Todo o setor {processo.setorNome} sempre vê. Escolha o que os outros setores veem.</p>
         </div>
-        <div className="grade grade-3">
-          {(
-            [
-              ["PUBLICO", "globo", "Toda a Galwan", "Qualquer pessoa da Galwan vê e abre."],
-              [
-                "SETOR",
-                "cadeado",
-                `Só o ${processo.setorNome} e setores escolhidos`,
-                "Os outros setores veem o nome e o resumo, com cadeado, e podem pedir acesso.",
-              ],
-              ["OCULTO", "olho-fechado", "Oculto", "Os outros setores não veem nem o nome. Só quem tem acesso sabe que ele existe."],
-            ] as const
-          ).map(([valor, icone, titulo, texto]) => (
-            <label key={valor} className="escolha escolha-acesso" data-escolhida={visibilidade === valor || undefined}>
-              <span className="escolha-acesso-titulo">
-                <input
-                  type="radio"
-                  name="visibilidade"
-                  checked={visibilidade === valor}
-                  onChange={() => setVisibilidade(valor)}
-                />
-                <Icone nome={icone} /> <strong>{titulo}</strong>
-              </span>
-              <span className="suave">{texto}</span>
-            </label>
-          ))}
-        </div>
+        <EscolhaVisibilidade setorNome={processo.setorNome} valor={visibilidade} aoMudar={setVisibilidade} />
         {visibilidade !== "PUBLICO" && (
           <div>
             <div className="campo-rotulo painel-acesso-rotulo">Compartilhar também com</div>

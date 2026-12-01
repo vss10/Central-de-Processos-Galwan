@@ -41,8 +41,9 @@ import { plural } from "@/lib/formatos";
 import { semPrintPendente } from "@/lib/blocos";
 import { MARCADOR_ENVIO, MARCADOR_FALHA } from "@/lib/imagens";
 import { contagemDoProcesso, juntarComE } from "@/lib/texto";
-import type { EtapaEntrada, GalhoEntrada, NumerosProcesso, SetorMini } from "@/lib/tipos";
+import type { EtapaEntrada, GalhoEntrada, NumerosProcesso, SetorMini, Visibilidade } from "@/lib/tipos";
 import { Icone } from "../Icone";
+import { EscolhaVisibilidade } from "../processo/PainelAcesso";
 import { CabecalhoPagina, ChipSetor, FaixaPercurso } from "../basicos";
 import { Modal } from "../Modal";
 import { useSaidaProtegida } from "../saidaProtegida";
@@ -163,6 +164,8 @@ function focarBloco(chave: string) {
 export function EditorProcesso({ processoId, codigo, numeroVersao, setores, podeEscolherSetor, inicial, importacao }: Props) {
   const router = useRouter();
   const [dados, setDados] = useState<DadosEditor>(inicial);
+  // Só ao criar: depois, o acesso muda na aba Acesso do processo, fora das versões.
+  const [visibilidade, setVisibilidade] = useState<Visibilidade>("SETOR");
   const [abertas, setAbertas] = useState<Set<string>>(() => new Set());
   const [escolhendo, setEscolhendo] = useState<{ trocar: string | null; galho: string | null; posicao?: number } | null>(null);
   const [inserindo, setInserindo] = useState<{ lugar: string | null; posicao: number } | null>(null);
@@ -435,6 +438,7 @@ export function EditorProcesso({ processoId, codigo, numeroVersao, setores, pode
         processoId,
         versaoBase: processoId ? numeroVersao - 1 : null,
         setorId: dados.setorId,
+        visibilidade: novo ? visibilidade : null,
         titulo: dados.titulo,
         resumo: dados.resumo,
         tags: dados.tags
@@ -762,6 +766,25 @@ export function EditorProcesso({ processoId, codigo, numeroVersao, setores, pode
                   />
                 </div>
               </div>
+              {novo && (
+                <div className="campo" role="radiogroup" aria-labelledby="visibilidade-rotulo">
+                  <span id="visibilidade-rotulo" className="campo-rotulo">
+                    Quem pode ver
+                  </span>
+                  <EscolhaVisibilidade
+                    setorNome={setorProcesso.nome}
+                    valor={visibilidade}
+                    aoMudar={(v) => {
+                      setVisibilidade(v);
+                      setAlterado(true);
+                    }}
+                  />
+                  <p className="campo-ajuda">
+                    Todo o setor {setorProcesso.nome} sempre vê.
+                    {visibilidade !== "PUBLICO" && " Para abrir a outros setores, marque-os na aba Acesso depois de salvar."}
+                  </p>
+                </div>
+              )}
             </div>
           </section>
 

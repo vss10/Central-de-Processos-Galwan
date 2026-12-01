@@ -149,6 +149,7 @@ export type ProcessoEntrada = {
   processoId: string | null;
   versaoBase: number | null;
   setorId: string | null;
+  visibilidade: Visibilidade | null; // só na criação; numa nova versão o acesso não muda
   titulo: string;
   resumo: string;
   tags: string[];

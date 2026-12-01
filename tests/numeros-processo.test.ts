@@ -219,6 +219,7 @@ describe("cartão e cabeçalho", () => {
     processoId: null,
     versaoBase: null,
     setorId: null,
+    visibilidade: null,
     titulo: "Processo",
     resumo: "",
     tags: [],

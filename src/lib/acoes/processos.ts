@@ -16,6 +16,7 @@ const esquemaEntrada = z.object({
   processoId: z.string().nullable(),
   versaoBase: z.number().int().nullable(), // versão vigente quando o editor foi aberto
   setorId: z.string().nullable(),
+  visibilidade: z.enum(["SETOR", "PUBLICO", "OCULTO"]).nullable(),
   titulo: z.string().trim().min(3, "Dê um título ao processo (mínimo 3 caracteres).").max(140),
   resumo: texto(600),
   tags: z.array(texto(40)).max(12),
@@ -228,6 +229,7 @@ export async function salvarProcesso(bruto: ProcessoEntrada): Promise<Resultado<
           titulo: e.titulo,
           resumo: e.resumo,
           tags: e.tags.join(","),
+          visibilidade: e.visibilidade ?? "SETOR",
           setorId: setor.id,
           responsavelId: u.id,
         },

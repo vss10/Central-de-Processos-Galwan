@@ -179,6 +179,7 @@ beforeAll(async () => {
     processoId: null,
     versaoBase: null,
     setorId: jur,
+    visibilidade: null,
     titulo: "Elaboração do contrato",
     resumo: "",
     tags: [],
@@ -292,6 +293,7 @@ describe("importação até o salvar", () => {
       ...rascunho,
       processoId: null,
       versaoBase: null,
+      visibilidade: null,
       tags: rascunho.tags.split(", "),
     });
     if (!r.ok) throw new Error(r.erro);
