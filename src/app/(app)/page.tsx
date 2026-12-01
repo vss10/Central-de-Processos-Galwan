@@ -1,21 +1,26 @@
 import Link from "next/link";
 import { exigirUsuario } from "@/lib/auth";
+import { listarAplicacoes } from "@/lib/aplicacoes";
 import { db } from "@/lib/db";
-import { estiloSetor } from "@/lib/cores";
-import { relativo } from "@/lib/formatos";
+import { plural, relativo } from "@/lib/formatos";
+import { desenharMapa, ligacoesDoMapa, nosDoMapa, resumoDoSetor } from "@/lib/mapa";
 import { filtroVisiveis } from "@/lib/permissoes";
-import { listarProcessos } from "@/lib/processos";
-import { fraseDoEvento, juntarComE } from "@/lib/texto";
+import { listarProcessos, listarSetores } from "@/lib/processos";
+import { fraseDoEvento } from "@/lib/texto";
 import { Icone } from "@/components/Icone";
-import { Avatar, CartaoProcesso, Grafismo, Vazio } from "@/components/basicos";
+import { Avatar, CartaoProcesso, Vazio } from "@/components/basicos";
 import { ContinuarExecucao } from "@/components/ContinuarExecucao";
 import { PrimeirosPassos } from "@/components/PrimeirosPassos";
+import { ListaSetores } from "@/components/mapa/ListaSetores";
+import { MapaRadial, type NoDoMapa } from "@/components/mapa/MapaRadial";
 
-export default async function Inicio() {
+export default async function Inicio({ searchParams }: { searchParams: Promise<{ visao?: string }> }) {
   const u = await exigirUsuario();
-  const [processos, setores, eventos] = await Promise.all([
-    listarProcessos(u, { arquivado: false }),
-    db.setor.findMany({ orderBy: [{ ordem: "asc" }, { nome: "asc" }] }),
+  const visao = (await searchParams).visao === "lista" ? "lista" : "mapa";
+  const [conhecidos, setores, aplicacoes, eventos] = await Promise.all([
+    listarProcessos(u, { arquivado: false }, { comRestritos: true }),
+    listarSetores(),
+    listarAplicacoes(u),
     db.evento.findMany({
       where: { processoId: { not: null }, processo: filtroVisiveis(u) },
       include: {
@@ -26,110 +31,109 @@ export default async function Inicio() {
       take: 12,
     }),
   ]);
+  const processos = conhecidos.filter((p) => !p.restrito);
 
-  const doSetor = processos.filter((p) => p.setor.id === u.setorId);
   const meus = processos.filter((p) => p.responsavel.id === u.id);
   const multissetoriais = processos.filter((p) => p.numeros.setores.length > 1);
-  const trintaDias = Date.now() - 30 * 24 * 3600 * 1000;
-  const recentes = processos.filter((p) => new Date(p.atualizadoEm).getTime() > trintaDias);
-  const porSetor = new Map<string, number>();
-  processos.forEach((p) => porSetor.set(p.setor.id, (porSetor.get(p.setor.id) ?? 0) + 1));
-  const setoresComProcessos = setores.filter((s) => porSetor.has(s.id));
-  const setoresVazios = setores.filter((s) => !porSetor.has(s.id));
-  const primeiroNome = u.nome.split(" ")[0];
   const exemplo = multissetoriais.find((p) => p.exemplo) ?? multissetoriais[0];
 
-  // Atalhos para a biblioteca já filtrada; um número zero não leva a lugar nenhum e fica de fora.
-  const atalhos = [
-    { n: doSetor.length, texto: "do seu setor", href: "/processos?filtro=setor" },
-    {
-      n: multissetoriais.length,
-      texto: multissetoriais.length === 1 ? "passa por vários setores" : "passam por vários setores",
-      href: "/processos?filtro=multi",
-    },
-    { n: recentes.length, texto: recentes.length === 1 ? "atualizado em 30 dias" : "atualizados em 30 dias", href: "/processos" },
-  ].filter((a) => a.n > 0);
+  const nos = nosDoMapa(setores, conhecidos, aplicacoes, u.setorId);
+  const ligacoes = ligacoesDoMapa(conhecidos);
+  const desenho = desenharMapa(
+    setores.map((s) => s.id),
+    ligacoes,
+    { largura: 1000, altura: 600, raioX: 400, raioY: 232, caixaCentro: { x: 130, y: 62 }, caixaNo: { x: 225, y: 88 } },
+  );
+  const noMapa = new Map<string, NoDoMapa>(nos.map((n) => [n.setor.id, { setor: n.setor, resumo: resumoDoSetor(n), meu: n.meu }]));
+  // Na lista, o setor da pessoa vem primeiro (e aberto); os outros, na ordem do menu.
+  const grupos = [...nos]
+    .sort((a, b) => Number(b.meu) - Number(a.meu))
+    .map((no) => ({
+      no,
+      processos: conhecidos.filter((p) => p.setor.id === no.setor.id),
+      passam: processos.filter((p) => p.setor.id !== no.setor.id && p.numeros.setores.some((s) => s.id === no.setor.id)),
+      aplicacoes: aplicacoes.filter((a) => a.setor.id === no.setor.id),
+    }));
 
   return (
     <>
-      <section className="heroi">
-        <Grafismo />
-        <h1>
-          Olá, <b>{primeiroNome}</b>.
-        </h1>
-        <p>Como a Galwan trabalha, setor por setor: cada processo com suas etapas, sua história e o que é preciso para executá-lo.</p>
-        {atalhos.length > 0 && (
-          <ul className="heroi-atalhos">
-            {atalhos.map((a) => (
-              <li key={a.href + a.texto}>
-                <Link href={a.href}>
-                  {a.n} {a.texto}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
       <ContinuarExecucao processos={processos.map((p) => ({ id: p.id, codigo: p.codigo, titulo: p.titulo, versao: p.versao }))} />
 
-      <div className="grade grade-inicio">
-        {/* Setores na coluna dos processos, e não abaixo da grade: a Atividade recente é mais longa
-            e deixaria um vazio à esquerda na primeira dobra. */}
-        <div>
-          <section>
-            <h2 className="titulo-secao inicio-titulo">
-              {meus.length ? "Sob sua responsabilidade" : "Atualizados recentemente"}
-            </h2>
-            {(meus.length ? meus : processos).length ? (
-              <div className="grade grade-cartoes">
-                {(meus.length ? meus : processos).slice(0, 6).map((p) => (
-                  <CartaoProcesso key={p.id} p={p} />
-                ))}
-              </div>
-            ) : (
-              <Vazio titulo="Nenhum processo por aqui ainda.">
-                <p>Comece documentando como um processo do seu setor é feito hoje.</p>
-                <Link href="/processos/novo" className="btn btn-primario">
-                  Documentar processo
-                </Link>
-              </Vazio>
-            )}
-          </section>
-
-          <section className="inicio-setores">
-            <div className="cabecalho-pagina">
-              <h2 className="titulo-secao">Setores</h2>
-              <Link href="/processos" className="btn btn-fantasma btn-sm">
-                Ver todos os processos <Icone nome="seta-direita" tamanho={16} />
-              </Link>
-            </div>
-            {setoresComProcessos.length > 0 && (
-              <ul className="grade-setores">
-                {setoresComProcessos.map((s) => {
-                  const n = porSetor.get(s.id) ?? 0;
-                  return (
-                    <li key={s.id}>
-                      <Link href={`/setores/${s.slug}`} className="setor-linha" style={estiloSetor(s.cor)}>
-                        <span className="setor-linha-cor" aria-hidden />
-                        <span className="setor-linha-nome">{s.nome}</span>
-                        <span className="setor-linha-conta">
-                          {n}
-                          <span className="sr-only"> {n === 1 ? "processo" : "processos"}</span>
-                        </span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-            {setoresVazios.length > 0 && (
-              <p className="suave setores-vazios">
-                Ainda sem processos visíveis para você: {juntarComE(setoresVazios.map((s) => s.nome))}.
-              </p>
-            )}
-          </section>
+      <section className="mapa-secao" aria-labelledby="mapa-titulo">
+        <div className="mapa-cabeca">
+          <div>
+            <h1 id="mapa-titulo" className="titulo-pagina">
+              Mapa da <b>Galwan</b>
+            </h1>
+            <span className="marcador" />
+            <p className="apoio cabecalho-apoio">
+              Os setores, os processos que passam de um para outro e as aplicações de cada um. Clique num setor para abrir.
+            </p>
+          </div>
+          <nav className="visoes mapa-alternar" aria-label="Como ver o mapa">
+            <Link href="/" className="visao" aria-current={visao === "mapa" ? "page" : undefined}>
+              <Icone nome="setores" tamanho={16} /> Mapa
+            </Link>
+            <Link href="/?visao=lista" className="visao" aria-current={visao === "lista" ? "page" : undefined}>
+              <Icone nome="menu" tamanho={16} /> Lista
+            </Link>
+          </nav>
         </div>
+
+        <div className="mapa-corpo" data-visao={visao}>
+          <div className="mapa-visao-mapa">
+            <MapaRadial
+              desenho={desenho}
+              nos={noMapa}
+              rotulo="Mapa dos setores da Galwan"
+              centro={
+                <>
+                  <strong>Galwan</strong>
+                  <span>
+                    {plural(setores.length, "setor", "setores")} · {plural(conhecidos.length, "processo", "processos")} ·{" "}
+                    {plural(aplicacoes.length, "aplicação", "aplicações")}
+                  </span>
+                </>
+              }
+            />
+            {ligacoes.length > 0 && (
+              <div className="mapa-legenda">
+                <span>
+                  <i className="mapa-legenda-linha" aria-hidden /> processo que passa de um setor para outro
+                </span>
+                <span>
+                  <span className="mapa-codigo" aria-hidden>
+                    {ligacoes[0].processos[0].codigo}
+                  </span>{" "}
+                  clique no código para abrir o fluxo
+                </span>
+              </div>
+            )}
+          </div>
+          <div className="mapa-visao-lista">
+            <ListaSetores grupos={grupos} />
+          </div>
+        </div>
+      </section>
+
+      <div className="grade grade-inicio">
+        <section>
+          <h2 className="titulo-secao inicio-titulo">{meus.length ? "Sob sua responsabilidade" : "Atualizados recentemente"}</h2>
+          {(meus.length ? meus : processos).length ? (
+            <div className="grade grade-cartoes">
+              {(meus.length ? meus : processos).slice(0, 6).map((p) => (
+                <CartaoProcesso key={p.id} p={p} />
+              ))}
+            </div>
+          ) : (
+            <Vazio titulo="Nenhum processo por aqui ainda.">
+              <p>Comece documentando como um processo do seu setor é feito hoje.</p>
+              <Link href="/processos/novo" className="btn btn-primario">
+                Documentar processo
+              </Link>
+            </Vazio>
+          )}
+        </section>
 
         <div className="pilha">
           <PrimeirosPassos

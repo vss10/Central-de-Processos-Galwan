@@ -3,65 +3,6 @@
 
 /* ---------- Início ---------- */
 
-/* Herói compacto: saudação, uma frase e atalhos para a biblioteca filtrada. O trabalho (continuar
-   uma execução, os processos da pessoa) começa logo abaixo. */
-.heroi {
-  position: relative;
-  overflow: hidden;
-  padding: var(--e-5) var(--e-6);
-  margin-bottom: var(--e-6);
-  border-radius: var(--raio-painel);
-  background: var(--azul);
-  color: var(--branco);
-}
-
-.heroi svg.grafismo {
-  position: absolute;
-  right: 0;
-  top: 0;
-  height: 100%;
-  width: 55%;
-}
-
-.heroi > *:not(svg) {
-  position: relative;
-}
-
-.heroi h1 {
-  font-size: var(--fs-titulo);
-  font-weight: 300;
-}
-
-.heroi p {
-  margin-top: var(--e-1);
-  max-width: 75ch;
-  font-size: var(--fs-leitura);
-  font-weight: 300;
-  color: rgba(255, 255, 255, 0.84);
-}
-
-.heroi-atalhos {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--e-1) var(--e-5);
-  margin: var(--e-3) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.heroi-atalhos a {
-  display: inline-block;
-  padding-block: 2px;
-  color: var(--branco);
-  text-decoration: underline;
-  text-decoration-color: rgba(255, 255, 255, 0.45);
-  text-underline-offset: 4px;
-}
-
-.heroi-atalhos a:hover {
-  text-decoration-color: currentColor;
-}
-
 /* Execuções em andamento neste navegador. */
 .continuar {
   margin-bottom: var(--e-6);
@@ -131,65 +72,6 @@
   gap: var(--e-1);
   font-weight: 600;
   color: var(--azul);
-}
-
-/* Setores em lista compacta, depois do trabalho. */
-.inicio-setores {
-  margin-top: var(--e-6);
-}
-
-.grade-setores {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
-  gap: var(--e-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.setor-linha {
-  display: flex;
-  align-items: center;
-  gap: var(--e-3);
-  min-height: 44px;
-  padding: 0 var(--e-4);
-  background: var(--branco);
-  border: 1px solid var(--linha-suave);
-  border-radius: var(--raio-item);
-  box-shadow: var(--elevacao-1);
-  transition: border-color var(--transicao), box-shadow var(--transicao);
-}
-
-.setor-linha:hover {
-  border-color: color-mix(in srgb, var(--c) 45%, white);
-  box-shadow: var(--elevacao-2);
-}
-
-.setor-linha:hover .setor-linha-nome {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.setor-linha-cor {
-  flex: none;
-  width: 14px;
-  height: 10px;
-  background: var(--c);
-}
-
-.setor-linha-nome {
-  flex: 1;
-  min-width: 0;
-  font-weight: 600;
-}
-
-.setor-linha-conta {
-  color: var(--ink-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.setores-vazios {
-  margin-top: var(--e-3);
 }
 
 /* ---------- Cartões de setor (Administração) ---------- */
@@ -930,14 +812,16 @@ button.faixa-rotulo:hover .faixa-nome {
   transition: color var(--transicao), background var(--transicao), box-shadow var(--transicao);
 }
 
-.visao:hover:not([aria-pressed="true"]) {
+.visao:hover:not([aria-pressed="true"], [aria-current="page"]) {
   color: var(--ink);
   background: rgb(255 255 255 / 0.55);
 }
 
 /* O escolhido é um segmento branco elevado; a barra de 3px fica só na aba, que é outra coisa.
-   O contorno em --ink-soft (5:1 no trilho) é o que garante 3:1 ao estado: fundo e sombra não chegam lá. */
-.visao[aria-pressed="true"] {
+   O contorno em --ink-soft (5:1 no trilho) é o que garante 3:1 ao estado: fundo e sombra não chegam lá.
+   Como link (Mapa e Lista do Início), o escolhido é o aria-current. */
+.visao[aria-pressed="true"],
+.visao[aria-current="page"] {
   background: var(--branco);
   color: var(--ink);
   box-shadow: 0 0 0 1px var(--ink-soft), var(--elevacao-2);
@@ -3597,10 +3481,6 @@ textarea.galho-nome {
   margin-bottom: 16px;
 }
 
-.inicio-setores .cabecalho-pagina {
-  margin-bottom: 12px;
-}
-
 /* ---------- Importar processo ---------- */
 
 .importar {
@@ -4015,7 +3895,6 @@ form.form-senha {
 
 /* Lasca, a mesma regra de globals.css (.chip-setor::before e companhia) para as peças desta folha. */
 .filtro .ponto,
-.setor-linha-cor,
 .caminho-sub a::before,
 .raia-nome strong::before,
 .raia-sigla::before,
@@ -4524,10 +4403,6 @@ button.opcao-galho[aria-pressed="true"]:hover {
     padding-left: 16px;
   }
 
-  .heroi {
-    padding: 20px;
-  }
-
   .proc-cabeca {
     padding: 20px 18px;
   }
@@ -4569,11 +4444,6 @@ button.opcao-galho[aria-pressed="true"]:hover {
 }
 
 @media (max-width: 600px) {
-  /* O herói é o cartão de abertura do Início, e no celular ocupa a largura: raio de cartão. */
-  .heroi {
-    border-radius: var(--raio-cartao);
-  }
-
   /* No celular, "Próxima" ocupa o que sobra ao lado do "Anterior", na linha do polegar. A ordem
      na tela é a do HTML, para o Tab seguir o que se vê. */
   .det-pe .det-proxima {
@@ -5018,16 +4888,6 @@ button.opcao-galho[aria-pressed="true"]:hover {
     min-height: 44px;
   }
 
-  /* 11px: com a linha de 23px, o link chega a 45px de alvo (com 10px, ficava em 43). O padding já
-     separa as linhas; o vão de 4px por cima delas soltava o grupo. */
-  .heroi-atalhos {
-    row-gap: 0;
-  }
-
-  .heroi-atalhos a {
-    padding-block: 11px;
-  }
-
   .bloco-acoes {
     gap: var(--e-2);
   }
@@ -5385,4 +5245,378 @@ button.opcao-galho[aria-pressed="true"]:hover {
 
 .form-aplicacao-confirmar {
   font-size: var(--fs-controle);
+}
+
+/* ---------- Mapa da Galwan (Início) e mini-mapa do setor ---------- */
+
+.mapa-secao {
+  margin-bottom: var(--e-7);
+}
+
+.mapa-cabeca {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--e-4);
+  margin-bottom: var(--e-5);
+}
+
+.mapa-corpo[data-visao="mapa"] .mapa-visao-lista,
+.mapa-corpo[data-visao="lista"] .mapa-visao-mapa {
+  display: none;
+}
+
+/* O quadro escala com a largura (o aspect-ratio vem do desenho); caixas e códigos ficam centrados
+   no ponto calculado. */
+.mapa {
+  position: relative;
+  width: 100%;
+}
+
+.mapa-linhas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.mapa-raio {
+  stroke: var(--linha);
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+}
+
+.mapa-ligacao {
+  fill: none;
+  stroke: var(--azul);
+  stroke-width: 1.75;
+  vector-effect: non-scaling-stroke;
+}
+
+.mapa-centro,
+.mapa-no,
+.mapa-codigos {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+.mapa-centro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 230px;
+  padding: 16px 20px;
+  border-radius: var(--raio-painel);
+  background: var(--azul);
+  color: var(--branco);
+  text-align: center;
+  box-shadow: var(--elevacao-2);
+}
+
+.mapa-centro strong {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.mapa-centro span {
+  font-size: var(--fs-meta);
+  color: rgb(255 255 255 / 0.84);
+}
+
+/* No mini-mapa, o centro é o próprio setor, na cor dele. */
+.mapa-centro[data-setor] {
+  background: color-mix(in srgb, var(--c) 12%, white);
+  border: 1px solid color-mix(in srgb, var(--c) 40%, white);
+  color: var(--ink);
+}
+
+.mapa-centro[data-setor] span {
+  color: var(--ink-muted);
+}
+
+.mapa-no {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 200px;
+  padding: 11px 12px 11px 32px;
+  background: var(--branco);
+  border: 1px solid var(--linha-suave);
+  border-radius: var(--raio-cartao);
+  box-shadow: var(--elevacao-1);
+  color: var(--ink);
+  transition: border-color var(--transicao), box-shadow var(--transicao);
+}
+
+/* A lasca do setor, à esquerda do nome. */
+.mapa-no::before {
+  content: "";
+  position: absolute;
+  left: 14px;
+  top: 17px;
+  width: 12px;
+  height: 8px;
+  background: var(--c);
+  border-radius: 1px;
+  transform: skewX(var(--inclinacao));
+}
+
+.mapa-no:hover {
+  border-color: color-mix(in srgb, var(--c) 45%, white);
+  box-shadow: var(--elevacao-2);
+}
+
+.mapa-no:hover .mapa-no-nome {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.mapa-no[data-meu] {
+  border: 2px solid var(--azul);
+}
+
+.mapa-meu {
+  position: absolute;
+  top: -11px;
+  right: 12px;
+  padding: 0 8px;
+  line-height: 20px;
+  border-radius: var(--raio-pilula);
+  background: var(--azul);
+  color: var(--branco);
+  font-size: var(--fs-mini);
+  font-weight: 600;
+}
+
+.mapa-no-nome {
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.mapa-no-resumo {
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+}
+
+.mapa-codigos {
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.mapa-codigo {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid var(--azul);
+  border-radius: var(--raio-pilula);
+  background: var(--branco);
+  box-shadow: var(--elevacao-1);
+  font-size: var(--fs-mini);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--azul);
+  white-space: nowrap;
+}
+
+a.mapa-codigo:hover {
+  background: var(--azul);
+  color: var(--branco);
+}
+
+.mapa-codigo-mais {
+  border-style: dashed;
+}
+
+.mapa-legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-2) var(--e-5);
+  margin-top: var(--e-4);
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+}
+
+.mapa-legenda > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-2);
+}
+
+.mapa-legenda-linha {
+  display: inline-block;
+  width: 28px;
+  height: 2px;
+  background: var(--azul);
+}
+
+.mapa-setor {
+  margin-bottom: var(--e-6);
+  padding: var(--e-5) var(--e-5) var(--e-4);
+  background: var(--branco);
+  border: 1px solid var(--linha-suave);
+  border-radius: var(--raio-painel);
+  box-shadow: var(--elevacao-superficie);
+}
+
+.mapa-setor .mapa {
+  margin-top: var(--e-4);
+}
+
+/* Lista: um setor por sanfona (<details>). */
+.lista-mapa {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista-mapa-setor {
+  background: var(--branco);
+  border: 1px solid var(--linha-suave);
+  border-radius: var(--raio-cartao);
+  box-shadow: var(--elevacao-superficie);
+}
+
+.lista-mapa-setor[open] {
+  border-color: color-mix(in srgb, var(--c) 45%, white);
+}
+
+.lista-mapa-setor > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--e-3);
+  min-height: 56px;
+  padding: 10px 16px;
+  border-radius: var(--raio-cartao);
+  cursor: pointer;
+  list-style: none;
+}
+
+.lista-mapa-setor > summary::-webkit-details-marker {
+  display: none;
+}
+
+.lista-mapa-lasca {
+  flex: none;
+  width: 14px;
+  height: 10px;
+  background: var(--c);
+  border-radius: 1px;
+  transform: skewX(var(--inclinacao));
+}
+
+.lista-mapa-titulo {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.lista-mapa-titulo strong {
+  font-weight: 600;
+}
+
+.lista-mapa-titulo .suave {
+  font-size: var(--fs-meta);
+}
+
+.lista-mapa-seta {
+  flex: none;
+  color: var(--ink-muted);
+  transition: transform var(--transicao);
+}
+
+.lista-mapa-setor[open] .lista-mapa-seta {
+  transform: rotate(180deg);
+}
+
+.lista-mapa-corpo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-3);
+  padding: 0 16px 16px;
+}
+
+.lista-mapa-corpo ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista-mapa-item {
+  display: flex;
+  align-items: center;
+  gap: var(--e-3);
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--linha-suave);
+  border-radius: var(--raio-item);
+  background: var(--fundo-sutil);
+  color: var(--ink);
+  transition: border-color var(--transicao), background var(--transicao);
+}
+
+.lista-mapa-item:hover {
+  border-color: color-mix(in srgb, var(--c) 45%, white);
+  background: var(--branco);
+}
+
+.lista-mapa-item .codigo {
+  flex: none;
+}
+
+.lista-mapa-item-texto {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lista-mapa-item-texto strong {
+  font-size: var(--fs-controle);
+  font-weight: 600;
+}
+
+.lista-mapa-item-texto .suave {
+  font-size: var(--fs-meta);
+}
+
+.lista-mapa-icone {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--raio-controle);
+  background: color-mix(in srgb, var(--c) 12%, white);
+}
+
+.lista-mapa-abrir {
+  align-self: flex-start;
+}
+
+/* Abaixo de 900px as caixas do mapa se atropelam: a lista toma o lugar, e o mini-mapa do setor sai
+   (a página do setor já lista os processos e as aplicações). */
+@media (max-width: 899px) {
+  .mapa-alternar,
+  .mapa-setor,
+  .mapa-corpo[data-visao] .mapa-visao-mapa {
+    display: none;
+  }
+
+  .mapa-corpo[data-visao] .mapa-visao-lista {
+    display: block;
+  }
 }

@@ -193,9 +193,8 @@ p {
   outline-offset: 2px;
 }
 
-/* Sobre o azul da lateral, do herói, dos topos e do print ampliado, o contorno de foco é branco. */
+/* Sobre o azul da lateral, dos topos e do print ampliado, o contorno de foco é branco. */
 .lateral,
-.heroi,
 .exec-topo,
 .print-ampliado,
 .login-marca {
@@ -266,7 +265,6 @@ h3.rotulo {
    dentro de um título de peso 300 sai só "bolder", que dá 400. */
 .titulo-pagina b,
 .proc-cabeca h1 b,
-.heroi h1 b,
 .destaque {
   font-weight: 700;
 }
@@ -2550,7 +2548,6 @@ a.chip-setor:hover {
   .chip-setor::before,
   .pontos-setores i,
   .filtro .ponto,
-  .setor-linha-cor,
   .caminho-sub a::before,
   .raia-nome strong::before,
   .raia-sigla::before,
