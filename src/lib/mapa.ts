@@ -98,13 +98,38 @@ export function ordenarNoAnel(ids: string[], ligacoes: Ligacao[]): string[] {
 }
 
 type Ponto = { x: number; y: number };
+// Pelo centro, com meia largura e meia altura.
+type Retangulo = Ponto & { mx: number; my: number };
 
-// Até 3 códigos e um "+N", cada um com 24px de altura e 4px entre eles (o CSS de .mapa-codigo).
-export const MAXIMO_CODIGOS = 3;
+const areaEmComum = (a: Retangulo, b: Retangulo) =>
+  Math.max(0, Math.min(a.x + a.mx, b.x + b.mx) - Math.max(a.x - a.mx, b.x - b.mx)) *
+  Math.max(0, Math.min(a.y + a.my, b.y + b.my) - Math.max(a.y - a.my, b.y - b.my));
+const dentroDe = (p: Ponto, r: Retangulo) => Math.abs(p.x - r.x) < r.mx && Math.abs(p.y - r.y) < r.my;
+
+// O mapa só aparece com pelo menos 900px de quadro (o CSS troca pela lista abaixo disso), e o
+// quadro tem 1000 unidades: no pior caso, 0,9px por unidade. Caixas e códigos têm tamanho fixo em
+// px, então as contas de sobreposição usam esse pior caso.
+const PX_POR_UNIDADE = 0.9;
+
+// A pilha tem no máximo 3 itens, cada um com 24px de altura e 4px entre eles (o CSS de
+// .mapa-codigo): até 3 processos, todos os códigos; com mais, 2 códigos e um "+N". O corredor entre
+// o centro e as caixas das laterais só comporta uma pilha estreita.
+const MAXIMO_NA_PILHA = 3;
+export const codigosVisiveis = (processos: number) => (processos <= MAXIMO_NA_PILHA ? processos : MAXIMO_NA_PILHA - 1);
 export function metadeDosCodigos(processos: number): Ponto {
-  const pilha = Math.min(processos, MAXIMO_CODIGOS) + (processos > MAXIMO_CODIGOS ? 1 : 0);
-  return { x: 46, y: (Math.max(pilha, 1) * 28) / 2 };
+  const pilha = Math.min(Math.max(processos, 1), MAXIMO_NA_PILHA);
+  return { x: 46 / PX_POR_UNIDADE, y: (pilha * 28) / 2 / PX_POR_UNIDADE };
 }
+
+// Onde, ao longo da linha, a pilha de códigos pode ficar: do meio para as pontas, de 4 em 4%. Na
+// reta que sai do centro, o meio fica um pouco para fora, longe da caixa do centro.
+const doMeioParaAsPontas = (meio: number, ate: number) =>
+  Array.from({ length: Math.round(ate / 0.04) * 2 + 1 }, (_, i) => meio + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.04);
+const POSICOES_NA_CURVA = doMeioParaAsPontas(0.5, 0.32);
+const POSICOES_NA_RETA = doMeioParaAsPontas(0.55, 0.24);
+// Quanto a curva entre dois setores do anel se afasta da reta em direção ao centro.
+const PROFUNDIDADES = [0.12, 0.2, 0.28, 0.36, 0.44, 0.52, 0.6, 0.7, 0.8];
+const FOLGA_DOS_CODIGOS = 4;
 
 export type Desenho = {
   largura: number;
@@ -187,45 +212,100 @@ export function desenharMapa(
   const onde = new Map(nos.map((p) => [p.id, p]));
   const lugar = (id: string) => (id === centroId ? centro : onde.get(id)!);
   const comCentro = new Set(ligacoes.flatMap((l) => (l.a === centroId ? [l.b] : l.b === centroId ? [l.a] : [])));
-  const dentroDoCentro = (p: Ponto) => Math.abs(p.x - centro.x) < caixaCentro.x && Math.abs(p.y - centro.y) < caixaCentro.y;
-  // Os códigos de uma ligação, empilhados, contra a caixa de cada setor (meia caixa sem a folga).
-  const emCimaDeCaixa = (p: Ponto, metade: Ponto) =>
-    nos.some((q) => Math.abs(p.x - q.x) < caixaNo.x * 0.47 + metade.x && Math.abs(p.y - q.y) < caixaNo.y * 0.4 + metade.y);
+  const caixaDoCentro: Retangulo = { ...centro, mx: caixaCentro.x, my: caixaCentro.y };
+  const caixas = nos.map((p) => ({ ...p, mx: caixaNo.x / 2, my: caixaNo.y / 2 }));
 
-  const desenhadas = ligacoes
+  type Tracado = { caminho: string; ponto: (t: number) => Ponto; porBaixo: number; posicoes: number[] };
+  const candidatas = ligacoes
     .filter((l) => (l.a === centroId || onde.has(l.a)) && (l.b === centroId || onde.has(l.b)))
-    .map((l) => {
+    .map((l): { l: Ligacao; tracados: Tracado[] } => {
       const p0 = lugar(l.a);
       const p2 = lugar(l.b);
       if (l.a === centroId || l.b === centroId) {
-        // Do centro ao setor: reta, com os códigos entre a borda do centro e o setor.
+        // Do centro ao setor: reta.
         const fora = l.a === centroId ? p2 : p0;
-        const rotulo = { x: centro.x + (fora.x - centro.x) * 0.55, y: centro.y + (fora.y - centro.y) * 0.55 };
-        return { ...l, caminho: `M ${centro.x} ${centro.y} L ${fora.x} ${fora.y}`, rotulo };
+        const ponto = (t: number) => ({ x: centro.x + (fora.x - centro.x) * t, y: centro.y + (fora.y - centro.y) * t });
+        return { l, tracados: [{ caminho: `M ${centro.x} ${centro.y} L ${fora.x} ${fora.y}`, ponto, porBaixo: 0, posicoes: POSICOES_NA_RETA }] };
       }
-      // Entre dois setores do anel: primeiro o lugar dos códigos, empurrado do meio da reta para o
-      // centro até sair de cima das caixas; depois a curva, que passa por ele. Se ele cair em cima
-      // do centro (setores opostos), a curva desvia para o lado.
+      // Entre dois setores do anel: curvas que saem da reta em direção ao centro, da mais suave à
+      // mais funda. Com setores opostos, o meio da reta cai no centro, e a curva desvia para um lado.
       const meio = { x: (p0.x + p2.x) / 2, y: (p0.y + p2.y) / 2 };
-      const metade = metadeDosCodigos(l.processos.length);
       const rumo = (f: number) => ({ x: meio.x + (centro.x - meio.x) * f, y: meio.y + (centro.y - meio.y) * f });
-      let rotulo = rumo(0.28);
-      for (const f of [0.36, 0.44, 0.52, 0.6]) {
-        if (!emCimaDeCaixa(rotulo, metade)) break;
-        rotulo = rumo(f);
+      const comprimento = Math.hypot(p2.x - p0.x, p2.y - p0.y) || 1;
+      const normal = { x: -(p2.y - p0.y) / comprimento, y: (p2.x - p0.x) / comprimento };
+      const desvio = Math.max(caixaCentro.x, caixaCentro.y) * 1.1;
+      const lado = (s: number) => ({ x: meio.x + normal.x * desvio * s, y: meio.y + normal.y * desvio * s });
+      const meios: Ponto[] = [];
+      for (const f of PROFUNDIDADES) {
+        if (!dentroDe(rumo(f), caixaDoCentro)) meios.push(rumo(f));
+        else {
+          if (!meios.length) meios.push(lado(1), lado(-1));
+          break;
+        }
       }
-      if (dentroDoCentro(rotulo)) {
-        const dx = p2.x - p0.x;
-        const dy = p2.y - p0.y;
-        const comprimento = Math.hypot(dx, dy) || 1;
-        const normal = { x: -dy / comprimento, y: dx / comprimento };
-        const desvio = Math.max(caixaCentro.x, caixaCentro.y) * 1.1;
-        rotulo = { x: meio.x + normal.x * desvio, y: meio.y + normal.y * desvio };
-      }
-      // Na curva quadrática, o ponto do meio é (início + fim) / 4 + controle / 2.
-      const controle = { x: 2 * rotulo.x - meio.x, y: 2 * rotulo.y - meio.y };
-      return { ...l, caminho: `M ${p0.x} ${p0.y} Q ${controle.x} ${controle.y} ${p2.x} ${p2.y}`, rotulo };
+      const obstaculos = [...caixas.filter((q) => q.id !== l.a && q.id !== l.b), caixaDoCentro];
+      const tracados = meios.map((m) => {
+        // Na curva quadrática, o ponto do meio é (início + fim) / 4 + controle / 2.
+        const c = { x: 2 * m.x - meio.x, y: 2 * m.y - meio.y };
+        const ponto = (t: number) => ({
+          x: (1 - t) ** 2 * p0.x + 2 * (1 - t) * t * c.x + t ** 2 * p2.x,
+          y: (1 - t) ** 2 * p0.y + 2 * (1 - t) * t * c.y + t ** 2 * p2.y,
+        });
+        let porBaixo = 0;
+        for (let t = 0.06; t < 0.95; t += 0.04) if (obstaculos.some((r) => dentroDe(ponto(t), r))) porBaixo++;
+        return { caminho: `M ${p0.x} ${p0.y} Q ${c.x} ${c.y} ${p2.x} ${p2.y}`, ponto, porBaixo, posicoes: POSICOES_NA_CURVA };
+      });
+      return { l, tracados };
     });
+
+  // Curva e lugar dos códigos se escolhem juntos, uma ligação por vez. A pilha não pode encostar nas
+  // caixas, nas pilhas já postas nem sair do quadro; entre os lugares livres, vale a curva que menos
+  // passa por baixo de outras caixas e, empatando, a mais suave e o lugar mais perto do meio. Sem
+  // nenhum lugar livre, fica onde cobre menos.
+  const quadro: Retangulo = { x: largura / 2, y: altura / 2, mx: largura / 2, my: altura / 2 };
+  type Escolha = { tracado: Tracado; rotulo: Ponto; coberto: number };
+  const posicionar = (ordem: typeof candidatas) => {
+    const ocupados: Retangulo[] = [...caixas, caixaDoCentro];
+    const escolhas = new Map<Ligacao, Escolha>();
+    let coberto = 0;
+    for (const { l, tracados } of ordem) {
+      const metade = metadeDosCodigos(l.processos.length);
+      const folga = { mx: metade.x + FOLGA_DOS_CODIGOS, my: metade.y + FOLGA_DOS_CODIGOS };
+      let melhor: Escolha | null = null;
+      for (const tracado of tracados) {
+        for (const t of tracado.posicoes) {
+          const rotulo = tracado.ponto(t);
+          const foraDoQuadro = 4 * metade.x * metade.y - areaEmComum({ ...rotulo, mx: metade.x, my: metade.y }, quadro);
+          const area = ocupados.reduce((soma, r) => soma + areaEmComum({ ...rotulo, ...folga }, r), foraDoQuadro);
+          if (!melhor || area < melhor.coberto || (area === melhor.coberto && tracado.porBaixo < melhor.tracado.porBaixo)) {
+            melhor = { tracado, rotulo, coberto: area };
+          }
+        }
+      }
+      escolhas.set(l, melhor!);
+      ocupados.push({ ...melhor!.rotulo, mx: metade.x, my: metade.y });
+      coberto += melhor!.coberto;
+    }
+    return { escolhas, coberto };
+  };
+  // Quem escolhe primeiro pode tomar o único lugar que servia a outra pilha. Tenta algumas ordens
+  // (pilhas maiores primeiro; setores mais próximos, que têm menos espaço, primeiro; e o contrário)
+  // e fica com a que deixa menos coisa encostada.
+  const distancia = (l: Ligacao) => Math.hypot(lugar(l.a).x - lugar(l.b).x, lugar(l.a).y - lugar(l.b).y);
+  const pilha = (l: Ligacao) => metadeDosCodigos(l.processos.length).y;
+  const ordens = [
+    [...candidatas].sort((a, b) => pilha(b.l) - pilha(a.l) || distancia(a.l) - distancia(b.l)),
+    [...candidatas].sort((a, b) => distancia(a.l) - distancia(b.l)),
+    [...candidatas].sort((a, b) => pilha(b.l) - pilha(a.l) || distancia(b.l) - distancia(a.l)),
+    [...candidatas].sort((a, b) => distancia(b.l) - distancia(a.l)),
+  ];
+  let resultado = posicionar(ordens[0]);
+  for (const ordem of ordens.slice(1)) {
+    if (resultado.coberto === 0) break;
+    const outro = posicionar(ordem);
+    if (outro.coberto < resultado.coberto) resultado = outro;
+  }
+  const { escolhas } = resultado;
 
   return {
     largura,
@@ -233,6 +313,9 @@ export function desenharMapa(
     centro,
     nos,
     raios: nos.filter((p) => !comCentro.has(p.id)).map((p) => ({ id: p.id, de: centro, para: p })),
-    ligacoes: desenhadas,
+    ligacoes: candidatas.map(({ l }) => {
+      const { tracado, rotulo } = escolhas.get(l)!;
+      return { ...l, caminho: tracado.caminho, rotulo };
+    }),
   };
 }

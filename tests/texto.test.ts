@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { avisoRestrito, contagemEtapas, contarTarefas, fraseDoEvento, juntarComE, partesRealce, trechoEmVolta } from "@/lib/texto";
+import {
+  ajusteDoEvento,
+  avisoRestrito,
+  contagemEtapas,
+  contarTarefas,
+  fraseDoEvento,
+  juntarComE,
+  partesRealce,
+  trechoEmVolta,
+} from "@/lib/texto";
 
 describe("textos do percurso", () => {
   it("junta nomes com vírgula e 'e'", () => {
@@ -46,6 +55,16 @@ describe("textos do percurso", () => {
       nota: "Antes, com Ana.",
     });
     expect(fraseDoEvento("OUTRO", "fez algo")).toMatchObject({ verbo: "fez algo", tituloNaFrase: false });
+  });
+
+  it("lê o título e o resumo mudados sem nova versão, com o valor de antes", () => {
+    const renomeou = "renomeou o processo, que se chamava “Contrato “padrão” de obra”";
+    expect(ajusteDoEvento("RENOMEOU", renomeou)).toEqual({ campo: "titulo", antes: "Contrato “padrão” de obra" });
+    expect(fraseDoEvento("RENOMEOU", renomeou)).toMatchObject({ verbo: "renomeou", nota: "Antes se chamava “Contrato “padrão” de obra”." });
+    expect(ajusteDoEvento("RESUMO", "alterou o resumo, que era “Linha 1\nLinha 2”")).toEqual({ campo: "resumo", antes: "Linha 1\nLinha 2" });
+    expect(ajusteDoEvento("RESUMO", "alterou o resumo, que estava vazio")).toEqual({ campo: "resumo", antes: "" });
+    expect(fraseDoEvento("RESUMO", "alterou o resumo, que estava vazio")).toMatchObject({ verbo: "alterou o resumo de", tituloNaFrase: true });
+    expect(ajusteDoEvento("ACESSO", renomeou)).toBeNull();
   });
 
   it("escreve o processo oculto e os pedidos de acesso como frases", () => {

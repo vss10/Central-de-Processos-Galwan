@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { estiloSetor } from "@/lib/cores";
-import { MAXIMO_CODIGOS, type Desenho } from "@/lib/mapa";
+import { codigosVisiveis, type Desenho } from "@/lib/mapa";
 import type { SetorMini } from "@/lib/tipos";
 
 export type NoDoMapa = { setor: SetorMini; resumo: string; meu?: boolean };
@@ -60,7 +60,7 @@ export function MapaRadial({
 
       {desenho.ligacoes.map((l) => (
         <div key={`${l.a}|${l.b}`} className="mapa-codigos" style={em(l.rotulo)}>
-          {l.processos.slice(0, MAXIMO_CODIGOS).map((p) => (
+          {l.processos.slice(0, codigosVisiveis(l.processos.length)).map((p) => (
             <Link
               key={p.id}
               href={`/processos/${p.id}`}
@@ -71,13 +71,13 @@ export function MapaRadial({
               {p.codigo}
             </Link>
           ))}
-          {l.processos.length > MAXIMO_CODIGOS && (
+          {l.processos.length > codigosVisiveis(l.processos.length) && (
             <Link
               href="/processos?filtro=multi"
               className="mapa-codigo mapa-codigo-mais"
-              aria-label={`Mais ${l.processos.length - MAXIMO_CODIGOS} processos entre ${nome(l.a)} e ${nome(l.b)}`}
+              aria-label={`Mais ${l.processos.length - codigosVisiveis(l.processos.length)} processos entre ${nome(l.a)} e ${nome(l.b)}`}
             >
-              +{l.processos.length - MAXIMO_CODIGOS}
+              +{l.processos.length - codigosVisiveis(l.processos.length)}
             </Link>
           )}
         </div>

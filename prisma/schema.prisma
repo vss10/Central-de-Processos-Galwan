@@ -208,7 +208,8 @@ model Upload {
 
 model Evento {
   id         String   @id @default(cuid())
-  // Processos: CRIOU | NOVA_VERSAO | ACESSO | PEDIU_ACESSO | RESPONSAVEL | ARQUIVOU | REATIVOU
+  // Processos: CRIOU | NOVA_VERSAO | ACESSO | PEDIU_ACESSO | RESPONSAVEL | ARQUIVOU | REATIVOU |
+  //   RENOMEOU | RESUMO (título ou resumo mudado sem nova versão)
   // Administração (sem processo): PESSOA_CRIADA | PESSOA_ALTERADA | PESSOA_DESATIVADA |
   //   PESSOA_REATIVADA | SENHA_REDEFINIDA | SETOR_CRIADO | SETOR_ALTERADO
   // Aplicações (sem processo): APLICACAO_CRIADA | APLICACAO_ALTERADA | APLICACAO_REMOVIDA |

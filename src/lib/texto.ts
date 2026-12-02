@@ -124,7 +124,20 @@ export function fraseDoEvento(tipo: string, descricao: string, notaInteira = fal
   if (tipo === "RESPONSAVEL" && responsavel) {
     return frase("passou a responsabilidade de", ` para ${responsavel[2]}`, responsavel[1] ? `Antes, com ${responsavel[1]}.` : "");
   }
+  const ajuste = ajusteDoEvento(tipo, descricao);
+  if (ajuste?.campo === "titulo") return frase("renomeou", "", `Antes se chamava “${ajuste.antes}”.`);
+  if (ajuste?.campo === "resumo") return frase("alterou o resumo de");
   return { verbo: descricao, complemento: "", nota: "", tituloNaFrase: false };
+}
+
+// Título ou resumo mudado sem nova versão (editarTituloResumo), com o valor de antes. `antes` vazio:
+// o resumo não existia.
+export function ajusteDoEvento(tipo: string, descricao: string): { campo: "titulo" | "resumo"; antes: string } | null {
+  const titulo = /^renomeou o processo, que se chamava “([\s\S]*)”$/.exec(descricao);
+  if (tipo === "RENOMEOU" && titulo) return { campo: "titulo", antes: titulo[1] };
+  const resumo = /^alterou o resumo, que (?:era “([\s\S]*)”|estava vazio)$/.exec(descricao);
+  if (tipo === "RESUMO" && resumo) return { campo: "resumo", antes: resumo[1] ?? "" };
+  return null;
 }
 
 export function listaFerramentas(texto: string) {

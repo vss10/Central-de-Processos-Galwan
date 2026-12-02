@@ -458,6 +458,40 @@ export async function transferirResponsavel(processoId: string, novoId: string):
   return { ok: true };
 }
 
+const esquemaTituloResumo = z.object({
+  titulo: z.string().trim().min(3, "Dê um título ao processo (mínimo 3 caracteres).").max(140, "O título passa de 140 caracteres."),
+  resumo: z.string().trim().max(600, "O resumo passa de 600 caracteres."),
+});
+
+// Título e resumo mudam sem registrar versão: valem para o processo e para a versão vigente, e as
+// versões antigas ficam como eram. Cada campo que muda vira um evento com o valor anterior, que o
+// histórico mostra (ajusteDoEvento, em texto.ts).
+export async function editarTituloResumo(processoId: string, bruto: { titulo: string; resumo: string }): Promise<Resultado> {
+  const u = await exigirUsuario();
+  const lido = esquemaTituloResumo.safeParse(bruto);
+  if (!lido.success) return { ok: false, erro: lido.error.issues[0]?.message ?? "Dados inválidos." };
+  const { titulo, resumo } = lido.data;
+  const p = await db.processo.findUnique({ where: { id: processoId }, include: { compartilhamentos: { select: { setorId: true } } } });
+  if (!p) return { ok: false, erro: "Processo não encontrado." };
+  if (!podeEditar(u, p)) return { ok: false, erro: "Você não pode editar este processo." };
+  if (p.arquivado) return { ok: false, erro: "Reative o processo para editar o título e o resumo." };
+
+  const eventos = [
+    titulo !== p.titulo && { tipo: "RENOMEOU", descricao: `renomeou o processo, que se chamava “${p.titulo}”` },
+    resumo !== p.resumo && { tipo: "RESUMO", descricao: p.resumo ? `alterou o resumo, que era “${p.resumo}”` : "alterou o resumo, que estava vazio" },
+  ].filter((e) => e !== false);
+  if (!eventos.length) return { ok: true };
+
+  await db.$transaction(async (tx) => {
+    // Relido aqui dentro: se alguém registrou uma versão nesse meio-tempo, a mudança vai para ela.
+    const { versaoAtual } = await tx.processo.update({ where: { id: p.id }, data: { titulo, resumo } });
+    await tx.versao.updateMany({ where: { processoId: p.id, numero: versaoAtual }, data: { titulo, resumo } });
+    for (const e of eventos) await tx.evento.create({ data: { ...e, processoId: p.id, usuarioId: u.id } });
+  });
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
 export async function arquivarProcesso(processoId: string, arquivar: boolean): Promise<Resultado> {
   const u = await exigirUsuario();
   const p = await db.processo.findUnique({ where: { id: processoId }, include: { compartilhamentos: { select: { setorId: true } } } });

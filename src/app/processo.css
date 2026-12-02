@@ -332,6 +332,25 @@ button.setor-cartao {
   gap: 8px;
 }
 
+/* Título com o lápis de editar ao lado, centrado na primeira linha do título (30px, com a altura de
+   linha herdada). O h1 deixa de ser o primeiro filho do cabeçalho, então a margem vem para cá. */
+.proc-titulo-linha {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--e-2);
+  margin-top: 8px;
+}
+
+.proc-titulo-linha h1 {
+  min-width: 0;
+  margin-top: 0;
+}
+
+.proc-editar-titulo {
+  flex: none;
+  margin-top: 4px;
+}
+
 .proc-resumo {
   margin-top: var(--e-2);
   max-width: 820px;
@@ -3367,6 +3386,16 @@ textarea.galho-nome {
   white-space: pre-wrap;
 }
 
+/* Título ou resumo mudado sem nova versão, embaixo do "o que mudou" da versão. */
+.lt-ajustes {
+  display: grid;
+  gap: 4px;
+  margin: var(--e-2) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-meta);
+}
+
 /* ---------- Comparação ---------- */
 
 .cmp-colunas {
@@ -5360,6 +5389,11 @@ button.opcao-galho[aria-pressed="true"]:hover {
 
 .mapa-secao {
   margin-bottom: var(--e-7);
+  container: mapa-secao / inline-size;
+}
+
+.mapa-setor-envoltorio {
+  container: mapa-setor / inline-size;
 }
 
 .mapa-cabeca {
@@ -5716,16 +5750,25 @@ a.mapa-codigo:hover {
   align-self: flex-start;
 }
 
-/* Abaixo de 900px as caixas do mapa se atropelam: a lista toma o lugar, e o mini-mapa do setor sai
-   (a página do setor já lista os processos e as aplicações). */
-@media (max-width: 899px) {
+/* O desenho conta com pelo menos 900px de quadro (lib/mapa.ts); mais estreito, as caixas se
+   atropelam. A conta é pelo espaço da seção, e não pela janela: com o menu lateral, uma janela de
+   1100px deixa uns 800px para o mapa. A lista toma o lugar, e o mini-mapa do setor sai (a página do
+   setor já lista os processos e as aplicações). O mini-mapa fica dentro de um cartão com 24px de
+   respiro de cada lado; com poucas caixas, aguenta um quadro um pouco menor, e o limite de 920px o
+   mantém numa janela de 1280px. */
+@container mapa-secao (max-width: 899px) {
   .mapa-alternar,
-  .mapa-setor,
   .mapa-corpo[data-visao] .mapa-visao-mapa {
     display: none;
   }
 
   .mapa-corpo[data-visao] .mapa-visao-lista {
     display: block;
+  }
+}
+
+@container mapa-setor (max-width: 919px) {
+  .mapa-setor {
+    display: none;
   }
 }

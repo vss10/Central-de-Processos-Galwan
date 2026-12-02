@@ -114,26 +114,28 @@ export default async function PaginaSetor({ params }: { params: Promise<{ slug: 
       </section>
 
       {vizinhos.length > 0 && (
-        <section className="mapa-setor" aria-labelledby="mapa-do-setor">
-          <h2 id="mapa-do-setor" className="titulo-secao">
-            Setores que dividem processos com {setor.nome}
-          </h2>
-          <p className="apoio">Clique num código para abrir o fluxo, ou num setor para ir até ele.</p>
-          <MapaRadial
-            desenho={desenho}
-            nos={noMapa}
-            rotulo={`Setores que dividem processos com ${setor.nome}`}
-            estiloCentro={estiloSetor(setor.cor)}
-            centro={
-              <>
-                <strong>{setor.nome}</strong>
-                <span>
-                  {plural(ativos.length, "processo", "processos")} · {plural(usadas.length, "aplicação", "aplicações")}
-                </span>
-              </>
-            }
-          />
-        </section>
+        <div className="mapa-setor-envoltorio">
+          <section className="mapa-setor" aria-labelledby="mapa-do-setor">
+            <h2 id="mapa-do-setor" className="titulo-secao">
+              Setores que dividem processos com {setor.nome}
+            </h2>
+            <p className="apoio">Clique num código para abrir o fluxo, ou num setor para ir até ele.</p>
+            <MapaRadial
+              desenho={desenho}
+              nos={noMapa}
+              rotulo={`Setores que dividem processos com ${setor.nome}`}
+              estiloCentro={estiloSetor(setor.cor)}
+              centro={
+                <>
+                  <strong>{setor.nome}</strong>
+                  <span>
+                    {plural(ativos.length, "processo", "processos")} · {plural(usadas.length, "aplicação", "aplicações")}
+                  </span>
+                </>
+              }
+            />
+          </section>
+        </div>
       )}
 
       <Biblioteca processos={doSetor} setores={setores} usuarioId={u.id} setorUsuario={u.setorId} esconderSetores />

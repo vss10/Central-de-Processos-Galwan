@@ -25,7 +25,8 @@ import {
 import { PainelAcesso } from "@/components/processo/PainelAcesso";
 import { EtiquetaAplicacao } from "@/components/processo/EtiquetaAplicacao";
 import { PedirAcesso } from "@/components/processo/PedirAcesso";
-import { avisoJaPedido, avisoRestrito, ferramentasAlemDasAplicacoes } from "@/lib/texto";
+import { EditarTituloResumo } from "@/components/processo/EditarTituloResumo";
+import { ajusteDoEvento, avisoJaPedido, avisoRestrito, ferramentasAlemDasAplicacoes } from "@/lib/texto";
 import type { AnexoView, Visibilidade } from "@/lib/tipos";
 
 type Aba = "fluxo" | "documentacao" | "historico" | "uso" | "acesso";
@@ -96,6 +97,26 @@ export default async function PaginaProcesso({
   const qs = (a: Aba) => `?aba=${a}${vendoAntiga ? `&v=${versao.numero}` : ""}`;
   // Só confirma a versão que acabou de virar a vigente; um endereço antigo não repete o aviso.
   const registrada = Number(sp.registrada) === p.versaoAtual ? p.versaoAtual : undefined;
+  // Título e resumo mudados sem nova versão: cada ajuste aparece na versão que estava vigente.
+  const ajustes =
+    aba === "historico"
+      ? (
+          await db.evento.findMany({
+            where: { processoId: p.id, tipo: { in: ["RENOMEOU", "RESUMO"] } },
+            orderBy: { criadoEm: "asc" },
+            select: { id: true, tipo: true, descricao: true, criadoEm: true, usuario: { select: { nome: true } } },
+          })
+        ).flatMap((e) => {
+          const a = ajusteDoEvento(e.tipo, e.descricao);
+          return a ? [{ id: e.id, ...a, criadoEm: e.criadoEm, quem: e.usuario.nome }] : [];
+        })
+      : [];
+  const inicioDa = new Map(p.versoes.map((v) => [v.numero, v.criadoEm]));
+  const ajustesDaVersao = (numero: number) => {
+    const inicio = inicioDa.get(numero);
+    const fim = inicioDa.get(numero + 1);
+    return ajustes.filter((a) => inicio && a.criadoEm >= inicio && (!fim || a.criadoEm < fim));
+  };
 
   const passos = achatar(etapas);
   const aplicacoes = [...new Map(passos.flatMap((x) => x.no.aplicacoes).map((a) => [a.id, a])).values()];
@@ -143,7 +164,12 @@ export default async function PaginaProcesso({
               {p.exemplo && <span className="selo exemplo">Exemplo</span>}
               {p.arquivado && <span className="selo arquivado">Arquivado</span>}
             </div>
-            <h1>{versao.titulo}</h1>
+            <div className="proc-titulo-linha">
+              <h1>{versao.titulo}</h1>
+              {editavel && !p.arquivado && !vendoAntiga && (
+                <EditarTituloResumo processoId={p.id} titulo={versao.titulo} resumo={versao.resumo} />
+              )}
+            </div>
             {versao.resumo && <p className="proc-resumo">{versao.resumo}</p>}
           </div>
           <div className="proc-lado">
@@ -344,6 +370,24 @@ export default async function PaginaProcesso({
                     </div>
                   </div>
                   <p className="lt-mudanca">{ver.mudancas}</p>
+                  {ajustesDaVersao(ver.numero).length > 0 && (
+                    <ul className="lt-ajustes">
+                      {ajustesDaVersao(ver.numero).map((a) => (
+                        <li key={a.id}>
+                          <b>{a.campo === "titulo" ? "Título alterado" : "Resumo alterado"}</b> sem nova versão, em{" "}
+                          {dataHora(a.criadoEm)}, por {a.quem}.{" "}
+                          {a.antes ? (
+                            <span className="suave">
+                              {a.campo === "titulo" ? "Antes se chamava" : "Antes era"} “{a.antes}”
+                              {/[.!?…]$/.test(a.antes) ? "" : "."}
+                            </span>
+                          ) : (
+                            <span className="suave">Antes não havia resumo.</span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               </li>
             ))}

@@ -151,6 +151,32 @@ describe("desenho", () => {
     }
   });
 
+  it("com as ligações de hoje, nenhuma pilha de códigos encosta em outra nem nas caixas", () => {
+    const ids = ["COM", "JUR", "FIN", "OBR", "SUP", "PRJ", "MKT", "RH", "TI", "ENG", "ADM"];
+    const um = (codigo: string, dono: string) => [{ id: codigo, codigo, titulo: "", dono }];
+    const ligacoes: Ligacao[] = [
+      { a: "OBR", b: "SUP", processos: um("SUP-001", "SUP") },
+      { a: "ENG", b: "SUP", processos: um("SUP-001", "SUP") },
+      { a: "OBR", b: "RH", processos: um("RH-001", "RH") },
+      { a: "COM", b: "MKT", processos: um("COM-001", "COM") },
+      { a: "ADM", b: "COM", processos: um("COM-001", "COM") },
+      { a: "FIN", b: "OBR", processos: um("FIN-001", "FIN") },
+      { a: "ENG", b: "FIN", processos: um("FIN-001", "FIN") },
+    ];
+    const desenho = desenharMapa(ids, ligacoes, opcoes);
+    const pilhas = desenho.ligacoes.map((l) => ({ nome: `${l.a}-${l.b}`, p: l.rotulo, m: metadeDosCodigos(l.processos.length) }));
+    for (const [i, a] of pilhas.entries()) {
+      for (const b of pilhas.slice(i + 1)) {
+        const encosta = Math.abs(a.p.x - b.p.x) < a.m.x + b.m.x && Math.abs(a.p.y - b.p.y) < a.m.y + b.m.y;
+        expect(encosta, `${a.nome} e ${b.nome}`).toBe(false);
+      }
+      for (const q of desenho.nos) {
+        const encosta = Math.abs(a.p.x - q.x) < 225 / 2 + a.m.x && Math.abs(a.p.y - q.y) < 88 / 2 + a.m.y;
+        expect(encosta, `${a.nome} sobre ${q.id}`).toBe(false);
+      }
+    }
+  });
+
   it("com dezesseis setores, o quadro cresce em altura e as caixas continuam sem se tocar", () => {
     const desenho = desenharMapa(Array.from({ length: 16 }, (_, i) => `S${i}`), [], opcoes);
     expect(desenho.altura).toBeGreaterThan(600);

@@ -21,6 +21,8 @@ vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 type Modulos = {
   db: typeof import("@/lib/db").db;
   salvarProcesso: typeof import("@/lib/acoes/processos").salvarProcesso;
+  editarTituloResumo: typeof import("@/lib/acoes/processos").editarTituloResumo;
+  arquivarProcesso: typeof import("@/lib/acoes/processos").arquivarProcesso;
   criarUsuario: typeof import("@/lib/acoes/admin").criarUsuario;
   salvarSetor: typeof import("@/lib/acoes/admin").salvarSetor;
 };
@@ -54,6 +56,8 @@ beforeAll(async () => {
   m = {
     db: (await import("@/lib/db")).db,
     salvarProcesso: (await import("@/lib/acoes/processos")).salvarProcesso,
+    editarTituloResumo: (await import("@/lib/acoes/processos")).editarTituloResumo,
+    arquivarProcesso: (await import("@/lib/acoes/processos")).arquivarProcesso,
     criarUsuario: (await import("@/lib/acoes/admin")).criarUsuario,
     salvarSetor: (await import("@/lib/acoes/admin")).salvarSetor,
   };
@@ -300,5 +304,59 @@ describe("acesso escolhido ao documentar", () => {
     atual = ana;
     const r = await m.salvarProcesso(entrada({ visibilidade: "TODOS" as never }));
     expect(r.ok).toBe(false);
+  });
+});
+
+describe("título e resumo sem nova versão", () => {
+  const criarComDuasVersoes = async () => {
+    atual = ana;
+    const criado = await m.salvarProcesso(entrada({ titulo: "Pagamento a fornecedor", resumo: "" }));
+    if (!criado.ok) throw new Error(criado.erro);
+    const v2 = await m.salvarProcesso(entrada({ processoId: criado.id, versaoBase: 1, titulo: "Pagamento a fornecedor", mudancas: "Ajuste" }));
+    if (!v2.ok) throw new Error(v2.erro);
+    return criado.id;
+  };
+  const versoes = (processoId: string) => m.db.versao.findMany({ where: { processoId }, orderBy: { numero: "asc" } });
+
+  it("muda o processo e a versão vigente, deixa a antiga como era e registra o valor de antes", async () => {
+    const id = await criarComDuasVersoes();
+    expect(await m.editarTituloResumo(id, { titulo: "  Pagamento a fornecedores  ", resumo: "Da nota ao pagamento." })).toEqual({ ok: true });
+    const p = await m.db.processo.findUniqueOrThrow({ where: { id } });
+    expect(p).toMatchObject({ titulo: "Pagamento a fornecedores", resumo: "Da nota ao pagamento.", versaoAtual: 2 });
+    expect((await versoes(id)).map((v) => [v.numero, v.titulo, v.resumo])).toEqual([
+      [1, "Pagamento a fornecedor", ""],
+      [2, "Pagamento a fornecedores", "Da nota ao pagamento."],
+    ]);
+    const eventos = await m.db.evento.findMany({ where: { processoId: id, tipo: { in: ["RENOMEOU", "RESUMO"] } }, orderBy: { tipo: "asc" } });
+    expect(eventos.map((e) => [e.tipo, e.descricao, e.usuarioId])).toEqual([
+      ["RENOMEOU", "renomeou o processo, que se chamava “Pagamento a fornecedor”", ana.id],
+      ["RESUMO", "alterou o resumo, que estava vazio", ana.id],
+    ]);
+  });
+
+  it("sem mudança, não registra nada; mudando só o resumo, registra só o resumo", async () => {
+    const id = await criarComDuasVersoes();
+    expect(await m.editarTituloResumo(id, { titulo: "Pagamento a fornecedor", resumo: "" })).toEqual({ ok: true });
+    expect(await m.db.evento.count({ where: { processoId: id, tipo: { in: ["RENOMEOU", "RESUMO"] } } })).toBe(0);
+    await m.editarTituloResumo(id, { titulo: "Pagamento a fornecedor", resumo: "Primeiro resumo" });
+    await m.editarTituloResumo(id, { titulo: "Pagamento a fornecedor", resumo: "Segundo resumo" });
+    const eventos = await m.db.evento.findMany({ where: { processoId: id, tipo: { in: ["RENOMEOU", "RESUMO"] } }, orderBy: { criadoEm: "asc" } });
+    expect(eventos.map((e) => e.descricao)).toEqual(["alterou o resumo, que estava vazio", "alterou o resumo, que era “Primeiro resumo”"]);
+  });
+
+  it("só quem edita o processo muda, com título válido e processo ativo", async () => {
+    const id = await criarComDuasVersoes();
+    const caio = await m.db.usuario.create({ data: { nome: "Caio", email: `caio-${id}@teste`, senhaHash: "x", papel: "MEMBRO", setorId } });
+    atual = { id: caio.id, nome: caio.nome, papel: caio.papel, setorId: caio.setorId };
+    expect(await m.editarTituloResumo(id, { titulo: "Outro nome", resumo: "" })).toEqual({ ok: false, erro: "Você não pode editar este processo." });
+    atual = ana;
+    expect(await m.editarTituloResumo(id, { titulo: "ab", resumo: "" })).toEqual({ ok: false, erro: "Dê um título ao processo (mínimo 3 caracteres)." });
+    expect(await m.editarTituloResumo(id, { titulo: "Pagamento", resumo: "x".repeat(601) })).toEqual({ ok: false, erro: "O resumo passa de 600 caracteres." });
+    await m.arquivarProcesso(id, true);
+    expect(await m.editarTituloResumo(id, { titulo: "Outro nome", resumo: "" })).toEqual({
+      ok: false,
+      erro: "Reative o processo para editar o título e o resumo.",
+    });
+    expect((await m.db.processo.findUniqueOrThrow({ where: { id } })).titulo).toBe("Pagamento a fornecedor");
   });
 });
