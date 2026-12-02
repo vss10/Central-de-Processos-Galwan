@@ -381,6 +381,110 @@ button.setor-cartao {
   margin-top: var(--e-3);
 }
 
+/* Revisão periódica. Vencida é âmbar, de atenção, e não vermelho: vermelho na Central é erro. A que
+   vence logo usa o azul claro dos avisos comuns. */
+.aviso-revisao {
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: var(--e-4);
+}
+
+.aviso-revisao > span:first-of-type {
+  flex: 1 1 280px;
+}
+
+/* Os links do aviso são sublinhados; aqui é botão. */
+.aviso-revisao a.btn {
+  text-decoration: none;
+}
+
+.aviso-revisao[data-situacao="VENCIDA"] {
+  border-color: color-mix(in srgb, var(--ambar) 40%, white);
+  background: color-mix(in srgb, var(--ambar) 10%, white);
+}
+
+.aviso-revisao[data-situacao="VENCIDA"] > svg {
+  color: var(--ambar-texto);
+}
+
+.cartao-revisao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-2);
+  scroll-margin-top: var(--e-6);
+}
+
+.revisao-acoes {
+  margin-top: var(--e-2);
+  padding-top: var(--e-3);
+  border-top: 1px solid var(--linha-suave);
+}
+
+.revisao-prazo-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-2);
+}
+
+.revisao-prazo-linha > label:first-child {
+  font-weight: 600;
+}
+
+.input.revisao-meses {
+  width: 84px;
+}
+
+.revisao-nao {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: var(--e-2);
+}
+
+.revisao-erro {
+  margin-top: var(--e-2);
+}
+
+/* Painel da documentação. */
+.painel-secao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-2);
+  margin-top: var(--e-6);
+}
+
+.painel-processo {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.painel-processo:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.painel-processo + div {
+  margin-top: 4px;
+}
+
+.selo-revisao {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: var(--raio-pilula);
+  font-size: var(--fs-mini);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--azul-claro) 14%, white);
+  color: var(--azul-claro-texto);
+}
+
+.selo-revisao[data-situacao="VENCIDA"] {
+  background: color-mix(in srgb, var(--ambar) 16%, white);
+  color: var(--ambar-texto-forte);
+}
+
 /* Palavras-chave, na aba Contexto e anexos. */
 .proc-tags {
   display: flex;

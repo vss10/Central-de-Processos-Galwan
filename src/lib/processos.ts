@@ -257,7 +257,15 @@ export async function carregarProcesso(u: QuemAcessa, id: string, numeroVersao?:
   if (!versao) return null;
 
   const modo: ModoArvore = numero === p.versaoAtual ? "vigente" : "historico";
-  const acervo = await carregarAcervo(u, versao.etapas, modo);
+  const [acervo, ultimaRevisao] = await Promise.all([
+    carregarAcervo(u, versao.etapas, modo),
+    // O que conta como revisão: documentar, registrar versão ou confirmar que continua igual.
+    db.evento.findFirst({
+      where: { processoId: p.id, tipo: { in: ["CRIOU", "NOVA_VERSAO", "REVISOU"] } },
+      orderBy: { criadoEm: "desc" },
+      select: { tipo: true, usuario: { select: { nome: true } } },
+    }),
+  ]);
   const etapas = montarNos(u, estruturar(versao.etapas), mini(p.setor), [p.id], modo, acervo);
   return {
     proibido: false as const,
@@ -267,6 +275,7 @@ export async function carregarProcesso(u: QuemAcessa, id: string, numeroVersao?:
     anexosGerais: versao.anexos.map(paraAnexoView),
     // Em que o processo inteiro acontece, do jeito que a pessoa pode ver.
     aplicacoesDoProcesso: aplicacoesDaEtapa(u, versao.aplicacoes),
+    ultimaRevisao: ultimaRevisao && { quem: ultimaRevisao.usuario.nome, semVersao: ultimaRevisao.tipo === "REVISOU" },
   };
 }
 

@@ -14,10 +14,12 @@ type Props = {
   usuario: { nome: string; email: string; papel: string; setor: string; cargo: string };
   setores: { slug: string; nome: string; cor: string; total: number }[];
   pedidos: number; // pedidos de acesso esperando resposta desta pessoa
+  // Revisões dos processos que a pessoa cuida: o número no menu conta as vencidas.
+  painel: { sempre: boolean; pendentes: number; vencidas: number };
   children: ReactNode;
 };
 
-export function Shell({ usuario, setores, pedidos, children }: Props) {
+export function Shell({ usuario, setores, pedidos, painel, children }: Props) {
   const caminho = usePathname();
   const [menuAberto, setMenuAberto] = useState(false);
   const [buscaAberta, setBuscaAberta] = useState(false);
@@ -76,6 +78,16 @@ export function Shell({ usuario, setores, pedidos, children }: Props) {
               {pedidos > 0 && (
                 <span className="nav-contagem nav-alerta" aria-label={`${pedidos} esperando resposta`}>
                   {pedidos}
+                </span>
+              )}
+            </Link>
+          )}
+          {(painel.sempre || painel.pendentes > 0 || caminho === "/painel") && (
+            <Link href="/painel" className="nav-item" aria-current={ativo("/painel") ? "page" : undefined}>
+              <Icone nome="bandeira" /> Painel
+              {painel.vencidas > 0 && (
+                <span className="nav-contagem nav-alerta" aria-label={`${painel.vencidas} ${painel.vencidas === 1 ? "revisão vencida" : "revisões vencidas"}`}>
+                  {painel.vencidas}
                 </span>
               )}
             </Link>

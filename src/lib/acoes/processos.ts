@@ -249,10 +249,11 @@ export async function salvarProcesso(bruto: ProcessoEntrada): Promise<Resultado<
     if (existente) {
       numero = existente.versaoAtual + 1;
       processoId = existente.id;
-      // Só avança se ninguém registrou outra versão desde a leitura acima.
+      // Só avança se ninguém registrou outra versão desde a leitura acima. Nova versão conta como
+      // revisão (o processo novo nasce revisado, pelo valor padrão).
       const { count } = await tx.processo.updateMany({
         where: { id: processoId, versaoAtual: existente.versaoAtual },
-        data: { titulo: e.titulo, resumo: e.resumo, tags: e.tags.join(","), versaoAtual: numero },
+        data: { titulo: e.titulo, resumo: e.resumo, tags: e.tags.join(","), versaoAtual: numero, revisadoEm: new Date() },
       });
       if (count === 0) throw new ConflitoVersao();
     } else {

@@ -130,6 +130,10 @@ export function fraseDoEvento(tipo: string, descricao: string, notaInteira = fal
   if (tipo === "RESPONSAVEL" && responsavel) {
     return frase("passou a responsabilidade de", ` para ${responsavel[2]}`, responsavel[1] ? `Antes, com ${responsavel[1]}.` : "");
   }
+  if (tipo === "REVISOU") return frase("confirmou que", " continua igual", "Revisão sem nova versão.");
+  const prazo = /^passou a pedir revisão (a cada .+)$/.exec(descricao);
+  if (tipo === "PRAZO_REVISAO" && prazo) return frase("passou a pedir revisão de", ` ${prazo[1]}`);
+  if (tipo === "PRAZO_REVISAO") return frase("deixou de pedir revisão periódica de");
   const ajuste = ajusteDoEvento(tipo, descricao);
   if (ajuste?.campo === "titulo") return frase("renomeou", "", `Antes se chamava “${ajuste.antes}”.`);
   if (ajuste?.campo === "resumo") return frase("alterou o resumo de");

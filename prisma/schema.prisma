@@ -79,6 +79,9 @@ model Processo {
   responsavel   Usuario  @relation("Responsavel", fields: [responsavelId], references: [id])
   criadoEm      DateTime @default(now())
   atualizadoEm  DateTime @updatedAt
+  // Revisão periódica: nova versão ou "continua igual" conta como revisão; título e resumo, não.
+  revisadoEm        DateTime @default(now())
+  revisarACadaMeses Int?     @default(12) // vazio = não revisar
 
   versoes           Versao[]
   compartilhamentos Compartilhamento[]
@@ -210,7 +213,8 @@ model Upload {
 model Evento {
   id         String   @id @default(cuid())
   // Processos: CRIOU | NOVA_VERSAO | ACESSO | PEDIU_ACESSO | RESPONSAVEL | ARQUIVOU | REATIVOU |
-  //   RENOMEOU | RESUMO (título ou resumo mudado sem nova versão)
+  //   RENOMEOU | RESUMO (título ou resumo mudado sem nova versão) |
+  //   REVISOU (confirmou que continua igual) | PRAZO_REVISAO
   // Administração (sem processo): PESSOA_CRIADA | PESSOA_ALTERADA | PESSOA_DESATIVADA |
   //   PESSOA_REATIVADA | SENHA_REDEFINIDA | SETOR_CRIADO | SETOR_ALTERADO
   // Aplicações (sem processo): APLICACAO_CRIADA | APLICACAO_ALTERADA | APLICACAO_REMOVIDA |

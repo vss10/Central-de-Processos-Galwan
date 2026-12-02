@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { exigirUsuario, getUsuarioAtual } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { estiloSetor } from "@/lib/cores";
-import { data, dataHora, plural, relativo } from "@/lib/formatos";
+import { data, dataHora, mesAno, plural, relativo } from "@/lib/formatos";
+import { prazoDaRevisao, situacaoDaRevisao, textoDoPrazo, vencimentoDaRevisao } from "@/lib/revisoes";
 import { pedidoAberto } from "@/lib/pedidos";
 import { filtroAplicacoesConhecidas, podeEditar, podeSaberQueExiste } from "@/lib/permissoes";
 import { carregarProcesso, listarOndeEUsado, listarSetores } from "@/lib/processos";
@@ -26,6 +27,7 @@ import { PainelAcesso } from "@/components/processo/PainelAcesso";
 import { EtiquetaAplicacao } from "@/components/processo/EtiquetaAplicacao";
 import { PedirAcesso } from "@/components/processo/PedirAcesso";
 import { EditarTituloResumo } from "@/components/processo/EditarTituloResumo";
+import { ConfirmarRevisao, PrazoRevisao } from "@/components/processo/RevisaoDoProcesso";
 import { ajusteDoEvento, avisoJaPedido, avisoRestrito, ferramentasAlemDasAplicacoes } from "@/lib/texto";
 import type { AnexoView, Visibilidade } from "@/lib/tipos";
 
@@ -85,9 +87,15 @@ export default async function PaginaProcesso({
     );
   }
 
-  const { processo: p, versao, etapas, anexosGerais, aplicacoesDoProcesso } = dados;
+  const { processo: p, versao, etapas, anexosGerais, aplicacoesDoProcesso, ultimaRevisao } = dados;
   const editavel = podeEditar(u, p);
   const vendoAntiga = versao.numero !== p.versaoAtual;
+  // Revisão periódica: arquivados e exemplos não pedem; só quem edita revisa, na versão vigente.
+  const pedeRevisao = !p.arquivado && !p.exemplo;
+  const situacao = situacaoDaRevisao(p.revisadoEm, p.revisarACadaMeses);
+  const vence = vencimentoDaRevisao(p.revisadoEm, p.revisarACadaMeses);
+  const revisa = editavel && pedeRevisao && !vendoAntiga;
+  const avisoRevisao = revisa && vence && (situacao === "VENCIDA" || situacao === "VENCE_LOGO");
   const usos = await listarOndeEUsado(u, p.id);
   // Sem aplicação que a pessoa possa vincular, o editor nem mostra o campo: o painel não oferece.
   const podeVincular =
@@ -202,10 +210,27 @@ export default async function PaginaProcesso({
           <span>
             v{versao.numero} {vendoAntiga ? "do histórico" : "vigente"}, registrada {relativo(versao.criadoEm)}
           </span>
+          {pedeRevisao && <span>Revisado em {mesAno(p.revisadoEm)}</span>}
           <ResumoPercurso />
         </div>
         <PercursoDoProcesso />
       </section>
+
+      {avisoRevisao && (
+        <div className="aviso aviso-revisao" data-situacao={situacao} role="status">
+          <Icone nome="relogio" tamanho={16} />
+          <span>
+            A revisão deste processo {prazoDaRevisao(vence)}
+            {situacao === "VENCIDA" ? ` (${data(vence)})` : ""}. Confira se ele continua sendo feito assim.
+          </span>
+          <span className="grupo-botoes">
+            <ConfirmarRevisao processoId={p.id} primario />
+            <Link href={`/processos/${p.id}/editar`} className="btn btn-fantasma btn-sm">
+              Registrar nova versão
+            </Link>
+          </span>
+        </div>
+      )}
 
       {vendoAntiga && (
         <div className="banner-versao">
@@ -293,6 +318,36 @@ export default async function PaginaProcesso({
             </div>
           </div>
           <div className="pilha">
+            {pedeRevisao && (
+              <div className="cartao cartao-corpo cartao-revisao" id="revisao">
+                <h3 className="rotulo rotulo-secao">Revisão</h3>
+                <p>
+                  Revisado em <b>{data(p.revisadoEm)}</b>
+                  {ultimaRevisao &&
+                    (ultimaRevisao.semVersao
+                      ? `, por ${ultimaRevisao.quem}, que confirmou que continua igual.`
+                      : `, por ${ultimaRevisao.quem}, com o registro de uma versão.`)}
+                </p>
+                <p className="suave">
+                  {vence ? (
+                    <>
+                      Próxima revisão em {data(vence)} ({textoDoPrazo(p.revisarACadaMeses)}).
+                    </>
+                  ) : (
+                    "Sem revisão periódica."
+                  )}
+                </p>
+                {revisa && (
+                  <div className="pilha compacta revisao-acoes">
+                    <PrazoRevisao processoId={p.id} meses={p.revisarACadaMeses} />
+                    <div className="grupo-botoes">
+                      <ConfirmarRevisao processoId={p.id} />
+                    </div>
+                    <p className="campo-ajuda">Registrar uma nova versão também conta como revisão.</p>
+                  </div>
+                )}
+              </div>
+            )}
             {(aplicacoesDoProcesso.length > 0 || podeVincular) && (
               <div className="cartao cartao-corpo">
                 <h3 className="rotulo rotulo-secao">Aplicações do processo</h3>

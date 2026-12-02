@@ -7,7 +7,10 @@ const fmtDataHora = new Intl.DateTimeFormat("pt-BR", {
   minute: "2-digit",
 });
 
+const fmtMesAno = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" });
+
 export const data = (d: Date | string) => fmtData.format(new Date(d));
+export const mesAno = (d: Date | string) => fmtMesAno.format(new Date(d)); // "março de 2026"
 export const dataHora = (d: Date | string) => fmtDataHora.format(new Date(d));
 
 export function relativo(d: Date | string) {
