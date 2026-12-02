@@ -3,7 +3,7 @@ import { desenharMapa, ligacoesDoMapa, metadeDosCodigos, nosDoMapa, ordenarNoAne
 import type { ProcessoResumo, SetorMini } from "@/lib/tipos";
 
 const setor = (sigla: string): SetorMini => ({ id: sigla, nome: sigla, slug: sigla.toLowerCase(), sigla, cor: "#000000" });
-const [COM, JUR, FIN, OBR, SUP, RH] = ["COM", "JUR", "FIN", "OBR", "SUP", "RH"].map(setor);
+const [COM, JUR, FIN, OBR, SUP, RH, TI] = ["COM", "JUR", "FIN", "OBR", "SUP", "RH", "TI"].map(setor);
 
 let n = 0;
 function processo(dono: SetorMini, passaPor: SetorMini[] = [], extra: Partial<ProcessoResumo> = {}): ProcessoResumo {
@@ -30,20 +30,29 @@ function processo(dono: SetorMini, passaPor: SetorMini[] = [], extra: Partial<Pr
 
 describe("o que cada setor mostra no mapa", () => {
   it("resume o que é do setor; sem nada próprio, o que ele faz nos processos dos outros", () => {
-    expect(resumoDoSetor({ processos: 1, aplicacoes: 1, participa: 3 })).toBe("1 processo · 1 aplicação");
-    expect(resumoDoSetor({ processos: 0, aplicacoes: 2, participa: 0 })).toBe("2 aplicações");
-    expect(resumoDoSetor({ processos: 0, aplicacoes: 0, participa: 2 })).toBe("participa de 2 processos");
-    expect(resumoDoSetor({ processos: 0, aplicacoes: 0, participa: 0 })).toBe("nada cadastrado ainda");
+    expect(resumoDoSetor({ processos: 1, aplicacoes: 1, mantem: 0, participa: 3 })).toBe("1 processo · 1 aplicação");
+    expect(resumoDoSetor({ processos: 0, aplicacoes: 2, mantem: 0, participa: 0 })).toBe("2 aplicações");
+    expect(resumoDoSetor({ processos: 0, aplicacoes: 0, mantem: 0, participa: 2 })).toBe("participa de 2 processos");
+    expect(resumoDoSetor({ processos: 0, aplicacoes: 0, mantem: 0, participa: 0 })).toBe("nada cadastrado ainda");
+    expect(resumoDoSetor({ processos: 0, aplicacoes: 0, mantem: 1, participa: 2 })).toBe("mantém 1 aplicação");
+    expect(resumoDoSetor({ processos: 2, aplicacoes: 0, mantem: 3, participa: 0 })).toBe("2 processos · mantém 3 aplicações");
   });
 
   it("conta os processos com cadeado do dono, mas só os visíveis dizem por onde passam", () => {
     const restrito = processo(JUR, [], { restrito: true, numeros: { etapas: { min: 0, max: 0 }, restritos: 1, setores: [JUR], trechos: [] } });
     const visivel = processo(COM, [JUR, FIN]);
-    const nos = nosDoMapa([COM, JUR, FIN, OBR], [restrito, visivel], [{ setor: FIN }], OBR.id);
+    const nos = nosDoMapa([COM, JUR, FIN, OBR], [restrito, visivel], [{ setor: FIN, mantidaPor: FIN }], OBR.id);
     const de = (s: SetorMini) => nos.find((x) => x.setor.id === s.id)!;
     expect(de(JUR)).toMatchObject({ processos: 1, participa: 1, aplicacoes: 0, meu: false });
     expect(de(FIN)).toMatchObject({ processos: 0, participa: 1, aplicacoes: 1 });
     expect(de(OBR)).toMatchObject({ processos: 0, participa: 0, meu: true });
+  });
+
+  it("a aplicação conta para o setor que usa; o setor que mantém conta à parte", () => {
+    const nos = nosDoMapa([FIN, TI], [], [{ setor: FIN, mantidaPor: TI }, { setor: TI, mantidaPor: TI }], FIN.id);
+    const de = (s: SetorMini) => nos.find((x) => x.setor.id === s.id)!;
+    expect(de(FIN)).toMatchObject({ aplicacoes: 1, mantem: 0 });
+    expect(de(TI)).toMatchObject({ aplicacoes: 1, mantem: 1 });
   });
 });
 

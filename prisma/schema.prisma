@@ -27,7 +27,8 @@ model Setor {
   etapas            Etapa[]
   pedidosAcesso     PedidoAcesso[]
 
-  aplicacoes                 Aplicacao[]
+  aplicacoes                 Aplicacao[]                 @relation("AplicacoesDoSetor")
+  aplicacoesMantidas         Aplicacao[]                 @relation("AplicacoesMantidas")
   compartilhamentosAplicacao CompartilhamentoAplicacao[]
   pedidosAplicacao           PedidoAplicacao[]
 }
@@ -47,9 +48,9 @@ model Usuario {
   criadoEm     DateTime  @default(now())
   ultimoAcesso DateTime?
 
-  processos         Processo[]         @relation("Responsavel")
-  versoes           Versao[]
-  anexos            Anexo[]
+  processos          Processo[]         @relation("Responsavel")
+  versoes            Versao[]
+  anexos             Anexo[]
   compartilhamentos  Compartilhamento[]
   eventos            Evento[]
   uploads            Upload[]
@@ -127,27 +128,28 @@ model Versao {
 }
 
 model Etapa {
-  id            String  @id @default(cuid())
-  versaoId      String
-  ordem         Int // posição dentro do lugar onde está: o processo ou um galho
-  tipo          String // TAREFA | SUBPROCESSO | DECISAO (bifurcação em galhos)
-  titulo        String
-  descricao     String  @default("") // markdown
-  responsavel   String  @default("") // papel ou cargo que executa
-  prazo         String  @default("")
-  ferramentas   String  @default("") // sistemas, skills do Claude etc.
-  setorId       String? // setor que executa; vazio = setor do processo
-  subprocessoId String?
+  id                String  @id @default(cuid())
+  versaoId          String
+  ordem             Int // posição dentro do lugar onde está: o processo ou um galho
+  tipo              String // TAREFA | SUBPROCESSO | DECISAO (bifurcação em galhos)
+  titulo            String
+  descricao         String  @default("") // markdown
+  responsavel       String  @default("") // papel ou cargo que executa
+  prazo             String  @default("")
+  ferramentas       String  @default("") // sistemas, skills do Claude etc.
+  setorId           String? // setor que executa; vazio = setor do processo
+  subprocessoId     String?
   // versão do subprocesso vigente quando esta versão foi registrada: congela o histórico
   subprocessoVersao Int?
-  galhoId       String? // vazio = etapa do tronco do processo; preenchido = etapa dentro de um galho
+  galhoId           String? // vazio = etapa do tronco do processo; preenchido = etapa dentro de um galho
 
-  versao      Versao    @relation(fields: [versaoId], references: [id], onDelete: Cascade)
-  setor       Setor?    @relation(fields: [setorId], references: [id], onDelete: SetNull)
-  subprocesso Processo? @relation("Subprocesso", fields: [subprocessoId], references: [id], onDelete: SetNull)
+  versao      Versao           @relation(fields: [versaoId], references: [id], onDelete: Cascade)
+  setor       Setor?           @relation(fields: [setorId], references: [id], onDelete: SetNull)
+  subprocesso Processo?        @relation("Subprocesso", fields: [subprocessoId], references: [id], onDelete: SetNull)
   anexos      Anexo[]
-  galho       Galho?    @relation("EtapasDoGalho", fields: [galhoId], references: [id], onDelete: Cascade)
-  galhos      Galho[]   @relation("GalhosDaDecisao") // só em etapas DECISAO
+  galho       Galho?           @relation("EtapasDoGalho", fields: [galhoId], references: [id], onDelete: Cascade)
+  galhos      Galho[]          @relation("GalhosDaDecisao") // só em etapas DECISAO
+  aplicacoes  EtapaAplicacao[] // só em etapas TAREFA
 
   @@index([versaoId])
   @@index([subprocessoId])
@@ -248,23 +250,44 @@ model PedidoAcesso {
 // Sistema, painel, planilha ou automação de um setor. O acesso segue as regras do processo: quem
 // não vê a aplicação sabe que ela existe e para que serve, mas não recebe o link; a oculta não
 // aparece para os outros setores.
+// `setor` é quem usa a aplicação (onde ela aparece e a quem o "só do setor" se refere); `mantidaPor`
+// é quem a desenvolve e dá suporte, em geral o TI. Os dois podem ser o mesmo setor.
 model Aplicacao {
-  id           String   @id @default(cuid())
-  nome         String
-  descricao    String   @default("")
-  url          String
-  visibilidade String   @default("SETOR") // SETOR | PUBLICO | OCULTO
-  setorId      String
-  criadoPorId  String
-  criadoEm     DateTime @default(now())
-  atualizadoEm DateTime @updatedAt
+  id                   String   @id @default(cuid())
+  nome                 String
+  descricao            String   @default("")
+  url                  String
+  visibilidade         String   @default("SETOR") // SETOR | PUBLICO | OCULTO
+  setorId              String
+  mantidaPorId         String
+  // Quem mais cuida, fora o setor: uma empresa externa, por exemplo ("Opus").
+  observacaoManutencao String   @default("")
+  criadoPorId          String
+  criadoEm             DateTime @default(now())
+  atualizadoEm         DateTime @updatedAt
 
-  setor             Setor                       @relation(fields: [setorId], references: [id])
+  setor             Setor                       @relation("AplicacoesDoSetor", fields: [setorId], references: [id])
+  mantidaPor        Setor                       @relation("AplicacoesMantidas", fields: [mantidaPorId], references: [id])
   criadoPor         Usuario                     @relation(fields: [criadoPorId], references: [id])
   compartilhamentos CompartilhamentoAplicacao[]
   pedidos           PedidoAplicacao[]
+  etapas            EtapaAplicacao[]
 
   @@index([setorId])
+  @@index([mantidaPorId])
+}
+
+// Aplicação usada numa etapa. Fica na versão, como o resto da etapa: o histórico mostra quando ela
+// entrou no processo.
+model EtapaAplicacao {
+  etapaId     String
+  aplicacaoId String
+
+  etapa     Etapa     @relation(fields: [etapaId], references: [id], onDelete: Cascade)
+  aplicacao Aplicacao @relation(fields: [aplicacaoId], references: [id], onDelete: Cascade)
+
+  @@id([etapaId, aplicacaoId])
+  @@index([aplicacaoId])
 }
 
 model CompartilhamentoAplicacao {

@@ -9,8 +9,27 @@ export type GrupoDaLista = {
   no: SetorNoMapa;
   processos: ProcessoResumo[]; // do setor
   passam: ProcessoResumo[]; // de outros setores, com etapas neste
-  aplicacoes: AplicacaoCartao[];
+  aplicacoes: AplicacaoCartao[]; // que o setor usa
+  mantidas: AplicacaoCartao[]; // que o setor mantém para outros setores
 };
+
+function ItemAplicacao({ a, apoio }: { a: AplicacaoCartao; apoio: string }) {
+  return (
+    <li>
+      <Link href={`/aplicacoes#aplicacao-${a.id}`} className="lista-mapa-item">
+        <span className="lista-mapa-icone" aria-hidden>
+          <Icone nome="aplicacao" tamanho={16} />
+        </span>
+        <span className="lista-mapa-item-texto">
+          <strong>{a.nome}</strong>
+          <span className="suave">
+            {a.restrita && <Icone nome="cadeado" tamanho={12} />} {apoio}
+          </span>
+        </span>
+      </Link>
+    </li>
+  );
+}
 
 function ItemProcesso({ p, setorDaLista }: { p: ProcessoResumo; setorDaLista: string }) {
   const outros = p.numeros.setores.filter((s) => s.id !== setorDaLista).map((s) => s.nome);
@@ -42,7 +61,7 @@ function ItemProcesso({ p, setorDaLista }: { p: ProcessoResumo; setorDaLista: st
 export function ListaSetores({ grupos }: { grupos: GrupoDaLista[] }) {
   return (
     <ul className="lista-mapa">
-      {grupos.map(({ no, processos, passam, aplicacoes }) => (
+      {grupos.map(({ no, processos, passam, aplicacoes, mantidas }) => (
         <li key={no.setor.id}>
           <details className="lista-mapa-setor" open={no.meu} style={estiloSetor(no.setor.cor)}>
             <summary>
@@ -82,24 +101,28 @@ export function ListaSetores({ grupos }: { grupos: GrupoDaLista[] }) {
                   <h3 className="rotulo">Aplicações</h3>
                   <ul>
                     {aplicacoes.map((a) => (
-                      <li key={a.id}>
-                        <Link href={`/aplicacoes#aplicacao-${a.id}`} className="lista-mapa-item">
-                          <span className="lista-mapa-icone" aria-hidden>
-                            <Icone nome="aplicacao" tamanho={16} />
-                          </span>
-                          <span className="lista-mapa-item-texto">
-                            <strong>{a.nome}</strong>
-                            <span className="suave">
-                              {a.restrita && <Icone nome="cadeado" tamanho={12} />} {a.descricao || (a.restrita ? "Sem acesso" : "")}
-                            </span>
-                          </span>
-                        </Link>
-                      </li>
+                      <ItemAplicacao key={a.id} a={a} apoio={a.descricao || (a.restrita ? "Sem acesso" : "")} />
                     ))}
                   </ul>
                 </section>
               )}
-              {!processos.length && !passam.length && !aplicacoes.length && <p className="suave">Nada cadastrado ainda.</p>}
+              {mantidas.length > 0 && (
+                <section>
+                  <h3 className="rotulo">Mantidas para outros setores</h3>
+                  <ul>
+                    {mantidas.map((a) => (
+                      <ItemAplicacao
+                        key={a.id}
+                        a={a}
+                        apoio={`usada pelo setor ${a.setor.nome}${a.observacaoManutencao && ` · com ${a.observacaoManutencao}`}`}
+                      />
+                    ))}
+                  </ul>
+                </section>
+              )}
+              {!processos.length && !passam.length && !aplicacoes.length && !mantidas.length && (
+                <p className="suave">Nada cadastrado ainda.</p>
+              )}
               <Link href={`/setores/${no.setor.slug}`} className="btn btn-fantasma btn-sm lista-mapa-abrir">
                 Abrir {no.setor.nome} <Icone nome="seta-direita" tamanho={16} />
               </Link>

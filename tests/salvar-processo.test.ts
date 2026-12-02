@@ -43,7 +43,7 @@ const entrada = (extra: Partial<ProcessoEntrada> = {}): ProcessoEntrada => ({
   instrucoes: "",
   mudancas: "",
   etapas: [
-    { chave: "e1", tipo: "TAREFA", titulo: "Ler", descricao: "", responsavel: "", prazo: "", ferramentas: "", setorId: null, subprocessoId: null, galhoChave: null, galhos: [] },
+    { chave: "e1", tipo: "TAREFA", titulo: "Ler", descricao: "", responsavel: "", prazo: "", ferramentas: "", aplicacoes: [], setorId: null, subprocessoId: null, galhoChave: null, galhos: [] },
   ],
   anexos: [],
   ...extra,
@@ -124,7 +124,7 @@ describe("histórico de processos compostos", () => {
       entrada({
         titulo: "Pai",
         etapas: [
-          { chave: "s", tipo: "SUBPROCESSO", titulo: "", descricao: "", responsavel: "", prazo: "", ferramentas: "", setorId: null, subprocessoId: subId, galhoChave: null, galhos: [] },
+          { chave: "s", tipo: "SUBPROCESSO", titulo: "", descricao: "", responsavel: "", prazo: "", ferramentas: "", aplicacoes: [], setorId: null, subprocessoId: subId, galhoChave: null, galhos: [] },
         ],
       }),
     );
@@ -176,7 +176,7 @@ describe("cor do setor", () => {
 describe("prints no texto", () => {
   const chave = "c".repeat(32);
   const comPrint = (k: string) => [
-    { chave: "e1", tipo: "TAREFA" as const, titulo: "Anexar a ficha", descricao: `Clique em Anexar:\n![Botão Anexar](/api/imagens/${k})`, responsavel: "", prazo: "", ferramentas: "", setorId: null, subprocessoId: null, galhoChave: null, galhos: [] },
+    { chave: "e1", tipo: "TAREFA" as const, titulo: "Anexar a ficha", descricao: `Clique em Anexar:\n![Botão Anexar](/api/imagens/${k})`, responsavel: "", prazo: "", ferramentas: "", aplicacoes: [], setorId: null, subprocessoId: null, galhoChave: null, galhos: [] },
   ];
   const prints = (versaoId: string) => m.db.anexo.count({ where: { versaoId, tipo: "IMAGEM", arquivo: chave } });
 
@@ -226,6 +226,7 @@ describe("bifurcação ao salvar", () => {
     responsavel: "",
     prazo: "",
     ferramentas: "",
+    aplicacoes: [],
     setorId: null,
     subprocessoId: null,
     galhoChave: null,

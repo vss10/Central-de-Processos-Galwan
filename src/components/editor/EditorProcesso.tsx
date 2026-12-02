@@ -41,13 +41,14 @@ import { plural } from "@/lib/formatos";
 import { semPrintPendente } from "@/lib/blocos";
 import { MARCADOR_ENVIO, MARCADOR_FALHA } from "@/lib/imagens";
 import { contagemDoProcesso, juntarComE } from "@/lib/texto";
-import type { EtapaEntrada, GalhoEntrada, NumerosProcesso, SetorMini, Visibilidade } from "@/lib/tipos";
+import type { AplicacaoParaVincular, EtapaEntrada, GalhoEntrada, NumerosProcesso, SetorMini, Visibilidade } from "@/lib/tipos";
 import { Icone } from "../Icone";
 import { EscolhaVisibilidade } from "../processo/PainelAcesso";
 import { CabecalhoPagina, ChipSetor, FaixaPercurso } from "../basicos";
 import { Modal } from "../Modal";
 import { useSaidaProtegida } from "../saidaProtegida";
 import type { ItemBusca } from "../BuscaRapida";
+import { CampoAplicacoes, idEscolhaAplicacao } from "./CampoAplicacoes";
 import { CampoMarkdown } from "./CampoMarkdown";
 import { DesfazerAqui } from "./DesfazerAqui";
 import { EditorAnexos, novaChave, type AnexoEd } from "./EditorAnexos";
@@ -81,10 +82,13 @@ type Props = {
   codigo: string | null;
   numeroVersao: number;
   setores: SetorMini[];
+  aplicacoes: AplicacaoParaVincular[]; // as que a pessoa pode vincular às etapas
   podeEscolherSetor: boolean;
   inicial: DadosEditor;
   // Veio de um arquivo de importação: nada está salvo ainda, então sair pede confirmação.
   importacao?: { origem: string; avisos: string[] };
+  // Veio do "Vincular aplicação" do painel da etapa: abre esta etapa com o foco na escolha.
+  etapaInicial?: string;
 };
 
 // Um erro de validação aponta para o campo (`campo` é o id dele); sem campo, fica só na barra.
@@ -124,6 +128,7 @@ const etapaVazia = (galhoChave: string | null = null): EtapaEd => ({
   responsavel: "",
   prazo: "",
   ferramentas: "",
+  aplicacoes: [],
   setorId: null,
   subprocessoId: null,
   galhoChave,
@@ -149,11 +154,25 @@ function inserirNoLugar(etapas: EtapaEd[], lugar: string | null, novas: EtapaEd[
 
 const semMovimento = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-function irParaCampo(id: string) {
-  const el = document.getElementById(id);
-  if (!el) return;
+function irPara(el: HTMLElement) {
   el.scrollIntoView({ block: "center", behavior: semMovimento() ? "auto" : "smooth" });
   el.focus({ preventScroll: true });
+}
+
+function irParaCampo(id: string) {
+  const el = document.getElementById(id);
+  if (el) irPara(el);
+}
+
+// Com todas as aplicações já na etapa, a escolha fica desligada e não aceita o foco: ele vai para a
+// primeira etiqueta, que tem o botão de tirar.
+function irParaAplicacoes(chave: string) {
+  const escolha = document.getElementById(idEscolhaAplicacao(chave));
+  const alvo =
+    escolha instanceof HTMLSelectElement && escolha.disabled
+      ? escolha.parentElement?.querySelector<HTMLElement>(".vinculo-tirar")
+      : escolha;
+  if (alvo) irPara(alvo);
 }
 
 function focarBloco(chave: string) {
@@ -161,12 +180,24 @@ function focarBloco(chave: string) {
   (raiz?.querySelector<HTMLElement>(".bloco-cabeca .input") ?? raiz?.querySelector<HTMLElement>(".bloco-alca"))?.focus();
 }
 
-export function EditorProcesso({ processoId, codigo, numeroVersao, setores, podeEscolherSetor, inicial, importacao }: Props) {
+export function EditorProcesso({
+  processoId,
+  codigo,
+  numeroVersao,
+  setores,
+  aplicacoes,
+  podeEscolherSetor,
+  inicial,
+  importacao,
+  etapaInicial,
+}: Props) {
   const router = useRouter();
   const [dados, setDados] = useState<DadosEditor>(inicial);
   // Só ao criar: depois, o acesso muda na aba Acesso do processo, fora das versões.
   const [visibilidade, setVisibilidade] = useState<Visibilidade>("SETOR");
-  const [abertas, setAbertas] = useState<Set<string>>(() => new Set());
+  const [abertas, setAbertas] = useState<Set<string>>(
+    () => new Set(etapaInicial && inicial.etapas.some((e) => e.chave === etapaInicial) ? [etapaInicial] : []),
+  );
   const [escolhendo, setEscolhendo] = useState<{ trocar: string | null; galho: string | null; posicao?: number } | null>(null);
   const [inserindo, setInserindo] = useState<{ lugar: string | null; posicao: number } | null>(null);
   const [erro, setErro] = useState<Erro | null>(null);
@@ -184,6 +215,10 @@ export function EditorProcesso({ processoId, codigo, numeroVersao, setores, pode
   const porId = useMemo(() => new Map(setores.map((s) => [s.id, s])), [setores]);
 
   useSaidaProtegida(alterado && !salvando, "Há alterações não salvas neste processo. Sair mesmo assim e descartá-las?");
+
+  useEffect(() => {
+    if (etapaInicial) irParaAplicacoes(etapaInicial);
+  }, [etapaInicial]);
 
   useEffect(() => {
     if (!movida) return;
@@ -540,6 +575,7 @@ export function EditorProcesso({ processoId, codigo, numeroVersao, setores, pode
                       {...comum}
                       mostrarSetor={!lugar || setorAntes?.id !== comum.setor.id}
                       anexos={dados.anexos}
+                      aplicacoes={aplicacoes}
                       aoMudarAnexos={mudarAnexos}
                       aoDuplicar={() => duplicar(e.chave)}
                       aoTrocar={() => setEscolhendo({ trocar: e.chave, galho: lugar })}
@@ -1281,6 +1317,7 @@ function Bloco({
   aberta,
   movida,
   anexos,
+  aplicacoes,
   aoAlternar,
   aoMudar,
   aoMudarAnexos,
@@ -1300,6 +1337,7 @@ function Bloco({
   aberta: boolean;
   movida: boolean;
   anexos: AnexoEd[];
+  aplicacoes: AplicacaoParaVincular[];
   aoAlternar: () => void;
   aoMudar: (p: Partial<EtapaEd>) => void;
   aoMudarAnexos: (f: (todos: AnexoEd[]) => AnexoEd[]) => void;
@@ -1319,7 +1357,12 @@ function Bloco({
   const resumo = (
     ehSub
       ? [etapa.prazo && `Prazo neste processo: ${etapa.prazo}`]
-      : [etapa.responsavel, etapa.prazo, nAnexos > 0 && plural(nAnexos, "anexo", "anexos")]
+      : [
+          etapa.responsavel,
+          etapa.prazo,
+          etapa.aplicacoes.flatMap((id) => aplicacoes.filter((a) => a.id === id).map((a) => a.nome)).join(", "),
+          nAnexos > 0 && plural(nAnexos, "anexo", "anexos"),
+        ]
   )
     .filter(Boolean)
     .join(" · ");
@@ -1442,6 +1485,14 @@ function Bloco({
                   <input id={`prazo-${etapa.chave}`} className="input" value={etapa.prazo} onChange={(e) => aoMudar({ prazo: e.target.value })} placeholder="Ex.: 1 dia útil" />
                 </div>
               </div>
+              {aplicacoes.length > 0 && (
+                <CampoAplicacoes
+                  chave={etapa.chave}
+                  ids={etapa.aplicacoes}
+                  disponiveis={aplicacoes}
+                  aoMudar={(ids) => aoMudar({ aplicacoes: ids })}
+                />
+              )}
               <div className="campo">
                 <label htmlFor={`ferr-${etapa.chave}`}>Ferramentas e apoio</label>
                 <input

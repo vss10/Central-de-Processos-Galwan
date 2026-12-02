@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { filtroAplicacoesConhecidas, filtroConhecidos, filtroVisiveis, podeEditar, podeEditarAplicacao, podeSaberQueExiste, podeVer } from "@/lib/permissoes";
+import {
+  filtroAplicacoesConhecidas,
+  filtroConhecidos,
+  filtroVisiveis,
+  podeEditar,
+  podeEditarAplicacao,
+  podeSaberQueAplicacaoExiste,
+  podeSaberQueExiste,
+  podeVer,
+  podeVerAplicacao,
+} from "@/lib/permissoes";
 
 const JUR = "setor-jur";
 const FIN = "setor-fin";
@@ -63,15 +73,33 @@ describe("quem sabe que um processo existe", () => {
 });
 
 describe("quem cuida de uma aplicação", () => {
-  const aplicacao = { setorId: JUR };
-  it("gestor do setor dono cadastra e edita", () => expect(podeEditarAplicacao(pessoa("GESTOR", JUR), aplicacao)).toBe(true));
-  it("membro do setor dono não", () => expect(podeEditarAplicacao(pessoa("MEMBRO", JUR), aplicacao)).toBe(false));
-  it("gestor de outro setor não", () => expect(podeEditarAplicacao(pessoa("GESTOR", FIN), aplicacao)).toBe(false));
-  it("administrador sim", () => expect(podeEditarAplicacao(pessoa("ADMIN", FIN), aplicacao)).toBe(true));
+  const TI = "setor-ti";
+  const doJuridico = { setorId: JUR, mantidaPorId: JUR };
+  const mantidaPeloTi = { setorId: JUR, mantidaPorId: TI };
+  it("gestor do setor que usa edita", () => expect(podeEditarAplicacao(pessoa("GESTOR", JUR), doJuridico)).toBe(true));
+  it("membro do setor que usa não", () => expect(podeEditarAplicacao(pessoa("MEMBRO", JUR), doJuridico)).toBe(false));
+  it("gestor de outro setor não", () => expect(podeEditarAplicacao(pessoa("GESTOR", FIN), doJuridico)).toBe(false));
+  it("administrador sim", () => expect(podeEditarAplicacao(pessoa("ADMIN", FIN), doJuridico)).toBe(true));
+  it("gestor do setor que mantém também edita, e o do setor que usa continua editando", () => {
+    expect(podeEditarAplicacao(pessoa("GESTOR", TI), mantidaPeloTi)).toBe(true);
+    expect(podeEditarAplicacao(pessoa("GESTOR", JUR), mantidaPeloTi)).toBe(true);
+    expect(podeEditarAplicacao(pessoa("MEMBRO", TI), mantidaPeloTi)).toBe(false);
+  });
+  it("o setor que mantém sempre vê, mesmo a oculta; os outros setores não sabem dela", () => {
+    const oculta = { ...mantidaPeloTi, visibilidade: "OCULTO", compartilhamentos: [] };
+    expect(podeVerAplicacao(pessoa("MEMBRO", TI), oculta)).toBe(true);
+    expect(podeVerAplicacao(pessoa("MEMBRO", JUR), oculta)).toBe(true);
+    expect(podeSaberQueAplicacaoExiste(pessoa("MEMBRO", FIN), oculta)).toBe(false);
+  });
   it("o filtro de aplicações conhecidas deixa de fora só a oculta de outro setor", () => {
     expect(filtroAplicacoesConhecidas(pessoa("ADMIN", FIN))).toEqual({});
     expect(filtroAplicacoesConhecidas(pessoa("MEMBRO", FIN))).toEqual({
-      OR: [{ visibilidade: { not: "OCULTO" } }, { setorId: FIN }, { compartilhamentos: { some: { setorId: FIN } } }],
+      OR: [
+        { visibilidade: { not: "OCULTO" } },
+        { setorId: FIN },
+        { mantidaPorId: FIN },
+        { compartilhamentos: { some: { setorId: FIN } } },
+      ],
     });
   });
 });

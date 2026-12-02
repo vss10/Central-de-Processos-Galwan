@@ -26,6 +26,7 @@ const tarefa = (titulo: string, s: SetorMini | null = null): EtapaBruta => ({
   responsavel: "",
   prazo: "",
   ferramentas: "",
+  aplicacoes: [],
   setor: s,
   subprocessoId: null,
   subprocessoVersao: null,

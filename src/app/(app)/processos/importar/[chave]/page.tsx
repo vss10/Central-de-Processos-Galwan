@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { exigirUsuario } from "@/lib/auth";
+import { aplicacoesParaVincular } from "@/lib/aplicacoes";
 import { lerRascunho } from "@/lib/importacao/importar";
 import { listarSetores, resumosPorIds } from "@/lib/processos";
 import { Vazio } from "@/components/basicos";
@@ -37,6 +38,7 @@ export default async function PaginaRevisarImportacao({ params }: { params: Prom
       codigo={null}
       numeroVersao={1}
       setores={await listarSetores()}
+      aplicacoes={await aplicacoesParaVincular(u)}
       podeEscolherSetor={u.papel === "ADMIN"}
       inicial={{ ...rascunho, etapas }}
       importacao={{ origem: importacao.origem, avisos: importacao.avisos }}

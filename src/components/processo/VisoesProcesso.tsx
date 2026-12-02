@@ -84,6 +84,7 @@ type EstadoProcesso = {
   alternar: (numeracao: string) => void;
   irParaTrecho: (t: Trecho) => void;
   hrefExecutar?: string;
+  hrefVincular?: string;
   comoLer: boolean;
   alternarComoLer: () => void;
 };
@@ -101,12 +102,15 @@ export function ProcessoInterativo({
   aba,
   hrefEtapas,
   hrefExecutar,
+  hrefVincular,
   children,
 }: {
   etapas: NoEtapa[];
   aba: string;
   hrefEtapas: string; // endereço da aba Etapas, para onde a faixa leva quando se está em outra aba
   hrefExecutar?: string; // só na versão vigente: é a que o Executar abre
+  // Editor do processo, para quem pode vincular aplicações às etapas da versão vigente.
+  hrefVincular?: string;
   children: ReactNode;
 }) {
   const router = useRouter();
@@ -242,6 +246,7 @@ export function ProcessoInterativo({
     alternar,
     irParaTrecho,
     hrefExecutar,
+    hrefVincular,
     comoLer,
     alternarComoLer,
   };
@@ -566,7 +571,7 @@ function irParaSeletorDeCaminho(decisaoId: string) {
 }
 
 export function VisoesProcesso() {
-  const { etapas, passos, passagens, escolhas, visao, recolhidos, alternar, hrefExecutar, comoLer } = useProcesso();
+  const { etapas, passos, passagens, escolhas, visao, recolhidos, alternar, hrefExecutar, hrefVincular, comoLer } = useProcesso();
   const porNumeracao = useMemo(() => new Map(passos.map((p) => [p.numeracao, p.indice])), [passos]);
   // Guardada pela numeração: trocar de caminho muda a lista de passos, não a etapa escolhida.
   const [selecionada, setSelecionada] = useState<string | null>(null);
@@ -603,6 +608,9 @@ export function VisoesProcesso() {
 
   const indiceNoMapa = selecionada !== null ? (porNumeracao.get(selecionada) ?? null) : null;
   const passoSelecionado = selecionada !== null ? noPainel.get(selecionada) : undefined;
+  // Só tarefas deste processo: a de um subprocesso encaixado é editada no processo dela.
+  const vinculavel =
+    passoSelecionado && passoSelecionado.no.tipo === "TAREFA" && !passoSelecionado.no.sub && passoSelecionado.caminho.length === 0;
 
   return (
     <>
@@ -646,6 +654,7 @@ export function VisoesProcesso() {
           aoFechar={fechar}
           aoNavegar={irPara}
           hrefExecutar={hrefExecutar && `${hrefExecutar}?etapa=${encodeURIComponent(passoSelecionado.numeracao)}`}
+          hrefVincular={hrefVincular && vinculavel ? `${hrefVincular}?etapa=${encodeURIComponent(passoSelecionado.no.id)}` : undefined}
         />
       )}
     </>

@@ -1,4 +1,5 @@
 import { exigirUsuario } from "@/lib/auth";
+import { aplicacoesParaVincular } from "@/lib/aplicacoes";
 import { listarSetores } from "@/lib/processos";
 import { EditorProcesso } from "@/components/editor/EditorProcesso";
 
@@ -6,7 +7,7 @@ export const metadata = { title: "Documentar processo" };
 
 export default async function PaginaNovoProcesso() {
   const u = await exigirUsuario();
-  const setores = await listarSetores();
+  const [setores, aplicacoes] = await Promise.all([listarSetores(), aplicacoesParaVincular(u)]);
 
   return (
     <EditorProcesso
@@ -14,6 +15,7 @@ export default async function PaginaNovoProcesso() {
       codigo={null}
       numeroVersao={1}
       setores={setores}
+      aplicacoes={aplicacoes}
       podeEscolherSetor={u.papel === "ADMIN"}
       inicial={{
         titulo: "",

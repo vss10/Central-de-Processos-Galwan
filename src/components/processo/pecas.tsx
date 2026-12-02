@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import type { Passo } from "@/lib/arvore";
 import { estiloSetor } from "@/lib/cores";
 import type { NoEtapa, SetorMini } from "@/lib/tipos";
-import { listaFerramentas, previaTexto } from "@/lib/texto";
+import { ferramentasAlemDasAplicacoes, previaTexto } from "@/lib/texto";
 import { chavesCitadas, urlImagem } from "@/lib/imagens";
 import { Icone } from "../Icone";
 import { ChipSetor } from "../basicos";
@@ -52,7 +52,11 @@ export function CaixaEtapa({
 }) {
   const idDescricao = useId();
   const [printFalhou, setPrintFalhou] = useState(false);
-  const ferramentas = listaFerramentas(no.ferramentas);
+  // A caixa inteira é um botão: aqui a aplicação é só o nome; o link fica no painel da etapa.
+  const ferramentas = [
+    ...no.aplicacoes.map((a) => ({ nome: a.nome, aplicacao: true })),
+    ...ferramentasAlemDasAplicacoes(no.ferramentas, no.aplicacoes).map((nome) => ({ nome, aplicacao: false })),
+  ];
   const prints = compacta || printFalhou ? [] : chavesCitadas([no.descricao]);
   const mudaDeSetor = !setorContexto || setorContexto.id !== no.setor.id;
   const iconeTitulo = bloqueado ? (
@@ -108,9 +112,9 @@ export function CaixaEtapa({
             {(ferramentas.length > 0 || no.anexos.length > 0) && (
               <div className="caixa-rodape">
                 {ferramentas.slice(0, 4).map((f) => (
-                  <span key={f} className="ferramenta">
-                    {/claude|skill/i.test(f) ? <Icone nome="skill" tamanho={12} /> : <Icone nome="ferramenta" tamanho={12} />}
-                    {f}
+                  <span key={f.nome} className="ferramenta" data-aplicacao={f.aplicacao || undefined}>
+                    <Icone nome={f.aplicacao ? "aplicacao" : /claude|skill/i.test(f.nome) ? "skill" : "ferramenta"} tamanho={12} />
+                    {f.nome}
                   </span>
                 ))}
                 {no.anexos.length > 0 && (

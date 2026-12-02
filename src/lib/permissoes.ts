@@ -10,9 +10,10 @@
 //                    e, fora o administrador, só quem também pode ver. O responsável que muda de
 //                    setor deixa de editar um processo que não vê mais.
 //
-// Aplicações seguem as mesmas regras de ver e de saber que existe; quem não vê a aplicação não
-// recebe o link. Cadastrar, editar, mudar acesso e responder pedidos: administrador e gestor do
-// setor dono.
+// Aplicações seguem as mesmas regras de ver e de saber que existe, com o setor que usa a aplicação
+// no lugar do setor dono; quem não vê a aplicação não recebe o link. O setor que mantém a
+// aplicação (em geral o TI) sempre a vê. Editar, mudar acesso e responder pedidos: administrador e
+// os gestores do setor que usa e do setor que mantém.
 
 import type { Prisma } from "@prisma/client";
 
@@ -64,8 +65,24 @@ export function filtroConhecidos(u: QuemAcessa): Prisma.ProcessoWhereInput {
   return { OR: [{ visibilidade: { not: "OCULTO" } }, filtroVisiveis(u)] };
 }
 
-export function podeEditarAplicacao(u: QuemAcessa, a: { setorId: string }) {
-  return ehAdmin(u) || (u.papel === "GESTOR" && a.setorId === u.setorId);
+type AplicacaoAcesso = ProcessoAcesso & { mantidaPorId: string };
+
+export function podeVerAplicacao(u: QuemAcessa, a: AplicacaoAcesso) {
+  return podeVer(u, a) || a.mantidaPorId === u.setorId;
+}
+
+export function podeSaberQueAplicacaoExiste(u: QuemAcessa, a: AplicacaoAcesso) {
+  return a.visibilidade !== "OCULTO" || podeVerAplicacao(u, a);
+}
+
+export function podeEditarAplicacao(u: QuemAcessa, a: { setorId: string; mantidaPorId: string }) {
+  return ehAdmin(u) || (u.papel === "GESTOR" && (a.setorId === u.setorId || a.mantidaPorId === u.setorId));
+}
+
+// O gestor cadastra aplicações que o setor dele usa ou mantém; por isso o botão aparece para
+// qualquer gestor, e o servidor confere os dois setores escolhidos.
+export function podeCadastrarAplicacao(u: QuemAcessa) {
+  return ehAdmin(u) || u.papel === "GESTOR";
 }
 
 // `filtroConhecidos` para aplicações.
@@ -75,6 +92,7 @@ export function filtroAplicacoesConhecidas(u: QuemAcessa): Prisma.AplicacaoWhere
     OR: [
       { visibilidade: { not: "OCULTO" } },
       { setorId: u.setorId },
+      { mantidaPorId: u.setorId },
       { compartilhamentos: { some: { setorId: u.setorId } } },
     ],
   };

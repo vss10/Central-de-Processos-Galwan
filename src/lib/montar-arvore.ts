@@ -6,9 +6,9 @@
 // - "historico": vendo uma versão antiga, cada subprocesso aparece na versão que estava
 //   vigente quando aquela versão foi registrada (Etapa.subprocessoVersao), em todos os níveis.
 
-import { podeSaberQueExiste, podeVer, type QuemAcessa } from "./permissoes";
+import { podeSaberQueAplicacaoExiste, podeSaberQueExiste, podeVer, podeVerAplicacao, type QuemAcessa } from "./permissoes";
 import { tituloOculto } from "./texto";
-import type { AnexoView, NoEtapa, NoSub, SetorMini, TipoAnexo, TipoEtapa } from "./tipos";
+import type { AnexoView, AplicacaoNaEtapa, NoEtapa, NoSub, SetorMini, TipoAnexo, TipoEtapa } from "./tipos";
 
 export type ModoArvore = "vigente" | "historico";
 
@@ -24,6 +24,17 @@ export type AnexoBruto = {
   mime: string | null;
   tamanho: number | null;
   url: string | null;
+};
+
+// Aplicação vinculada a uma etapa, com o que é preciso para decidir o que a pessoa vê dela.
+export type AplicacaoBruta = {
+  id: string;
+  nome: string;
+  url: string;
+  visibilidade: string;
+  setorId: string;
+  mantidaPorId: string;
+  compartilhamentos: { setorId: string }[];
 };
 
 export type GalhoBruto = {
@@ -42,6 +53,7 @@ export type EtapaBruta = {
   responsavel: string;
   prazo: string;
   ferramentas: string;
+  aplicacoes: { aplicacao: AplicacaoBruta }[];
   setor: SetorMini | null;
   subprocessoId: string | null;
   subprocessoVersao: number | null;
@@ -109,6 +121,14 @@ export function paraAnexoView(a: AnexoBruto): AnexoView {
   };
 }
 
+// A oculta some para quem não a vê; a com acesso restrito vem sem o link.
+export function aplicacoesDaEtapa(u: QuemAcessa, vinculos: { aplicacao: AplicacaoBruta }[]): AplicacaoNaEtapa[] {
+  return vinculos
+    .map((v) => v.aplicacao)
+    .filter((a) => podeSaberQueAplicacaoExiste(u, a))
+    .map((a) => ({ id: a.id, nome: a.nome, url: podeVerAplicacao(u, a) ? a.url : null }));
+}
+
 // Número da versão do subprocesso que deve aparecer nesta etapa.
 export function versaoDoSub(modo: ModoArvore, etapa: Pick<EtapaBruta, "subprocessoVersao">, sub: ProcessoBruto) {
   if (modo === "historico" && etapa.subprocessoVersao) return Math.min(etapa.subprocessoVersao, sub.versaoAtual);
@@ -133,6 +153,7 @@ export function montarNos(
       responsavel: e.responsavel,
       prazo: e.prazo,
       ferramentas: e.ferramentas,
+      aplicacoes: aplicacoesDaEtapa(u, e.aplicacoes),
       anexos: e.anexos.map(paraAnexoView),
     };
     if (e.tipo === "SUBPROCESSO" && e.subprocessoId) {

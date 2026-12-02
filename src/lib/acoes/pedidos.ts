@@ -4,7 +4,14 @@ import { revalidatePath } from "next/cache";
 import { db } from "../db";
 import { exigirUsuario } from "../auth";
 import { dataHora } from "../formatos";
-import { podeEditar, podeEditarAplicacao, podeSaberQueExiste, podeVer } from "../permissoes";
+import {
+  podeEditar,
+  podeEditarAplicacao,
+  podeSaberQueAplicacaoExiste,
+  podeSaberQueExiste,
+  podeVer,
+  podeVerAplicacao,
+} from "../permissoes";
 import { avisoJaPedido } from "../texto";
 import type { Resultado } from "../tipos";
 
@@ -92,8 +99,8 @@ export async function pedirAcessoAplicacao(aplicacaoId: string): Promise<Resulta
     where: { id: aplicacaoId },
     include: { setor: { select: { nome: true } }, compartilhamentos: { select: { setorId: true } } },
   });
-  if (!a || !podeSaberQueExiste(u, a)) return { ok: false, erro: "Aplicação não encontrada." };
-  if (podeVer(u, a)) return { ok: false, erro: "Você já tem acesso a esta aplicação." };
+  if (!a || !podeSaberQueAplicacaoExiste(u, a)) return { ok: false, erro: "Aplicação não encontrada." };
+  if (podeVerAplicacao(u, a)) return { ok: false, erro: "Você já tem acesso a esta aplicação." };
 
   const aberto = await db.pedidoAplicacao.findFirst({
     where: { aplicacaoId: a.id, setorId: u.setorId, status: "PENDENTE" },

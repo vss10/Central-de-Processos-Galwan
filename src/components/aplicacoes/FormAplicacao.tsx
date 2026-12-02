@@ -3,32 +3,41 @@
 import { startTransition, useState, useTransition } from "react";
 import { removerAplicacao, salvarAplicacao } from "@/lib/acoes/aplicacoes";
 import { estiloSetor } from "@/lib/cores";
+import { quemMantem } from "@/lib/texto";
 import type { AplicacaoCartao, SetorMini, Visibilidade } from "@/lib/tipos";
 import { Icone } from "../Icone";
 import { Modal } from "../Modal";
 import { EscolhaVisibilidade } from "../processo/PainelAcesso";
 
+// Quem preenche: o gestor só cadastra aplicações que o setor dele usa ou mantém.
+export type QuemCadastra = { setorId: string; admin: boolean };
+
 type Props = {
   aplicacao: AplicacaoCartao | null; // null: cadastro novo
-  setores: SetorMini[]; // todos, para compartilhar
-  setoresDono: SetorMini[]; // onde a pessoa pode cadastrar
-  setorInicial?: string;
+  setores: SetorMini[];
+  quem: QuemCadastra;
+  setorInicial?: string; // setor que usa, sugerido pela página de onde veio
   aoFechar: () => void;
 };
 
-export function FormAplicacao({ aplicacao, setores, setoresDono, setorInicial, aoFechar }: Props) {
+export function FormAplicacao({ aplicacao, setores, quem, setorInicial, aoFechar }: Props) {
   const [nome, setNome] = useState(aplicacao?.nome ?? "");
   const [descricao, setDescricao] = useState(aplicacao?.descricao ?? "");
   const [url, setUrl] = useState(aplicacao?.url ?? "https://");
-  const [setorId, setSetorId] = useState(aplicacao?.setor.id ?? setorInicial ?? setoresDono[0]?.id ?? "");
+  const [setorId, setSetorId] = useState(aplicacao?.setor.id ?? setorInicial ?? quem.setorId);
+  // Quem cadastra costuma ser quem desenvolve (o TI): o setor dele vem como o que mantém.
+  const [mantidaPorId, setMantidaPorId] = useState(aplicacao?.mantidaPor.id ?? quem.setorId);
+  const [observacaoManutencao, setObservacaoManutencao] = useState(aplicacao?.observacaoManutencao ?? "");
   const [visibilidade, setVisibilidade] = useState<Visibilidade>(aplicacao?.visibilidade ?? "SETOR");
   const [compartilhados, setCompartilhados] = useState(new Set(aplicacao?.compartilhadoCom ?? []));
   const [confirmarRemocao, setConfirmarRemocao] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [pendente, iniciar] = useTransition();
 
-  const dono = setores.find((s) => s.id === setorId);
-  const outros = setores.filter((s) => s.id !== setorId);
+  const usadaPor = setores.find((s) => s.id === setorId);
+  const mantenedor = setores.find((s) => s.id === mantidaPorId);
+  const outros = setores.filter((s) => s.id !== setorId && s.id !== mantidaPorId);
+  const foraDoSetor = !quem.admin && setorId !== quem.setorId && mantidaPorId !== quem.setorId;
 
   function alternarSetor(id: string) {
     setCompartilhados((atual) => {
@@ -58,11 +67,13 @@ export function FormAplicacao({ aplicacao, setores, setoresDono, setorInicial, a
       salvarAplicacao({
         aplicacaoId: aplicacao?.id ?? null,
         setorId,
+        mantidaPorId,
+        observacaoManutencao,
         nome,
         descricao,
         url,
         visibilidade,
-        setoresIds: visibilidade === "PUBLICO" ? [] : [...compartilhados],
+        setoresIds: visibilidade === "PUBLICO" ? [] : outros.filter((s) => compartilhados.has(s.id)).map((s) => s.id),
       }),
     );
 
@@ -74,7 +85,9 @@ export function FormAplicacao({ aplicacao, setores, setoresDono, setorInicial, a
       rodape={
         confirmarRemocao ? (
           <>
-            <span className="form-aplicacao-confirmar">Remover a aplicação {aplicacao?.nome}? O link some para todos.</span>
+            <span className="form-aplicacao-confirmar">
+              Remover a aplicação {aplicacao?.nome}? O link some para todos, e ela sai das etapas dos processos que a usam.
+            </span>
             <button type="button" className="btn btn-fantasma" onClick={() => setConfirmarRemocao(false)}>
               Manter
             </button>
@@ -92,7 +105,7 @@ export function FormAplicacao({ aplicacao, setores, setoresDono, setorInicial, a
             <button type="button" className="btn btn-fantasma" onClick={aoFechar}>
               Cancelar
             </button>
-            <button type="button" className="btn btn-primario" onClick={salvar} disabled={pendente}>
+            <button type="button" className="btn btn-primario" onClick={salvar} disabled={pendente || foraDoSetor}>
               {pendente ? "Salvando…" : aplicacao ? "Salvar" : "Cadastrar"}
             </button>
           </>
@@ -105,32 +118,80 @@ export function FormAplicacao({ aplicacao, setores, setoresDono, setorInicial, a
             <Icone nome="alerta" /> {erro}
           </div>
         )}
+        <div className="campo">
+          <label htmlFor="ap-nome">Nome</label>
+          <input
+            id="ap-nome"
+            className="input"
+            value={nome}
+            maxLength={80}
+            onChange={(e) => setNome(e.target.value)}
+            placeholder="Ex.: Central de Pagamentos"
+          />
+        </div>
         <div className="linha-campos">
           <div className="campo">
-            <label htmlFor="ap-nome">Nome</label>
-            <input
-              id="ap-nome"
-              className="input"
-              value={nome}
-              maxLength={80}
-              onChange={(e) => setNome(e.target.value)}
-              placeholder="Ex.: Central de Pagamentos"
-            />
+            <label htmlFor="ap-setor">Usada por</label>
+            <select
+              id="ap-setor"
+              className="select"
+              value={setorId}
+              onChange={(e) => setSetorId(e.target.value)}
+              aria-describedby="ap-setor-ajuda"
+              aria-invalid={foraDoSetor || undefined}
+            >
+              {setores.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.nome}
+                </option>
+              ))}
+            </select>
+            <span id="ap-setor-ajuda" className="campo-ajuda">
+              A aplicação aparece na página deste setor.
+            </span>
           </div>
           <div className="campo">
-            <label htmlFor="ap-setor">Setor dono</label>
-            {!aplicacao && setoresDono.length > 1 ? (
-              <select id="ap-setor" className="select" value={setorId} onChange={(e) => setSetorId(e.target.value)}>
-                {setoresDono.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.nome}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input id="ap-setor" className="input" value={dono?.nome ?? ""} readOnly />
-            )}
+            <label htmlFor="ap-mantida">Mantida por</label>
+            <select
+              id="ap-mantida"
+              className="select"
+              value={mantidaPorId}
+              onChange={(e) => setMantidaPorId(e.target.value)}
+              aria-describedby="ap-mantida-ajuda"
+              aria-invalid={foraDoSetor || undefined}
+            >
+              {setores.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.nome}
+                </option>
+              ))}
+            </select>
+            <span id="ap-mantida-ajuda" className="campo-ajuda">
+              Quem desenvolve e dá suporte. Sempre abre a aplicação.
+            </span>
           </div>
+        </div>
+        {foraDoSetor && (
+          <span className="campo-erro" role="alert">
+            <Icone nome="alerta" tamanho={14} /> O seu setor precisa ser o que usa ou o que mantém a aplicação.
+          </span>
+        )}
+        <div className="campo">
+          <label htmlFor="ap-observacao-manutencao">Observação sobre quem mantém</label>
+          <input
+            id="ap-observacao-manutencao"
+            className="input"
+            value={observacaoManutencao}
+            maxLength={80}
+            onChange={(e) => setObservacaoManutencao(e.target.value)}
+            placeholder="Ex.: Opus (empresa externa)"
+            aria-describedby="ap-observacao-manutencao-ajuda"
+          />
+          <span id="ap-observacao-manutencao-ajuda" className="campo-ajuda">
+            {observacaoManutencao.trim()
+              ? `Aparece assim: ${quemMantem(mantenedor?.nome ?? "", observacaoManutencao.trim())}.`
+              : "Opcional. Use quando uma empresa externa também cuida da aplicação."}
+          </span>
         </div>
         <div className="campo">
           <label htmlFor="ap-descricao">Para que serve e quem usa</label>
@@ -162,7 +223,10 @@ export function FormAplicacao({ aplicacao, setores, setoresDono, setorInicial, a
           <span id="ap-acesso" className="campo-rotulo">
             Quem pode abrir
           </span>
-          <EscolhaVisibilidade setorNome={dono?.nome ?? "setor"} valor={visibilidade} aoMudar={setVisibilidade} oQue="aplicacao" />
+          <EscolhaVisibilidade setorNome={usadaPor?.nome ?? "setor"} valor={visibilidade} aoMudar={setVisibilidade} oQue="aplicacao" />
+          {visibilidade !== "PUBLICO" && mantenedor && mantidaPorId !== setorId && (
+            <p className="campo-ajuda">O setor {mantenedor.nome}, que mantém a aplicação, sempre abre.</p>
+          )}
         </div>
         {visibilidade !== "PUBLICO" && outros.length > 0 && (
           <div className="campo">
@@ -191,11 +255,11 @@ export function FormAplicacao({ aplicacao, setores, setoresDono, setorInicial, a
 
 export function BotaoCadastrarAplicacao({
   setores,
-  setoresDono,
+  quem,
   setorInicial,
 }: {
   setores: SetorMini[];
-  setoresDono: SetorMini[];
+  quem: QuemCadastra;
   setorInicial?: string;
 }) {
   const [aberto, setAberto] = useState(false);
@@ -205,7 +269,7 @@ export function BotaoCadastrarAplicacao({
         <Icone nome="mais" tamanho={16} /> Cadastrar aplicação
       </button>
       {aberto && (
-        <FormAplicacao aplicacao={null} setores={setores} setoresDono={setoresDono} setorInicial={setorInicial} aoFechar={() => setAberto(false)} />
+        <FormAplicacao aplicacao={null} setores={setores} quem={quem} setorInicial={setorInicial} aoFechar={() => setAberto(false)} />
       )}
     </>
   );

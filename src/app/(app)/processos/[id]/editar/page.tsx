@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { exigirUsuario } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { TIPO_IMAGEM } from "@/lib/imagens";
+import { aplicacoesParaVincular } from "@/lib/aplicacoes";
 import { podeEditar } from "@/lib/permissoes";
 import { listarSetores, resumosPorIds } from "@/lib/processos";
 import { EditorProcesso, type EtapaEd } from "@/components/editor/EditorProcesso";
@@ -10,9 +11,16 @@ import type { TipoAnexo, TipoEtapa } from "@/lib/tipos";
 
 export const metadata = { title: "Registrar nova versão" };
 
-export default async function PaginaEditar({ params }: { params: Promise<{ id: string }> }) {
+export default async function PaginaEditar({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ etapa?: string }>;
+}) {
   const u = await exigirUsuario();
   const { id } = await params;
+  const { etapa: etapaInicial } = await searchParams;
   const p = await db.processo.findUnique({
     where: { id },
     include: {
@@ -21,7 +29,13 @@ export default async function PaginaEditar({ params }: { params: Promise<{ id: s
         orderBy: { numero: "desc" },
         take: 1,
         include: {
-          etapas: { orderBy: { ordem: "asc" }, include: { galhos: { orderBy: { ordem: "asc" } } } },
+          etapas: {
+            orderBy: { ordem: "asc" },
+            include: {
+              galhos: { orderBy: { ordem: "asc" } },
+              aplicacoes: { orderBy: { aplicacao: { nome: "asc" } }, select: { aplicacaoId: true } },
+            },
+          },
           anexos: { where: { tipo: { not: TIPO_IMAGEM } }, orderBy: { criadoEm: "asc" } },
         },
       },
@@ -31,7 +45,12 @@ export default async function PaginaEditar({ params }: { params: Promise<{ id: s
   if (!podeEditar(u, p) || p.arquivado) redirect(`/processos/${p.id}`);
 
   const v = p.versoes[0];
-  const subs = await resumosPorIds(u, v.etapas.flatMap((e) => (e.subprocessoId ? [e.subprocessoId] : [])));
+  const [subs, aplicacoes] = await Promise.all([
+    resumosPorIds(u, v.etapas.flatMap((e) => (e.subprocessoId ? [e.subprocessoId] : []))),
+    aplicacoesParaVincular(u),
+  ]);
+  // As ocultas que a pessoa não vê ficam fora do editor; o servidor as mantém na etapa ao salvar.
+  const conhecidas = new Set(aplicacoes.map((a) => a.id));
 
   // Ordenadas por posição: dentro de cada lugar (tronco ou galho) a ordem da lista é a do processo.
   const etapas: EtapaEd[] = v.etapas.map((e) => {
@@ -46,6 +65,7 @@ export default async function PaginaEditar({ params }: { params: Promise<{ id: s
       responsavel: e.responsavel,
       prazo: e.prazo,
       ferramentas: e.ferramentas,
+      aplicacoes: e.aplicacoes.map((x) => x.aplicacaoId).filter((id) => conhecidas.has(id)),
       setorId: e.setorId,
       subprocessoId: sub ? e.subprocessoId : null,
       sub: sub && {
@@ -76,7 +96,9 @@ export default async function PaginaEditar({ params }: { params: Promise<{ id: s
       codigo={p.codigo}
       numeroVersao={p.versaoAtual + 1}
       setores={await listarSetores()}
+      aplicacoes={aplicacoes}
       podeEscolherSetor={false}
+      etapaInicial={etapaInicial}
       inicial={{
         titulo: p.titulo,
         resumo: p.resumo,

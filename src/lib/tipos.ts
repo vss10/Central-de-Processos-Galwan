@@ -15,7 +15,7 @@ export const ROTULO_PAPEL: Record<Papel, string> = {
 // O que cada papel pode fazer, dito do mesmo jeito no cadastro de pessoas e no texto da página.
 export const DESCRICAO_PAPEL: Record<Papel, string> = {
   MEMBRO: "vê e documenta processos do setor.",
-  GESTOR: "também edita qualquer processo do setor, cadastra as aplicações dele e controla o acesso.",
+  GESTOR: "também edita qualquer processo do setor, cadastra as aplicações que o setor usa ou mantém e controla o acesso.",
   ADMIN: "gerencia tudo.",
 };
 
@@ -109,6 +109,7 @@ export type NoEtapa = {
   responsavel: string;
   prazo: string;
   ferramentas: string;
+  aplicacoes: AplicacaoNaEtapa[]; // só as que a pessoa sabe que existem
   setor: SetorMini;
   anexos: AnexoView[];
   sub: NoSub | null;
@@ -124,6 +125,7 @@ export type EtapaEntrada = {
   responsavel: string;
   prazo: string;
   ferramentas: string;
+  aplicacoes: string[]; // ids das aplicações usadas na etapa
   setorId: string | null;
   subprocessoId: string | null;
   galhoChave: string | null; // em qual galho a etapa está (vazio = tronco do processo)
@@ -164,11 +166,19 @@ export type ProcessoEntrada = {
 
 export type Resultado<T extends object = object> = ({ ok: true } & T) | { ok: false; erro: string };
 
+// Aplicação citada numa etapa. Sem acesso, vem sem o link.
+export type AplicacaoNaEtapa = { id: string; nome: string; url: string | null };
+
+// O que o editor oferece para vincular a uma etapa: as aplicações que a pessoa sabe que existem.
+export type AplicacaoParaVincular = { id: string; nome: string; setor: SetorMini };
+
 export type AplicacaoCartao = {
   id: string;
   nome: string;
   descricao: string;
-  setor: SetorMini;
+  setor: SetorMini; // quem usa
+  mantidaPor: SetorMini;
+  observacaoManutencao: string; // quem mais cuida, fora o setor (ex.: "Opus")
   visibilidade: Visibilidade;
   // Só para quem vê a aplicação: sem acesso, o link não sai do servidor.
   url: string | null;
@@ -176,11 +186,15 @@ export type AplicacaoCartao = {
   editavel: boolean;
   compartilhadoCom: string[]; // só para quem edita
   jaPedido: string | null; // aviso do pedido do setor de quem vê, ainda sem resposta
+  // Processos vigentes com alguma etapa que usa a aplicação, entre os que a pessoa sabe que existem.
+  usadaEm: { id: string; codigo: string; titulo: string }[];
 };
 
 export type AplicacaoEntrada = {
   aplicacaoId: string | null;
-  setorId: string; // só na criação
+  setorId: string; // quem usa
+  mantidaPorId: string;
+  observacaoManutencao: string;
   nome: string;
   descricao: string;
   url: string;

@@ -12,7 +12,7 @@
 // - acesso: "Toda a Galwan" / "Só o setor" (nunca Público).
 // A terminologia Galwan (condômino, fração ideal, adesão ao condomínio, taxa de administração,
 // coligada) fica como está. Contagens usam plural() de formatos.ts, nunca "(s)".
-import { plural } from "./formatos";
+import { normalizar, plural } from "./formatos";
 import type { NumerosProcesso } from "./tipos";
 
 // O print vira "(ver print)" colado ao texto que o anuncia: "indicado abaixo:" + print fica
@@ -133,6 +133,15 @@ export function listaFerramentas(texto: string) {
     .map((f) => f.trim())
     .filter(Boolean);
 }
+
+// As ferramentas escritas à mão, sem repetir a aplicação vinculada à etapa que tem o mesmo nome.
+export function ferramentasAlemDasAplicacoes(texto: string, aplicacoes: { nome: string }[]) {
+  const nomes = new Set(aplicacoes.map((a) => normalizar(a.nome).trim()));
+  return listaFerramentas(texto).filter((f) => !nomes.has(normalizar(f)));
+}
+
+// "TI / Opus": o setor que mantém a aplicação e, se houver, quem mais cuida dela.
+export const quemMantem = (setor: string, observacao: string) => (observacao ? `${setor} / ${observacao}` : setor);
 
 // Texto em partes, com `realce` nas que casam com algum termo da busca. Compara sem acento e sem
 // caixa, como o filtro da busca, mas devolve o texto original.

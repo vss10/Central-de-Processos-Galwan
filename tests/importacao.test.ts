@@ -188,7 +188,7 @@ beforeAll(async () => {
     resultado: "",
     instrucoes: "",
     mudancas: "",
-    etapas: [{ chave: "j1", tipo: "TAREFA", titulo: "Redigir", descricao: "", responsavel: "", prazo: "", ferramentas: "", setorId: null, subprocessoId: null, galhoChave: null, galhos: [] }],
+    etapas: [{ chave: "j1", tipo: "TAREFA", titulo: "Redigir", descricao: "", responsavel: "", prazo: "", ferramentas: "", aplicacoes: [], setorId: null, subprocessoId: null, galhoChave: null, galhos: [] }],
     anexos: [],
   });
   if (!r.ok) throw new Error(r.erro);

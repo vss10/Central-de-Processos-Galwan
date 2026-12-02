@@ -1089,6 +1089,32 @@ button.faixa-rotulo:hover .faixa-nome {
   color: var(--azul-claro-texto);
 }
 
+/* Aplicação cadastrada na Central: a borda a separa das ferramentas escritas à mão. Fora da caixa
+   da etapa ela é um link (abre a aplicação ou, sem acesso, o cartão dela para pedir). */
+.ferramenta[data-aplicacao],
+.ferramenta-aplicacao {
+  border: 1px solid color-mix(in srgb, var(--azul-claro) 40%, white);
+}
+
+.ferramenta-aplicacao {
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+}
+
+.ferramenta-aplicacao:hover {
+  background: color-mix(in srgb, var(--azul-claro) 22%, white);
+}
+
+.ferramenta-aplicacao[data-restrita] {
+  border-style: dashed;
+  background: var(--fundo-sutil);
+  color: var(--ink-muted);
+}
+
+.ferramenta-aplicacao[data-restrita]:hover {
+  background: color-mix(in srgb, var(--ink-muted) 10%, white);
+}
+
 .anexo-contagem {
   display: inline-flex;
   align-items: center;
@@ -5210,6 +5236,89 @@ button.opcao-galho[aria-pressed="true"]:hover {
 
 .ca-rodape .pedido-enviado {
   font-size: var(--fs-meta);
+}
+
+/* Quem mantém e onde é usada: informação de apoio, abaixo da descrição. */
+.ca-detalhes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+}
+
+.ca-detalhes li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.ca-detalhes svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.ca-detalhes b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Sublinhado sempre: no meio do texto, o link não pode depender só da cor. */
+.ca-detalhes .codigo {
+  color: var(--azul);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ca-detalhes .codigo:hover {
+  text-decoration-thickness: 2px;
+}
+
+.secao-aplicacoes-mantidas {
+  margin: var(--e-6) 0 var(--e-3);
+}
+
+/* Editor: aplicações vinculadas à etapa, cada uma com o botão de tirar (24px, o alvo mínimo). */
+.vinculos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.vinculo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 3px 3px 10px;
+  border: 1px solid color-mix(in srgb, var(--azul-claro) 40%, white);
+  border-radius: var(--raio-controle);
+  background: color-mix(in srgb, var(--azul-claro) 12%, white);
+  color: var(--azul-claro-texto);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}
+
+.vinculo-tirar {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--raio-mini);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.vinculo-tirar:hover {
+  background: color-mix(in srgb, var(--azul-claro) 25%, white);
 }
 
 .secao-aplicacoes {

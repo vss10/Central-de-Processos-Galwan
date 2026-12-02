@@ -4,12 +4,15 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "../db";
 import { exigirUsuario } from "../auth";
-import { podeEditarAplicacao } from "../permissoes";
+import { podeCadastrarAplicacao, podeEditarAplicacao } from "../permissoes";
+import { quemMantem } from "../texto";
 import type { AplicacaoEntrada, Resultado } from "../tipos";
 
 const esquemaAplicacao = z.object({
   aplicacaoId: z.string().nullable(),
   setorId: z.string(),
+  mantidaPorId: z.string(),
+  observacaoManutencao: z.string().trim().max(80, "A observação sobre quem mantém passa de 80 caracteres."),
   nome: z.string().trim().min(2, "Dê um nome à aplicação.").max(80, "O nome passa de 80 caracteres."),
   descricao: z.string().trim().max(400, "A descrição passa de 400 caracteres."),
   // Só http e https: um "javascript:" no link viraria código rodando no clique de quem abre.
@@ -22,7 +25,12 @@ const esquemaAplicacao = z.object({
   setoresIds: z.array(z.string()).max(100),
 });
 
-const SEM_PERMISSAO = "Só o administrador e o gestor do setor cadastram e editam as aplicações dele.";
+const SEM_PERMISSAO = "Só o administrador e os gestores do setor que usa e do setor que mantém editam esta aplicação.";
+const SEM_CADASTRO = "Só o administrador e os gestores de setor cadastram aplicações.";
+const FORA_DO_SETOR = "O seu setor precisa ser o que usa ou o que mantém a aplicação.";
+
+const mantidaPor = (setor: { id: string }, mantenedor: { id: string; nome: string }, observacao: string) =>
+  mantenedor.id === setor.id && !observacao ? "" : `, mantida pelo setor ${quemMantem(mantenedor.nome, observacao)}`;
 
 export async function salvarAplicacao(bruto: AplicacaoEntrada): Promise<Resultado<{ id: string }>> {
   const u = await exigirUsuario();
@@ -30,21 +38,37 @@ export async function salvarAplicacao(bruto: AplicacaoEntrada): Promise<Resultad
   if (!lido.success) return { ok: false, erro: lido.error.issues[0]?.message ?? "Dados inválidos." };
   const e = lido.data;
 
-  // O setor dono não muda depois do cadastro.
   const existente = e.aplicacaoId ? await db.aplicacao.findUnique({ where: { id: e.aplicacaoId } }) : null;
   if (e.aplicacaoId && !existente) return { ok: false, erro: "Aplicação não encontrada." };
-  const setor = await db.setor.findUnique({ where: { id: existente?.setorId ?? e.setorId } });
-  if (!setor) return { ok: false, erro: "Setor inválido." };
-  if (!podeEditarAplicacao(u, { setorId: setor.id })) return { ok: false, erro: SEM_PERMISSAO };
+  if (existente ? !podeEditarAplicacao(u, existente) : !podeCadastrarAplicacao(u)) {
+    return { ok: false, erro: existente ? SEM_PERMISSAO : SEM_CADASTRO };
+  }
+  const [setor, mantenedor] = await Promise.all([
+    db.setor.findUnique({ where: { id: e.setorId } }),
+    db.setor.findUnique({ where: { id: e.mantidaPorId } }),
+  ]);
+  if (!setor || !mantenedor) return { ok: false, erro: "Setor inválido." };
+  // Vale também na edição: quem edita não pode tirar a aplicação dos setores de que cuida.
+  if (!podeEditarAplicacao(u, { setorId: setor.id, mantidaPorId: mantenedor.id })) return { ok: false, erro: FORA_DO_SETOR };
 
+  // O setor que usa e o que mantém já veem a aplicação; compartilhar com eles seria redundante.
   const validos = await db.setor.findMany({ where: { id: { in: e.setoresIds } }, select: { id: true } });
-  const compartilhar = e.visibilidade === "PUBLICO" ? [] : validos.map((s) => s.id).filter((id) => id !== setor.id);
-  const dados = { nome: e.nome, descricao: e.descricao, url: e.url, visibilidade: e.visibilidade };
+  const compartilhar =
+    e.visibilidade === "PUBLICO" ? [] : validos.map((s) => s.id).filter((id) => id !== setor.id && id !== mantenedor.id);
+  const dados = {
+    nome: e.nome,
+    descricao: e.descricao,
+    url: e.url,
+    visibilidade: e.visibilidade,
+    setorId: setor.id,
+    mantidaPorId: mantenedor.id,
+    observacaoManutencao: e.observacaoManutencao,
+  };
 
   const id = await db.$transaction(async (tx) => {
     const a = existente
       ? await tx.aplicacao.update({ where: { id: existente.id }, data: dados })
-      : await tx.aplicacao.create({ data: { ...dados, setorId: setor.id, criadoPorId: u.id } });
+      : await tx.aplicacao.create({ data: { ...dados, criadoPorId: u.id } });
     await tx.compartilhamentoAplicacao.deleteMany({ where: { aplicacaoId: a.id, setorId: { notIn: compartilhar } } });
     for (const setorId of compartilhar) {
       await tx.compartilhamentoAplicacao.upsert({
@@ -56,7 +80,7 @@ export async function salvarAplicacao(bruto: AplicacaoEntrada): Promise<Resultad
     await tx.evento.create({
       data: {
         tipo: existente ? "APLICACAO_ALTERADA" : "APLICACAO_CRIADA",
-        descricao: `${existente ? "alterou" : "cadastrou"} a aplicação ${a.nome}, do setor ${setor.nome}`,
+        descricao: `${existente ? "alterou" : "cadastrou"} a aplicação ${a.nome}, do setor ${setor.nome}${mantidaPor(setor, mantenedor, e.observacaoManutencao)}`,
         usuarioId: u.id,
       },
     });

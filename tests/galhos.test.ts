@@ -19,6 +19,7 @@ const plana = (id: string, extra: Partial<EtapaPlana> = {}): EtapaPlana => ({
   responsavel: "",
   prazo: "",
   ferramentas: "",
+  aplicacoes: [],
   setor: null,
   subprocessoId: null,
   subprocessoVersao: null,

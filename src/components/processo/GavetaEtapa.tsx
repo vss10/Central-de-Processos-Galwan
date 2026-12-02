@@ -20,7 +20,8 @@ import { estiloSetor } from "@/lib/cores";
 import { Icone } from "../Icone";
 import { ChipSetor, Markdown } from "../basicos";
 import { ListaAnexos } from "../ListaAnexos";
-import { avisoRestrito, contarTarefas, listaFerramentas } from "@/lib/texto";
+import { avisoRestrito, contarTarefas, ferramentasAlemDasAplicacoes } from "@/lib/texto";
+import { EtiquetaAplicacao } from "./EtiquetaAplicacao";
 import { PedirAcesso } from "./PedirAcesso";
 
 // Lista de tarefas que se marca (no Executar). Cada item é identificado pela posição dele no
@@ -63,20 +64,23 @@ const COMPONENTES_TAREFA: Components = { input: SemCaixa, li: ItemTarefa };
 // Na bifurcação, `aoEscolher` (só no Executar) transforma a lista de caminhos em botões de
 // escolha; no painel da etapa, ela só descreve os caminhos, porque o caminho se escolhe no
 // cabeçalho. Com `marcaveis` (Executar), a lista de tarefas de "Como fazer" se marca e mostra a
-// contagem.
+// contagem. Com `hrefVincular` (quem edita o processo), "Ferramentas e apoio" leva ao editor para
+// vincular aplicações a esta etapa.
 export function DetalheEtapa({
   passo,
   escolhido,
   aoEscolher,
   marcaveis,
+  hrefVincular,
 }: {
   passo: Passo;
   escolhido?: string;
   aoEscolher?: (galhoId: string) => void;
   marcaveis?: Marcaveis;
+  hrefVincular?: string;
 }) {
   const { no, bloqueado } = passo;
-  const ferramentas = listaFerramentas(no.ferramentas);
+  const ferramentas = ferramentasAlemDasAplicacoes(no.ferramentas, no.aplicacoes);
   const decisao = no.tipo === "DECISAO";
   const tarefas = contarTarefas(no.descricao);
   return (
@@ -153,16 +157,28 @@ export function DetalheEtapa({
           </span>
         </div>
       )}
-      {ferramentas.length > 0 && (
+      {(no.aplicacoes.length > 0 || ferramentas.length > 0 || hrefVincular) && (
         <section className="det-secao">
           <h3 className="rotulo">Ferramentas e apoio</h3>
           <div className="grupo-botoes">
+            {no.aplicacoes.map((a) => (
+              <EtiquetaAplicacao key={a.id} a={a} />
+            ))}
             {ferramentas.map((f) => (
               <span key={f} className="ferramenta">
                 <Icone nome={/claude|skill/i.test(f) ? "skill" : "ferramenta"} tamanho={13} /> {f}
               </span>
             ))}
+            {hrefVincular && (
+              <Link href={hrefVincular} className="btn btn-fantasma btn-sm">
+                <Icone nome={no.aplicacoes.length ? "editar" : "mais"} tamanho={16} />
+                {no.aplicacoes.length ? "Alterar aplicações" : "Vincular aplicação"}
+              </Link>
+            )}
           </div>
+          {hrefVincular && (
+            <p className="campo-ajuda">Abre o editor nesta etapa. O vínculo entra na próxima versão do processo.</p>
+          )}
         </section>
       )}
       {no.descricao && (
@@ -189,7 +205,7 @@ export function DetalheEtapa({
           <ListaAnexos anexos={no.anexos} />
         </section>
       )}
-      {!bloqueado && !decisao && !no.descricao && !ferramentas.length && !no.anexos.length && (
+      {!bloqueado && !decisao && !no.descricao && !ferramentas.length && !no.aplicacoes.length && !no.anexos.length && (
         <p className="suave">Nenhuma instrução detalhada foi registrada para esta etapa.</p>
       )}
     </>
@@ -230,6 +246,7 @@ export function GavetaEtapa({
   mostrarPosicao,
   outroCaminho,
   hrefExecutar,
+  hrefVincular,
 }: {
   passo: Passo;
   proxima?: Passo;
@@ -243,6 +260,7 @@ export function GavetaEtapa({
   aoFechar: () => void;
   aoNavegar: (indice: number) => void;
   hrefExecutar?: string;
+  hrefVincular?: string;
 }) {
   const { no } = passo;
   const ref = useRef<HTMLElement>(null);
@@ -331,7 +349,7 @@ export function GavetaEtapa({
           </div>
         </div>
         <div key={passo.numeracao} className="det-corpo det-troca" data-direcao={direcao}>
-          <DetalheEtapa passo={passo} />
+          <DetalheEtapa passo={passo} hrefVincular={hrefVincular} />
         </div>
         {passaDeSetor && (
           <div

@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { estiloSetor } from "@/lib/cores";
 import { data, dataHora, plural, relativo } from "@/lib/formatos";
 import { pedidoAberto } from "@/lib/pedidos";
-import { podeEditar, podeSaberQueExiste } from "@/lib/permissoes";
+import { filtroAplicacoesConhecidas, podeEditar, podeSaberQueExiste } from "@/lib/permissoes";
 import { carregarProcesso, listarOndeEUsado, listarSetores } from "@/lib/processos";
 import { achatar, todasAsEtapas } from "@/lib/arvore";
 import { Icone } from "@/components/Icone";
@@ -23,8 +23,9 @@ import {
   VisoesProcesso,
 } from "@/components/processo/VisoesProcesso";
 import { PainelAcesso } from "@/components/processo/PainelAcesso";
+import { EtiquetaAplicacao } from "@/components/processo/EtiquetaAplicacao";
 import { PedirAcesso } from "@/components/processo/PedirAcesso";
-import { avisoJaPedido, avisoRestrito, listaFerramentas } from "@/lib/texto";
+import { avisoJaPedido, avisoRestrito, ferramentasAlemDasAplicacoes } from "@/lib/texto";
 import type { AnexoView, Visibilidade } from "@/lib/tipos";
 
 type Aba = "fluxo" | "documentacao" | "historico" | "uso" | "acesso";
@@ -87,6 +88,9 @@ export default async function PaginaProcesso({
   const editavel = podeEditar(u, p);
   const vendoAntiga = versao.numero !== p.versaoAtual;
   const usos = await listarOndeEUsado(u, p.id);
+  // Sem aplicação que a pessoa possa vincular, o editor nem mostra o campo: o painel não oferece.
+  const podeVincular =
+    editavel && !p.arquivado && !vendoAntiga && (await db.aplicacao.count({ where: filtroAplicacoesConhecidas(u) })) > 0;
   const abasValidas: Aba[] = ["fluxo", "documentacao", "historico", "uso", ...(editavel ? (["acesso"] as Aba[]) : [])];
   const aba: Aba = abasValidas.includes(sp.aba as Aba) ? (sp.aba as Aba) : "fluxo";
   const qs = (a: Aba) => `?aba=${a}${vendoAntiga ? `&v=${versao.numero}` : ""}`;
@@ -94,7 +98,8 @@ export default async function PaginaProcesso({
   const registrada = Number(sp.registrada) === p.versaoAtual ? p.versaoAtual : undefined;
 
   const passos = achatar(etapas);
-  const ferramentas = [...new Set(passos.flatMap((x) => listaFerramentas(x.no.ferramentas)))];
+  const aplicacoes = [...new Map(passos.flatMap((x) => x.no.aplicacoes).map((a) => [a.id, a])).values()];
+  const ferramentas = [...new Set(passos.flatMap((x) => ferramentasAlemDasAplicacoes(x.no.ferramentas, x.no.aplicacoes)))];
   // Anexos de todos os caminhos, não só do que está no percurso; cada um com a etapa de onde vem.
   const comAnexos = todasAsEtapas(etapas).filter((x) => x.no.anexos.length > 0);
   const anexosEtapas: AnexoView[] = comAnexos.flatMap((x) => x.no.anexos);
@@ -112,6 +117,7 @@ export default async function PaginaProcesso({
       aba={aba}
       hrefEtapas={qs("fluxo")}
       hrefExecutar={vendoAntiga ? undefined : `/executar/${p.id}`}
+      hrefVincular={podeVincular ? `/processos/${p.id}/editar` : undefined}
     >
       <div className="trilha">
         <Link href="/processos">Processos</Link>
@@ -274,10 +280,13 @@ export default async function PaginaProcesso({
                 </>
               )}
             </div>
-            {ferramentas.length > 0 && (
+            {(aplicacoes.length > 0 || ferramentas.length > 0) && (
               <div className="cartao cartao-corpo">
                 <h3 className="rotulo rotulo-secao">Ferramentas citadas nas etapas</h3>
                 <div className="grupo-botoes">
+                  {aplicacoes.map((a) => (
+                    <EtiquetaAplicacao key={a.id} a={a} />
+                  ))}
                   {ferramentas.map((f) => (
                     <span key={f} className="ferramenta">
                       <Icone nome={/claude|skill/i.test(f) ? "skill" : "ferramenta"} tamanho={13} /> {f}

@@ -7,7 +7,8 @@ import type { AplicacaoCartao, ProcessoResumo, SetorMini } from "./tipos";
 export type SetorNoMapa = {
   setor: SetorMini;
   processos: number; // do setor, que a pessoa sabe que existem (os com cadeado também)
-  aplicacoes: number; // do setor, que a pessoa sabe que existem
+  aplicacoes: number; // que o setor usa, entre as que a pessoa sabe que existem
+  mantem: number; // que o setor mantém para outros setores
   participa: number; // processos de outros setores, que a pessoa vê, com etapas neste setor
   meu: boolean;
 };
@@ -20,22 +21,24 @@ export type Ligacao = { a: string; b: string; processos: ProcessoNaLigacao[] };
 export function nosDoMapa(
   setores: SetorMini[],
   processos: ProcessoResumo[],
-  aplicacoes: Pick<AplicacaoCartao, "setor">[],
+  aplicacoes: Pick<AplicacaoCartao, "setor" | "mantidaPor">[],
   meuSetorId: string,
 ): SetorNoMapa[] {
   return setores.map((setor) => ({
     setor,
     processos: processos.filter((p) => p.setor.id === setor.id).length,
     aplicacoes: aplicacoes.filter((a) => a.setor.id === setor.id).length,
+    mantem: aplicacoes.filter((a) => a.mantidaPor.id === setor.id && a.setor.id !== setor.id).length,
     participa: processos.filter((p) => !p.restrito && p.setor.id !== setor.id && p.numeros.setores.some((s) => s.id === setor.id)).length,
     meu: setor.id === meuSetorId,
   }));
 }
 
-export function resumoDoSetor(n: Pick<SetorNoMapa, "processos" | "aplicacoes" | "participa">) {
+export function resumoDoSetor(n: Pick<SetorNoMapa, "processos" | "aplicacoes" | "mantem" | "participa">) {
   const proprio = [
     n.processos ? plural(n.processos, "processo", "processos") : "",
     n.aplicacoes ? plural(n.aplicacoes, "aplicação", "aplicações") : "",
+    n.mantem ? `mantém ${plural(n.mantem, "aplicação", "aplicações")}` : "",
   ].filter(Boolean);
   if (proprio.length) return proprio.join(" · ");
   if (n.participa) return `participa de ${plural(n.participa, "processo", "processos")}`;

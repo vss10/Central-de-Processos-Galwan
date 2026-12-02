@@ -407,7 +407,16 @@ export async function montarRascunho(u: QuemAcessa, pacote: Pacote, origem: stri
   const novaChave = () => `imp${++contador}`;
   const etapas: EtapaEntrada[] = [];
   const anexos: AnexoEntrada[] = [];
-  const vazia = () => ({ descricao: "", responsavel: "", prazo: "", ferramentas: "", setorId: null, subprocessoId: null, galhos: [] });
+  const vazia = () => ({
+    descricao: "",
+    responsavel: "",
+    prazo: "",
+    ferramentas: "",
+    aplicacoes: [],
+    setorId: null,
+    subprocessoId: null,
+    galhos: [],
+  });
   const idSetor = (valor: string | undefined) => (valor ? (setorPorNome.get(normalizarNome(valor))?.id ?? null) : null);
 
   const incluirAnexo = async (a: AnexoArquivo, etapaChave: string | null) => {

@@ -36,6 +36,8 @@ let n = 0;
 const entrada = (setor: string, visibilidade: Visibilidade, extra: Partial<AplicacaoEntrada> = {}): AplicacaoEntrada => ({
   aplicacaoId: null,
   setorId: setores[setor].id,
+  mantidaPorId: setores[setor].id,
+  observacaoManutencao: "",
   nome: `Aplicação ${++n}`,
   descricao: "Para que serve e quem usa",
   url: `https://app${n}.galwan.com.br`,
@@ -44,10 +46,10 @@ const entrada = (setor: string, visibilidade: Visibilidade, extra: Partial<Aplic
   ...extra,
 });
 
-// Cadastra como o gestor do setor e devolve o id.
-async function cadastrar(setor: string, visibilidade: Visibilidade, extra: Partial<AplicacaoEntrada> = {}) {
+// Cadastra como o gestor do setor (ou `quem`) e devolve o id.
+async function cadastrar(setor: string, visibilidade: Visibilidade, extra: Partial<AplicacaoEntrada> = {}, quem?: Pessoa) {
   const antes = atual;
-  atual = gente[`gestor${setor}`];
+  atual = quem ?? gente[`gestor${setor}`];
   const r = await m.salvarAplicacao(entrada(setor, visibilidade, extra));
   atual = antes;
   if (!r.ok) throw new Error(r.erro);
@@ -67,7 +69,7 @@ beforeAll(async () => {
     listarAplicacoes: (await import("@/lib/aplicacoes")).listarAplicacoes,
     pedidosPendentes: (await import("@/lib/pedidos")).pedidosPendentes,
   };
-  for (const [sigla, nome] of [["FIN", "Financeiro"], ["SUP", "Suprimentos"], ["OBR", "Obra"]]) {
+  for (const [sigla, nome] of [["FIN", "Financeiro"], ["SUP", "Suprimentos"], ["OBR", "Obra"], ["TI", "TI"]]) {
     setores[sigla] = await m.db.setor.create({ data: { nome, slug: sigla.toLowerCase(), sigla, cor: "#4a6fa5" } });
   }
   const pessoa = async (chave: string, nome: string, papel: string, setor: string) => {
@@ -81,6 +83,8 @@ beforeAll(async () => {
   await pessoa("bia", "Bia", "MEMBRO", "SUP");
   await pessoa("gestorOBR", "Otto", "GESTOR", "OBR");
   await pessoa("admin", "Adm", "ADMIN", "OBR");
+  await pessoa("gestorTI", "Tito", "GESTOR", "TI");
+  await pessoa("membroTI", "Téo", "MEMBRO", "TI");
 }, 60_000);
 
 afterAll(async () => {
@@ -100,12 +104,11 @@ describe("cadastro de aplicações", () => {
     expect(await m.db.evento.count({ where: { tipo: "APLICACAO_CRIADA", usuarioId: gente.gestorFIN.id } })).toBeGreaterThan(0);
   });
 
-  it("membro do setor e gestor de outro setor não cadastram; o administrador cadastra em qualquer setor", async () => {
-    const erro = { ok: false, erro: expect.stringContaining("administrador e o gestor do setor") };
+  it("membro não cadastra; gestor só com o próprio setor usando ou mantendo; o administrador em qualquer setor", async () => {
     atual = gente.membroFIN;
-    expect(await m.salvarAplicacao(entrada("FIN", "SETOR"))).toEqual(erro);
+    expect(await m.salvarAplicacao(entrada("FIN", "SETOR"))).toEqual({ ok: false, erro: expect.stringContaining("gestores de setor cadastram") });
     atual = gente.gestorSUP;
-    expect(await m.salvarAplicacao(entrada("FIN", "SETOR"))).toEqual(erro);
+    expect(await m.salvarAplicacao(entrada("FIN", "SETOR"))).toEqual({ ok: false, erro: expect.stringContaining("o que usa ou o que mantém") });
     atual = gente.admin;
     expect((await m.salvarAplicacao(entrada("FIN", "SETOR"))).ok).toBe(true);
   });
@@ -117,13 +120,17 @@ describe("cadastro de aplicações", () => {
     }
   });
 
-  it("editar não troca o setor dono; abrir para toda a Galwan tira os setores escolhidos", async () => {
+  it("editar troca o setor que usa, se quem edita continua cuidando dela; toda a Galwan tira os setores escolhidos", async () => {
     const id = await cadastrar("FIN", "SETOR", { setoresIds: [setores.SUP.id] });
     atual = gente.gestorFIN;
-    const r = await m.salvarAplicacao(entrada("FIN", "PUBLICO", { aplicacaoId: id, setorId: setores.OBR.id, nome: "Nome novo", setoresIds: [setores.SUP.id] }));
+    const longe = entrada("FIN", "SETOR", { aplicacaoId: id, setorId: setores.OBR.id, mantidaPorId: setores.OBR.id });
+    expect(await m.salvarAplicacao(longe)).toEqual({ ok: false, erro: expect.stringContaining("o que usa ou o que mantém") });
+    const r = await m.salvarAplicacao(
+      entrada("FIN", "PUBLICO", { aplicacaoId: id, setorId: setores.OBR.id, nome: "Nome novo", setoresIds: [setores.SUP.id] }),
+    );
     expect(r.ok).toBe(true);
     const a = await m.db.aplicacao.findUniqueOrThrow({ where: { id }, include: { compartilhamentos: true } });
-    expect(a).toMatchObject({ setorId: setores.FIN.id, nome: "Nome novo", visibilidade: "PUBLICO" });
+    expect(a).toMatchObject({ setorId: setores.OBR.id, mantidaPorId: setores.FIN.id, nome: "Nome novo", visibilidade: "PUBLICO" });
     expect(a.compartilhamentos).toEqual([]);
   });
 
@@ -134,6 +141,66 @@ describe("cadastro de aplicações", () => {
     atual = gente.gestorFIN;
     expect(await m.removerAplicacao(id)).toEqual({ ok: true });
     expect(await m.db.aplicacao.findUnique({ where: { id } })).toBeNull();
+  });
+});
+
+describe("aplicação usada por um setor e mantida por outro", () => {
+  const doTiParaFinanceiro = (extra: Partial<AplicacaoEntrada> = {}) =>
+    cadastrar("FIN", "SETOR", { mantidaPorId: setores.TI.id, ...extra }, gente.gestorTI);
+
+  it("o gestor do TI cadastra para o Financeiro; ela fica no Financeiro, mantida pelo TI", async () => {
+    const id = await doTiParaFinanceiro();
+    expect(await m.db.aplicacao.findUniqueOrThrow({ where: { id } })).toMatchObject({ setorId: setores.FIN.id, mantidaPorId: setores.TI.id });
+    expect(await vista(gente.membroFIN, id)).toMatchObject({
+      setor: { id: setores.FIN.id },
+      mantidaPor: { id: setores.TI.id },
+      editavel: false,
+    });
+  });
+
+  it("guarda a observação de quem mais mantém, sem espaços nas pontas, e todos a leem", async () => {
+    const id = await doTiParaFinanceiro({ observacaoManutencao: "  Opus (empresa externa) " });
+    expect(await vista(gente.ana, id)).toMatchObject({ observacaoManutencao: "Opus (empresa externa)", restrita: true });
+    const { nome } = await m.db.aplicacao.findUniqueOrThrow({ where: { id } });
+    const evento = await m.db.evento.findFirstOrThrow({ where: { tipo: "APLICACAO_CRIADA", descricao: { contains: `${nome},` } } });
+    expect(evento.descricao).toContain("mantida pelo setor TI / Opus (empresa externa)");
+    atual = gente.gestorTI;
+    expect(await m.salvarAplicacao(entrada("FIN", "SETOR", { aplicacaoId: id, mantidaPorId: setores.TI.id, observacaoManutencao: "x".repeat(81) }))).toEqual({
+      ok: false,
+      erro: "A observação sobre quem mantém passa de 80 caracteres.",
+    });
+  });
+
+  it("os gestores dos dois setores editam; o TI sempre abre, mesmo sem ser escolhido", async () => {
+    const id = await doTiParaFinanceiro();
+    expect(await vista(gente.gestorTI, id)).toMatchObject({ editavel: true, restrita: false });
+    expect(await vista(gente.gestorFIN, id)).toMatchObject({ editavel: true, restrita: false });
+    expect(await vista(gente.membroTI, id)).toMatchObject({ editavel: false, restrita: false, url: expect.stringMatching(/^https:/) });
+    expect(await vista(gente.ana, id)).toMatchObject({ restrita: true, url: null });
+  });
+
+  it("oculta: o TI sabe dela; os outros setores, não", async () => {
+    const id = await doTiParaFinanceiro({ visibilidade: "OCULTO" });
+    expect(await vista(gente.membroTI, id)).toMatchObject({ restrita: false });
+    expect(await vista(gente.ana, id)).toBeUndefined();
+  });
+
+  it("não guarda compartilhamento com o setor que já abre por manter a aplicação", async () => {
+    const id = await doTiParaFinanceiro({ setoresIds: [setores.TI.id, setores.OBR.id] });
+    const a = await m.db.aplicacao.findUniqueOrThrow({ where: { id }, include: { compartilhamentos: true } });
+    expect(a.compartilhamentos.map((c) => c.setorId)).toEqual([setores.OBR.id]);
+  });
+
+  it("o pedido de acesso aparece também para o gestor do TI, que pode liberar", async () => {
+    const id = await doTiParaFinanceiro();
+    atual = gente.ana;
+    await m.pedirAcessoAplicacao(id);
+    const pedido = await m.db.pedidoAplicacao.findFirstOrThrow({ where: { aplicacaoId: id } });
+    expect((await m.pedidosPendentes(gente.gestorTI)).map((x) => x.id)).toContain(pedido.id);
+    expect((await m.pedidosPendentes(gente.membroTI)).map((x) => x.id)).not.toContain(pedido.id);
+    atual = gente.gestorTI;
+    expect(await m.responderPedidoAplicacao(pedido.id, true)).toEqual({ ok: true });
+    expect(await vista(gente.bia, id)).toMatchObject({ restrita: false });
   });
 });
 

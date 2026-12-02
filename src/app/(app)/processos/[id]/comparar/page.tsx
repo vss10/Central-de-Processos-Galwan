@@ -4,7 +4,7 @@ import { exigirUsuario } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { dataHora, normalizar, plural } from "@/lib/formatos";
 import { TIPO_IMAGEM } from "@/lib/imagens";
-import { podeSaberQueExiste, podeVer, type QuemAcessa } from "@/lib/permissoes";
+import { podeSaberQueAplicacaoExiste, podeSaberQueExiste, podeVer, type QuemAcessa } from "@/lib/permissoes";
 import { mini } from "@/lib/processos";
 import { juntarComE, tituloOculto } from "@/lib/texto";
 import type { SetorMini } from "@/lib/tipos";
@@ -29,6 +29,7 @@ const ROTULOS: Record<string, string> = {
   responsavel: "Quem faz",
   prazo: "Prazo",
   ferramentas: "Ferramentas",
+  aplicacoes: "Aplicações",
   setor: "Setor que executa",
   caminhos: "Caminhos da bifurcação",
 };
@@ -47,6 +48,14 @@ async function carregarVersao(processoId: string, numero: number) {
             select: { id: true, titulo: true, setor: true, setorId: true, visibilidade: true, compartilhamentos: { select: { setorId: true } } },
           },
           galhos: { orderBy: { ordem: "asc" }, select: { id: true, titulo: true } },
+          aplicacoes: {
+            orderBy: { aplicacao: { nome: "asc" } },
+            select: {
+              aplicacao: {
+                select: { nome: true, visibilidade: true, setorId: true, mantidaPorId: true, compartilhamentos: { select: { setorId: true } } },
+              },
+            },
+          },
         },
       },
     },
@@ -104,6 +113,11 @@ function paraComparacao(u: QuemAcessa, v: Versao, setorDono: SetorMini): EtapaCm
         responsavel: e.responsavel,
         prazo: e.prazo,
         ferramentas: e.ferramentas,
+        aplicacoes: e.aplicacoes
+          .map((x) => x.aplicacao)
+          .filter((a) => podeSaberQueAplicacaoExiste(u, a))
+          .map((a) => a.nome)
+          .join(", "),
         setor: setor.nome,
         caminhos: e.galhos.map((g) => g.titulo).join(" · "),
       },

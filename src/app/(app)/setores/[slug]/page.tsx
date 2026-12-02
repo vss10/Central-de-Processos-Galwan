@@ -7,7 +7,7 @@ import { plural } from "@/lib/formatos";
 import { listarAplicacoes } from "@/lib/aplicacoes";
 import { desenharMapa, ligacoesDoMapa } from "@/lib/mapa";
 import { MapaRadial, type NoDoMapa } from "@/components/mapa/MapaRadial";
-import { podeEditarAplicacao } from "@/lib/permissoes";
+import { ehAdmin, podeCadastrarAplicacao } from "@/lib/permissoes";
 import { listarProcessos, listarSetores, mini } from "@/lib/processos";
 import { Icone } from "@/components/Icone";
 import { CartaoProcesso } from "@/components/basicos";
@@ -33,9 +33,12 @@ export default async function PaginaSetor({ params }: { params: Promise<{ slug: 
   const [todos, setores, aplicacoes] = await Promise.all([
     listarProcessos(u, {}, { comRestritos: true }),
     listarSetores(),
-    listarAplicacoes(u, { setorId: setor.id }),
+    listarAplicacoes(u, { OR: [{ setorId: setor.id }, { mantidaPorId: setor.id }] }),
   ]);
-  const cadastraAplicacoes = podeEditarAplicacao(u, { setorId: setor.id });
+  const cadastraAplicacoes = podeCadastrarAplicacao(u);
+  const quem = { setorId: u.setorId, admin: ehAdmin(u) };
+  const usadas = aplicacoes.filter((a) => a.setor.id === setor.id);
+  const mantidas = aplicacoes.filter((a) => a.setor.id !== setor.id);
 
   // Mini-mapa: o setor no centro e, em volta, os setores com que ele divide processos.
   const ligacoesDoSetor = ligacoesDoMapa(todos).filter((l) => l.a === setor.id || l.b === setor.id);
@@ -88,7 +91,8 @@ export default async function PaginaSetor({ params }: { params: Promise<{ slug: 
                 {comCadeado > 0 && ` · ${comCadeado} com cadeado`}
               </span>
               <span>
-                <Icone nome="aplicacao" tamanho={16} /> {plural(aplicacoes.length, "aplicação", "aplicações")}
+                <Icone nome="aplicacao" tamanho={16} /> {plural(usadas.length, "aplicação", "aplicações")}
+                {mantidas.length > 0 && ` · mantém ${plural(mantidas.length, "aplicação", "aplicações")} de outros setores`}
               </span>
               <span>
                 <Icone nome="usuarios" tamanho={16} /> {plural(setor._count.usuarios, "pessoa", "pessoas")}
@@ -124,7 +128,7 @@ export default async function PaginaSetor({ params }: { params: Promise<{ slug: 
               <>
                 <strong>{setor.nome}</strong>
                 <span>
-                  {plural(ativos.length, "processo", "processos")} · {plural(aplicacoes.length, "aplicação", "aplicações")}
+                  {plural(ativos.length, "processo", "processos")} · {plural(usadas.length, "aplicação", "aplicações")}
                 </span>
               </>
             }
@@ -143,21 +147,35 @@ export default async function PaginaSetor({ params }: { params: Promise<{ slug: 
             <p className="apoio">
               {aplicacoes.some((a) => a.restrita)
                 ? "Você vê o que existe e para que serve. O link aparece só para quem tem acesso."
-                : `Sistemas, painéis e automações do setor ${setor.nome}.`}
+                : `Sistemas, painéis e automações que o setor ${setor.nome} usa.`}
             </p>
           </div>
-          {cadastraAplicacoes && <BotaoCadastrarAplicacao setores={setores} setoresDono={[mini(setor)]} />}
+          {cadastraAplicacoes && <BotaoCadastrarAplicacao setores={setores} quem={quem} setorInicial={setor.id} />}
         </div>
-        {aplicacoes.length ? (
+        {usadas.length ? (
           <div className="grade grade-cartoes">
-            {aplicacoes.map((a) => (
-              <CartaoAplicacao key={a.id} a={a} setores={setores} />
+            {usadas.map((a) => (
+              <CartaoAplicacao key={a.id} a={a} setores={setores} quem={quem} />
             ))}
           </div>
         ) : (
           <p className="suave">
-            {cadastraAplicacoes ? "Nenhuma aplicação cadastrada. Use Cadastrar aplicação para a primeira." : "Nenhuma aplicação cadastrada."}
+            {mantidas.length
+              ? `Nenhuma aplicação usada pelo setor ${setor.nome}.`
+              : cadastraAplicacoes
+                ? "Nenhuma aplicação cadastrada. Use Cadastrar aplicação para a primeira."
+                : "Nenhuma aplicação cadastrada."}
           </p>
+        )}
+        {mantidas.length > 0 && (
+          <>
+            <h3 className="rotulo secao-aplicacoes-mantidas">Mantidas pelo setor {setor.nome} para outros setores</h3>
+            <div className="grade grade-cartoes">
+              {mantidas.map((a) => (
+                <CartaoAplicacao key={a.id} a={a} setores={setores} quem={quem} />
+              ))}
+            </div>
+          </>
         )}
       </section>
 

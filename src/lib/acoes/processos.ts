@@ -5,12 +5,20 @@ import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { db } from "../db";
 import { exigirUsuario } from "../auth";
-import { podeEditar, podeVer } from "../permissoes";
+import { podeEditar, podeSaberQueAplicacaoExiste, podeVer } from "../permissoes";
 import { contemProcesso } from "../processos";
 import { MIMES_IMAGEM, TAMANHO_MAXIMO_IMAGEM, TIPO_IMAGEM, chavesCitadas } from "../imagens";
 import type { ProcessoEntrada, Resultado, Visibilidade } from "../tipos";
 
 const texto = (max: number) => z.string().trim().max(max);
+
+const selectAplicacaoAcesso = {
+  id: true,
+  visibilidade: true,
+  setorId: true,
+  mantidaPorId: true,
+  compartilhamentos: { select: { setorId: true } },
+} satisfies Prisma.AplicacaoSelect;
 
 const esquemaEntrada = z.object({
   processoId: z.string().nullable(),
@@ -35,6 +43,7 @@ const esquemaEntrada = z.object({
         responsavel: texto(140),
         prazo: texto(80),
         ferramentas: texto(400),
+        aplicacoes: z.array(z.string().max(64)).max(30),
         setorId: z.string().nullable(),
         subprocessoId: z.string().nullable(),
         galhoChave: z.string().max(64).nullable(),
@@ -92,7 +101,11 @@ export async function salvarProcesso(bruto: ProcessoEntrada): Promise<Resultado<
           versoes: {
             orderBy: { numero: "desc" },
             take: 1,
-            select: { etapas: { select: { subprocessoId: true } } },
+            select: {
+              etapas: {
+                select: { id: true, subprocessoId: true, aplicacoes: { select: { aplicacao: { select: selectAplicacaoAcesso } } } },
+              },
+            },
           },
         },
       })
@@ -163,6 +176,23 @@ export async function salvarProcesso(bruto: ProcessoEntrada): Promise<Resultado<
       versaoDosSubs.set(sub.id, sub.versaoAtual);
     }
   }
+
+  // Aplicações das etapas: só as que existem e que quem salva sabe que existem. Uma oculta que a
+  // pessoa não vê, vinculada antes por quem a via, nem chega ao editor dela; continua na etapa.
+  const pedidas = [...new Set(e.etapas.flatMap((et) => (et.tipo === "TAREFA" ? et.aplicacoes : [])))];
+  const conhecidas = new Set(
+    (await db.aplicacao.findMany({ where: { id: { in: pedidas } }, select: selectAplicacaoAcesso }))
+      .filter((a) => podeSaberQueAplicacaoExiste(u, a))
+      .map((a) => a.id),
+  );
+  const ocultasAntes = new Map(
+    (existente?.versoes[0]?.etapas ?? []).map((x) => [
+      x.id,
+      x.aplicacoes.map((v) => v.aplicacao).filter((a) => !podeSaberQueAplicacaoExiste(u, a)).map((a) => a.id),
+    ]),
+  );
+  const aplicacoesDa = (et: (typeof e.etapas)[number]) =>
+    et.tipo === "TAREFA" ? [...new Set([...et.aplicacoes.filter((id) => conhecidas.has(id)), ...(ocultasAntes.get(et.chave) ?? [])])] : [];
 
   // Anexos: só arquivos enviados por quem está salvando ou já vinculados a este processo.
   const chavesEtapas = new Set(e.etapas.map((x) => x.chave));
@@ -276,6 +306,7 @@ export async function salvarProcesso(bruto: ProcessoEntrada): Promise<Resultado<
           subprocessoId: et.tipo === "SUBPROCESSO" ? et.subprocessoId : null,
           subprocessoVersao: et.tipo === "SUBPROCESSO" && et.subprocessoId ? (versaoDosSubs.get(et.subprocessoId) ?? null) : null,
           galhoId: et.galhoChave ? idDoGalho.get(et.galhoChave) : null,
+          aplicacoes: { create: aplicacoesDa(et).map((aplicacaoId) => ({ aplicacaoId })) },
           galhos:
             et.tipo === "DECISAO"
               ? { create: et.galhos.map((g, ordemGalho) => ({ ordem: ordemGalho, titulo: g.titulo, descricao: g.descricao })) }

@@ -111,6 +111,22 @@ const includeEtapas = {
     setor: { select: selectSetor },
     anexos: { where: { tipo: { not: TIPO_IMAGEM } }, orderBy: { criadoEm: "asc" } },
     galhos: { select: { id: true, titulo: true, descricao: true, ordem: true } },
+    aplicacoes: {
+      orderBy: { aplicacao: { nome: "asc" } },
+      select: {
+        aplicacao: {
+          select: {
+            id: true,
+            nome: true,
+            url: true,
+            visibilidade: true,
+            setorId: true,
+            mantidaPorId: true,
+            compartilhamentos: { select: { setorId: true } },
+          },
+        },
+      },
+    },
   },
 } satisfies Prisma.Versao$etapasArgs;
 
@@ -149,7 +165,7 @@ const versoesResumidas: BuscarVersoes = async (chaves) => {
   });
   return versoes.map((v) => ({
     ...v,
-    etapas: v.etapas.map((e) => ({ ...e, descricao: "", responsavel: "", prazo: "", ferramentas: "", anexos: [] })),
+    etapas: v.etapas.map((e) => ({ ...e, descricao: "", responsavel: "", prazo: "", ferramentas: "", aplicacoes: [], anexos: [] })),
   }));
 };
 

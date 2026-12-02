@@ -1,7 +1,7 @@
 // Pedidos de acesso esperando resposta de quem pode liberá-los.
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
-import { ehAdmin, podeEditar, podeEditarAplicacao, podeVer, type QuemAcessa } from "./permissoes";
+import { ehAdmin, podeEditar, podeEditarAplicacao, podeVer, podeVerAplicacao, type QuemAcessa } from "./permissoes";
 
 export type PedidoPendente = {
   id: string;
@@ -13,8 +13,9 @@ export type PedidoPendente = {
 };
 
 // Processos: o mesmo critério de quem muda o acesso (podeEditar), o administrador, o responsável e
-// o gestor do setor dono. Aplicações: o administrador e o gestor do setor dono. Some da lista o
-// pedido cujo setor passou a ver por outro caminho (compartilhado ou aberto para toda a Galwan).
+// o gestor do setor dono. Aplicações: o administrador e os gestores do setor que usa e do que
+// mantém. Some da lista o pedido cujo setor passou a ver por outro caminho (compartilhado ou aberto
+// para toda a Galwan).
 export async function pedidosPendentes(u: QuemAcessa): Promise<PedidoPendente[]> {
   const deQuem: Prisma.ProcessoWhereInput = ehAdmin(u)
     ? {}
@@ -31,7 +32,10 @@ export async function pedidosPendentes(u: QuemAcessa): Promise<PedidoPendente[]>
     }),
     cuidaDeAplicacoes
       ? db.pedidoAplicacao.findMany({
-          where: { status: "PENDENTE", aplicacao: ehAdmin(u) ? {} : { setorId: u.setorId } },
+          where: {
+            status: "PENDENTE",
+            aplicacao: ehAdmin(u) ? {} : { OR: [{ setorId: u.setorId }, { mantidaPorId: u.setorId }] },
+          },
           include: {
             aplicacao: { include: { compartilhamentos: { select: { setorId: true } } } },
             setor: { select: { nome: true } },
@@ -53,7 +57,7 @@ export async function pedidosPendentes(u: QuemAcessa): Promise<PedidoPendente[]>
       solicitante: pd.solicitante,
     }));
   const aplicacoes = deAplicacoes
-    .filter((pd) => podeEditarAplicacao(u, pd.aplicacao) && !podeVer(quemPediu(pd), pd.aplicacao))
+    .filter((pd) => podeEditarAplicacao(u, pd.aplicacao) && !podeVerAplicacao(quemPediu(pd), pd.aplicacao))
     .map((pd) => ({
       id: pd.id,
       tipo: "APLICACAO" as const,
