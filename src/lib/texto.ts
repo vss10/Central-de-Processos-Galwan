@@ -70,10 +70,16 @@ export function avisoRestrito(setor: string, codigo?: string, oculto = false) {
     : `O setor ${setor} conduz este processo. Para ver as etapas, peça acesso: o pedido vai para o responsável e o gestor do setor ${setor}.`;
 }
 
+// "o gestor do setor Financeiro" / "os gestores dos setores Comercial e Administrativo"
+export const gestoresDosSetores = (setores: string[]) =>
+  setores.length > 1 ? `os gestores dos setores ${juntarComE(setores)}` : `o gestor do setor ${setores[0] ?? ""}`;
+
 // O mesmo aviso no botão e na página bloqueada quando o setor da pessoa já pediu acesso; `quem`
-// vazio é a própria pessoa. A aplicação não tem responsável: o pedido fica com o gestor.
-export function avisoJaPedido(quem: string | null, setor: string, quando: string, setorDono: string, aplicacao = false) {
-  const comQuem = aplicacao ? `o gestor do setor ${setorDono}` : `o responsável e o gestor do setor ${setorDono}`;
+// vazio é a própria pessoa. A aplicação não tem responsável: o pedido fica com os gestores dos
+// setores que a usam (`setorDono` é a lista deles).
+export function avisoJaPedido(quem: string | null, setor: string, quando: string, setorDono: string | string[], aplicacao = false) {
+  const donos = Array.isArray(setorDono) ? setorDono : [setorDono];
+  const comQuem = aplicacao ? gestoresDosSetores(donos) : `o responsável e o gestor do setor ${juntarComE(donos)}`;
   return `${quem ? `${quem} já pediu` : "Você já pediu"} acesso para o setor ${setor} em ${quando}. O pedido está com ${comQuem}.`;
 }
 

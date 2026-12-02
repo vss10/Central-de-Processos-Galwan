@@ -13,7 +13,7 @@ export type PedidoPendente = {
 };
 
 // Processos: o mesmo critério de quem muda o acesso (podeEditar), o administrador, o responsável e
-// o gestor do setor dono. Aplicações: o administrador e os gestores do setor que usa e do que
+// o gestor do setor dono. Aplicações: o administrador e os gestores dos setores que usam e do que
 // mantém. Some da lista o pedido cujo setor passou a ver por outro caminho (compartilhado ou aberto
 // para toda a Galwan).
 export async function pedidosPendentes(u: QuemAcessa): Promise<PedidoPendente[]> {
@@ -34,10 +34,10 @@ export async function pedidosPendentes(u: QuemAcessa): Promise<PedidoPendente[]>
       ? db.pedidoAplicacao.findMany({
           where: {
             status: "PENDENTE",
-            aplicacao: ehAdmin(u) ? {} : { OR: [{ setorId: u.setorId }, { mantidaPorId: u.setorId }] },
+            aplicacao: ehAdmin(u) ? {} : { OR: [{ usadaPor: { some: { setorId: u.setorId } } }, { mantidaPorId: u.setorId }] },
           },
           include: {
-            aplicacao: { include: { compartilhamentos: { select: { setorId: true } } } },
+            aplicacao: { include: { usadaPor: { select: { setorId: true } }, compartilhamentos: { select: { setorId: true } } } },
             setor: { select: { nome: true } },
             solicitante: { select: { nome: true, email: true } },
           },

@@ -14,16 +14,19 @@ export default async function PaginaAplicacoes() {
   const [aplicacoes, setores] = await Promise.all([listarAplicacoes(u), listarSetores()]);
   const quem = { setorId: u.setorId, admin: ehAdmin(u) };
   const cadastra = podeCadastrarAplicacao(u);
-  // Agrupadas pelo setor que usa: é onde cada uma aparece também na página do setor.
+  // Agrupadas pelos setores que usam: é onde cada uma aparece também na página do setor. A de vários
+  // setores aparece em cada grupo; os links (/aplicacoes#aplicacao-…) levam ao primeiro.
   const grupos = setores
-    .map((s) => ({ setor: s, aplicacoes: aplicacoes.filter((a) => a.setor.id === s.id) }))
+    .map((s) => ({ setor: s, aplicacoes: aplicacoes.filter((a) => a.usadaPor.some((x) => x.id === s.id)) }))
     .filter((g) => g.aplicacoes.length > 0);
+  const grupoDaAncora = new Map<string, string>();
+  for (const g of grupos) for (const a of g.aplicacoes) if (!grupoDaAncora.has(a.id)) grupoDaAncora.set(a.id, g.setor.id);
 
   return (
     <>
       <CabecalhoPagina
         titulo={<b>Aplicações</b>}
-        apoio="Sistemas, painéis e automações, no setor que usa cada um. Você vê o que existe e para que serve; o link aparece para quem tem acesso."
+        apoio="Sistemas, painéis e automações, nos setores que usam cada um. Você vê o que existe e para que serve; o link aparece para quem tem acesso."
       >
         {cadastra && <BotaoCadastrarAplicacao setores={setores} quem={quem} />}
       </CabecalhoPagina>
@@ -37,7 +40,7 @@ export default async function PaginaAplicacoes() {
             </h2>
             <div className="grade grade-cartoes">
               {g.aplicacoes.map((a) => (
-                <CartaoAplicacao key={a.id} a={a} setores={setores} quem={quem} />
+                <CartaoAplicacao key={a.id} a={a} setores={setores} quem={quem} ancora={grupoDaAncora.get(a.id) === g.setor.id} />
               ))}
             </div>
           </section>

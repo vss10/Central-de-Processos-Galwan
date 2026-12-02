@@ -13,7 +13,8 @@ export type SetorNoMapa = {
   meu: boolean;
 };
 
-export type ProcessoNaLigacao = { id: string; codigo: string; titulo: string; dono: string };
+// O que o balão do mapa mostra de cada processo: `setores` são os nomes, na ordem do percurso.
+export type ProcessoNaLigacao = { id: string; codigo: string; titulo: string; dono: string; resumo: string; setores: string[] };
 
 // Um par de setores e os processos que passam de um para o outro, nos dois sentidos.
 export type Ligacao = { a: string; b: string; processos: ProcessoNaLigacao[] };
@@ -21,14 +22,15 @@ export type Ligacao = { a: string; b: string; processos: ProcessoNaLigacao[] };
 export function nosDoMapa(
   setores: SetorMini[],
   processos: ProcessoResumo[],
-  aplicacoes: Pick<AplicacaoCartao, "setor" | "mantidaPor">[],
+  aplicacoes: Pick<AplicacaoCartao, "usadaPor" | "mantidaPor">[],
   meuSetorId: string,
 ): SetorNoMapa[] {
+  const usa = (a: Pick<AplicacaoCartao, "usadaPor">, setorId: string) => a.usadaPor.some((s) => s.id === setorId);
   return setores.map((setor) => ({
     setor,
     processos: processos.filter((p) => p.setor.id === setor.id).length,
-    aplicacoes: aplicacoes.filter((a) => a.setor.id === setor.id).length,
-    mantem: aplicacoes.filter((a) => a.mantidaPor.id === setor.id && a.setor.id !== setor.id).length,
+    aplicacoes: aplicacoes.filter((a) => usa(a, setor.id)).length,
+    mantem: aplicacoes.filter((a) => a.mantidaPor.id === setor.id && !usa(a, setor.id)).length,
     participa: processos.filter((p) => !p.restrito && p.setor.id !== setor.id && p.numeros.setores.some((s) => s.id === setor.id)).length,
     meu: setor.id === meuSetorId,
   }));
@@ -56,7 +58,14 @@ export function ligacoesDoMapa(processos: ProcessoResumo[]): Ligacao[] {
       const [a, b] = [p.setor.id, outro].sort();
       const chave = `${a}|${b}`;
       const ligacao = pares.get(chave) ?? { a, b, processos: [] };
-      ligacao.processos.push({ id: p.id, codigo: p.codigo, titulo: p.titulo, dono: p.setor.id });
+      ligacao.processos.push({
+        id: p.id,
+        codigo: p.codigo,
+        titulo: p.titulo,
+        dono: p.setor.id,
+        resumo: p.resumo,
+        setores: p.numeros.setores.map((s) => s.nome),
+      });
       pares.set(chave, ligacao);
     }
   }

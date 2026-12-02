@@ -160,6 +160,7 @@ export type ProcessoEntrada = {
   resultado: string;
   instrucoes: string;
   mudancas: string;
+  aplicacoes: string[]; // em que o processo inteiro acontece
   etapas: EtapaEntrada[];
   anexos: AnexoEntrada[];
 };
@@ -169,14 +170,15 @@ export type Resultado<T extends object = object> = ({ ok: true } & T) | { ok: fa
 // Aplicação citada numa etapa. Sem acesso, vem sem o link.
 export type AplicacaoNaEtapa = { id: string; nome: string; url: string | null };
 
-// O que o editor oferece para vincular a uma etapa: as aplicações que a pessoa sabe que existem.
-export type AplicacaoParaVincular = { id: string; nome: string; setor: SetorMini };
+// O que o editor oferece para vincular a uma etapa ou ao processo: as aplicações que a pessoa sabe
+// que existem, com os setores que as usam.
+export type AplicacaoParaVincular = { id: string; nome: string; usadaPor: SetorMini[] };
 
 export type AplicacaoCartao = {
   id: string;
   nome: string;
   descricao: string;
-  setor: SetorMini; // quem usa
+  usadaPor: SetorMini[]; // na ordem do menu de setores; pelo menos um
   mantidaPor: SetorMini;
   observacaoManutencao: string; // quem mais cuida, fora o setor (ex.: "Opus")
   visibilidade: Visibilidade;
@@ -186,13 +188,14 @@ export type AplicacaoCartao = {
   editavel: boolean;
   compartilhadoCom: string[]; // só para quem edita
   jaPedido: string | null; // aviso do pedido do setor de quem vê, ainda sem resposta
-  // Processos vigentes com alguma etapa que usa a aplicação, entre os que a pessoa sabe que existem.
+  // Processos vigentes que usam a aplicação (no processo inteiro ou em alguma etapa), entre os que a
+  // pessoa sabe que existem.
   usadaEm: { id: string; codigo: string; titulo: string }[];
 };
 
 export type AplicacaoEntrada = {
   aplicacaoId: string | null;
-  setorId: string; // quem usa
+  usadaPorIds: string[]; // setores que usam; pelo menos um
   mantidaPorId: string;
   observacaoManutencao: string;
   nome: string;

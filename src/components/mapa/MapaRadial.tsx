@@ -1,8 +1,9 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { estiloSetor } from "@/lib/cores";
-import { codigosVisiveis, type Desenho } from "@/lib/mapa";
+import type { Desenho } from "@/lib/mapa";
 import type { SetorMini } from "@/lib/tipos";
+import { ProcessosDoMapa } from "./ProcessosDoMapa";
 
 export type NoDoMapa = { setor: SetorMini; resumo: string; meu?: boolean };
 
@@ -23,7 +24,8 @@ export function MapaRadial({
 }) {
   const { largura, altura } = desenho;
   const em = (p: { x: number; y: number }) => ({ left: `${(p.x / largura) * 100}%`, top: `${(p.y / altura) * 100}%` });
-  const nome = (id: string) => nos.get(id)?.setor.nome ?? "";
+  // Os nomes vão para o componente do balão como objeto: um Map não passa do servidor para o navegador.
+  const nomes = Object.fromEntries([...nos].map(([id, no]) => [id, no.setor.nome]));
 
   return (
     <div className="mapa" role="group" aria-label={rotulo} style={{ aspectRatio: `${largura} / ${altura}` }}>
@@ -35,6 +37,8 @@ export function MapaRadial({
           <path key={`${l.a}|${l.b}`} className="mapa-ligacao" d={l.caminho} />
         ))}
       </svg>
+
+      <ProcessosDoMapa desenho={desenho} nomes={nomes} />
 
       <div className="mapa-centro" data-setor={estiloCentro ? "" : undefined} style={{ ...em(desenho.centro), ...estiloCentro }}>
         {centro}
@@ -57,31 +61,6 @@ export function MapaRadial({
           </Link>
         );
       })}
-
-      {desenho.ligacoes.map((l) => (
-        <div key={`${l.a}|${l.b}`} className="mapa-codigos" style={em(l.rotulo)}>
-          {l.processos.slice(0, codigosVisiveis(l.processos.length)).map((p) => (
-            <Link
-              key={p.id}
-              href={`/processos/${p.id}`}
-              className="mapa-codigo"
-              title={p.titulo}
-              aria-label={`${p.codigo}, ${p.titulo}: passa por ${nome(l.a)} e ${nome(l.b)}`}
-            >
-              {p.codigo}
-            </Link>
-          ))}
-          {l.processos.length > codigosVisiveis(l.processos.length) && (
-            <Link
-              href="/processos?filtro=multi"
-              className="mapa-codigo mapa-codigo-mais"
-              aria-label={`Mais ${l.processos.length - codigosVisiveis(l.processos.length)} processos entre ${nome(l.a)} e ${nome(l.b)}`}
-            >
-              +{l.processos.length - codigosVisiveis(l.processos.length)}
-            </Link>
-          )}
-        </div>
-      ))}
     </div>
   );
 }

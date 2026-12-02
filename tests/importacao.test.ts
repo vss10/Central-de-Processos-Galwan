@@ -188,6 +188,7 @@ beforeAll(async () => {
     resultado: "",
     instrucoes: "",
     mudancas: "",
+    aplicacoes: [],
     etapas: [{ chave: "j1", tipo: "TAREFA", titulo: "Redigir", descricao: "", responsavel: "", prazo: "", ferramentas: "", aplicacoes: [], setorId: null, subprocessoId: null, galhoChave: null, galhos: [] }],
     anexos: [],
   });
@@ -294,6 +295,7 @@ describe("importação até o salvar", () => {
       processoId: null,
       versaoBase: null,
       visibilidade: null,
+      aplicacoes: [],
       tags: rascunho.tags.split(", "),
     });
     if (!r.ok) throw new Error(r.erro);

@@ -16,11 +16,11 @@ export default async function PaginaEditar({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ etapa?: string }>;
+  searchParams: Promise<{ etapa?: string; campo?: string }>;
 }) {
   const u = await exigirUsuario();
   const { id } = await params;
-  const { etapa: etapaInicial } = await searchParams;
+  const { etapa: etapaInicial, campo } = await searchParams;
   const p = await db.processo.findUnique({
     where: { id },
     include: {
@@ -37,6 +37,7 @@ export default async function PaginaEditar({
             },
           },
           anexos: { where: { tipo: { not: TIPO_IMAGEM } }, orderBy: { criadoEm: "asc" } },
+          aplicacoes: { orderBy: { aplicacao: { nome: "asc" } }, select: { aplicacaoId: true } },
         },
       },
     },
@@ -99,6 +100,7 @@ export default async function PaginaEditar({
       aplicacoes={aplicacoes}
       podeEscolherSetor={false}
       etapaInicial={etapaInicial}
+      focarAplicacoesDoProcesso={campo === "aplicacoes"}
       inicial={{
         titulo: p.titulo,
         resumo: p.resumo,
@@ -109,6 +111,7 @@ export default async function PaginaEditar({
         resultado: v.resultado,
         instrucoes: v.instrucoes,
         mudancas: "",
+        aplicacoes: v.aplicacoes.map((x) => x.aplicacaoId).filter((id) => conhecidas.has(id)),
         etapas,
         anexos,
       }}

@@ -27,7 +27,7 @@ model Setor {
   etapas            Etapa[]
   pedidosAcesso     PedidoAcesso[]
 
-  aplicacoes                 Aplicacao[]                 @relation("AplicacoesDoSetor")
+  aplicacoesUsadas           AplicacaoSetor[]
   aplicacoesMantidas         Aplicacao[]                 @relation("AplicacoesMantidas")
   compartilhamentosAplicacao CompartilhamentoAplicacao[]
   pedidosAplicacao           PedidoAplicacao[]
@@ -119,10 +119,11 @@ model Versao {
   autorId    String
   criadoEm   DateTime @default(now())
 
-  processo Processo @relation(fields: [processoId], references: [id], onDelete: Cascade)
-  autor    Usuario  @relation(fields: [autorId], references: [id])
-  etapas   Etapa[]
-  anexos   Anexo[]
+  processo   Processo          @relation(fields: [processoId], references: [id], onDelete: Cascade)
+  autor      Usuario           @relation(fields: [autorId], references: [id])
+  etapas     Etapa[]
+  anexos     Anexo[]
+  aplicacoes VersaoAplicacao[] // em que o processo inteiro acontece
 
   @@unique([processoId, numero])
 }
@@ -251,15 +252,15 @@ model PedidoAcesso {
 // Sistema, painel, planilha ou automação de um setor. O acesso segue as regras do processo: quem
 // não vê a aplicação sabe que ela existe e para que serve, mas não recebe o link; a oculta não
 // aparece para os outros setores.
-// `setor` é quem usa a aplicação (onde ela aparece e a quem o "só do setor" se refere); `mantidaPor`
-// é quem a desenvolve e dá suporte, em geral o TI. Os dois podem ser o mesmo setor.
+// `usadaPor` são os setores que usam a aplicação (onde ela aparece e a quem o "só os setores que
+// usam" se refere); `mantidaPor` é quem a desenvolve e dá suporte, em geral o TI. O setor que mantém
+// também pode estar entre os que usam.
 model Aplicacao {
   id                   String   @id @default(cuid())
   nome                 String
   descricao            String   @default("")
   url                  String
   visibilidade         String   @default("SETOR") // SETOR | PUBLICO | OCULTO
-  setorId              String
   mantidaPorId         String
   // Quem mais cuida, fora o setor: uma empresa externa, por exemplo ("Opus").
   observacaoManutencao String   @default("")
@@ -267,15 +268,40 @@ model Aplicacao {
   criadoEm             DateTime @default(now())
   atualizadoEm         DateTime @updatedAt
 
-  setor             Setor                       @relation("AplicacoesDoSetor", fields: [setorId], references: [id])
   mantidaPor        Setor                       @relation("AplicacoesMantidas", fields: [mantidaPorId], references: [id])
   criadoPor         Usuario                     @relation(fields: [criadoPorId], references: [id])
+  usadaPor          AplicacaoSetor[]
   compartilhamentos CompartilhamentoAplicacao[]
   pedidos           PedidoAplicacao[]
   etapas            EtapaAplicacao[]
+  versoes           VersaoAplicacao[]
 
-  @@index([setorId])
   @@index([mantidaPorId])
+}
+
+// Setor que usa a aplicação. Toda aplicação tem pelo menos um.
+model AplicacaoSetor {
+  aplicacaoId String
+  setorId     String
+
+  aplicacao Aplicacao @relation(fields: [aplicacaoId], references: [id], onDelete: Cascade)
+  setor     Setor     @relation(fields: [setorId], references: [id])
+
+  @@id([aplicacaoId, setorId])
+  @@index([setorId])
+}
+
+// Aplicação em que o processo inteiro acontece (ex.: o Galwan CRM no processo comercial). Fica na
+// versão, como as aplicações das etapas.
+model VersaoAplicacao {
+  versaoId    String
+  aplicacaoId String
+
+  versao    Versao    @relation(fields: [versaoId], references: [id], onDelete: Cascade)
+  aplicacao Aplicacao @relation(fields: [aplicacaoId], references: [id], onDelete: Cascade)
+
+  @@id([versaoId, aplicacaoId])
+  @@index([aplicacaoId])
 }
 
 // Aplicação usada numa etapa. Fica na versão, como o resto da etapa: o histórico mostra quando ela

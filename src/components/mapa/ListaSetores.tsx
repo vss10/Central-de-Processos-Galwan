@@ -114,7 +114,7 @@ export function ListaSetores({ grupos }: { grupos: GrupoDaLista[] }) {
                       <ItemAplicacao
                         key={a.id}
                         a={a}
-                        apoio={`usada pelo setor ${a.setor.nome}${a.observacaoManutencao && ` · com ${a.observacaoManutencao}`}`}
+                        apoio={`usada por ${juntarComE(a.usadaPor.map((s) => s.nome))}${a.observacaoManutencao && ` · com ${a.observacaoManutencao}`}`}
                       />
                     ))}
                   </ul>

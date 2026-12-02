@@ -48,7 +48,7 @@ import { CabecalhoPagina, ChipSetor, FaixaPercurso } from "../basicos";
 import { Modal } from "../Modal";
 import { useSaidaProtegida } from "../saidaProtegida";
 import type { ItemBusca } from "../BuscaRapida";
-import { CampoAplicacoes, idEscolhaAplicacao } from "./CampoAplicacoes";
+import { CHAVE_DO_PROCESSO, CampoAplicacoes, idEscolhaAplicacao } from "./CampoAplicacoes";
 import { CampoMarkdown } from "./CampoMarkdown";
 import { DesfazerAqui } from "./DesfazerAqui";
 import { EditorAnexos, novaChave, type AnexoEd } from "./EditorAnexos";
@@ -73,6 +73,7 @@ export type DadosEditor = {
   resultado: string;
   instrucoes: string;
   mudancas: string;
+  aplicacoes: string[]; // em que o processo inteiro acontece
   etapas: EtapaEd[];
   anexos: AnexoEd[];
 };
@@ -89,6 +90,8 @@ type Props = {
   importacao?: { origem: string; avisos: string[] };
   // Veio do "Vincular aplicação" do painel da etapa: abre esta etapa com o foco na escolha.
   etapaInicial?: string;
+  // Veio do "Vincular aplicação" da aba Contexto: foco na escolha das aplicações do processo.
+  focarAplicacoesDoProcesso?: boolean;
 };
 
 // Um erro de validação aponta para o campo (`campo` é o id dele); sem campo, fica só na barra.
@@ -190,6 +193,7 @@ export function EditorProcesso({
   inicial,
   importacao,
   etapaInicial,
+  focarAplicacoesDoProcesso,
 }: Props) {
   const router = useRouter();
   const [dados, setDados] = useState<DadosEditor>(inicial);
@@ -218,7 +222,8 @@ export function EditorProcesso({
 
   useEffect(() => {
     if (etapaInicial) irParaAplicacoes(etapaInicial);
-  }, [etapaInicial]);
+    else if (focarAplicacoesDoProcesso) irParaAplicacoes(CHAVE_DO_PROCESSO);
+  }, [etapaInicial, focarAplicacoesDoProcesso]);
 
   useEffect(() => {
     if (!movida) return;
@@ -485,6 +490,7 @@ export function EditorProcesso({
         resultado: dados.resultado,
         instrucoes: dados.instrucoes,
         mudancas: dados.mudancas,
+        aplicacoes: dados.aplicacoes,
         etapas: dados.etapas.map(({ sub: _sub, ...e }) => e),
         anexos: dados.anexos.map(({ enviando: _e, erro: _er, ...a }) => ({ ...a, url: a.url && a.url !== "https://" ? a.url : null })),
       }).catch(() => ({
@@ -802,6 +808,16 @@ export function EditorProcesso({
                   />
                 </div>
               </div>
+              {aplicacoes.length > 0 && (
+                <CampoAplicacoes
+                  chave={CHAVE_DO_PROCESSO}
+                  ids={dados.aplicacoes}
+                  disponiveis={aplicacoes}
+                  aoMudar={(ids) => mudar({ aplicacoes: ids })}
+                  rotulo="Aplicações em que o processo acontece"
+                  ajuda="Use quando o processo é feito quase todo dentro de uma aplicação, como o Galwan CRM. Para uma etapa só, vincule na própria etapa."
+                />
+              )}
               {novo && (
                 <div className="campo" role="radiogroup" aria-labelledby="visibilidade-rotulo">
                   <span id="visibilidade-rotulo" className="campo-rotulo">

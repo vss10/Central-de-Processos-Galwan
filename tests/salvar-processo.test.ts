@@ -44,6 +44,7 @@ const entrada = (extra: Partial<ProcessoEntrada> = {}): ProcessoEntrada => ({
   resultado: "",
   instrucoes: "",
   mudancas: "",
+  aplicacoes: [],
   etapas: [
     { chave: "e1", tipo: "TAREFA", titulo: "Ler", descricao: "", responsavel: "", prazo: "", ferramentas: "", aplicacoes: [], setorId: null, subprocessoId: null, galhoChave: null, galhos: [] },
   ],

@@ -31,11 +31,13 @@ type Secao = "acesso" | "responsavel" | "arquivo";
 // aplicações.
 export function EscolhaVisibilidade({
   setorNome,
+  tituloSetor,
   valor,
   aoMudar,
   oQue = "processo",
 }: {
   setorNome: string;
+  tituloSetor?: string; // no lugar de "Só o <setor> e setores escolhidos" (aplicação de vários setores)
   valor: Visibilidade;
   aoMudar: (v: Visibilidade) => void;
   oQue?: "processo" | "aplicacao";
@@ -49,7 +51,7 @@ export function EscolhaVisibilidade({
           [
             "SETOR",
             "cadeado",
-            `Só o ${setorNome} e setores escolhidos`,
+            tituloSetor ?? `Só o ${setorNome} e setores escolhidos`,
             aplicacao
               ? "Os outros setores veem o nome e para que serve, sem o link, e podem pedir acesso."
               : "Os outros setores veem o nome e o resumo, com cadeado, e podem pedir acesso.",

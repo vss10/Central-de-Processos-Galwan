@@ -6,6 +6,7 @@ import { filtroConhecidos, filtroVisiveis, podeSaberQueExiste, podeVer, type Que
 import { tituloOculto } from "./texto";
 import {
   PROFUNDIDADE_MAXIMA,
+  aplicacoesDaEtapa,
   chaveVersao,
   mini,
   montarNos,
@@ -105,28 +106,30 @@ export async function listarSetores(): Promise<SetorMini[]> {
 // A carga é feita por nível (uma consulta para todos os subprocessos do nível), e a
 // montagem fica em montar-arvore.ts.
 
+// O que decide o que a pessoa vê de uma aplicação vinculada (aplicacoesDaEtapa).
+const selectAplicacaoBruta = {
+  id: true,
+  nome: true,
+  url: true,
+  visibilidade: true,
+  usadaPor: { select: { setorId: true } },
+  mantidaPorId: true,
+  compartilhamentos: { select: { setorId: true } },
+} satisfies Prisma.AplicacaoSelect;
+
+// Aplicações vinculadas a uma etapa ou ao processo inteiro, por nome.
+const selectVinculos = {
+  orderBy: { aplicacao: { nome: "asc" } },
+  select: { aplicacao: { select: selectAplicacaoBruta } },
+} satisfies Prisma.Versao$aplicacoesArgs;
+
 const includeEtapas = {
   orderBy: { ordem: "asc" },
   include: {
     setor: { select: selectSetor },
     anexos: { where: { tipo: { not: TIPO_IMAGEM } }, orderBy: { criadoEm: "asc" } },
     galhos: { select: { id: true, titulo: true, descricao: true, ordem: true } },
-    aplicacoes: {
-      orderBy: { aplicacao: { nome: "asc" } },
-      select: {
-        aplicacao: {
-          select: {
-            id: true,
-            nome: true,
-            url: true,
-            visibilidade: true,
-            setorId: true,
-            mantidaPorId: true,
-            compartilhamentos: { select: { setorId: true } },
-          },
-        },
-      },
-    },
+    aplicacoes: selectVinculos,
   },
 } satisfies Prisma.Versao$etapasArgs;
 
@@ -248,6 +251,7 @@ export async function carregarProcesso(u: QuemAcessa, id: string, numeroVersao?:
       autor: { select: { id: true, nome: true } },
       etapas: includeEtapas,
       anexos: { where: { etapaId: null, tipo: { not: TIPO_IMAGEM } }, orderBy: { criadoEm: "asc" } },
+      aplicacoes: selectVinculos,
     },
   });
   if (!versao) return null;
@@ -255,7 +259,15 @@ export async function carregarProcesso(u: QuemAcessa, id: string, numeroVersao?:
   const modo: ModoArvore = numero === p.versaoAtual ? "vigente" : "historico";
   const acervo = await carregarAcervo(u, versao.etapas, modo);
   const etapas = montarNos(u, estruturar(versao.etapas), mini(p.setor), [p.id], modo, acervo);
-  return { proibido: false as const, processo: p, versao, etapas, anexosGerais: versao.anexos.map(paraAnexoView) };
+  return {
+    proibido: false as const,
+    processo: p,
+    versao,
+    etapas,
+    anexosGerais: versao.anexos.map(paraAnexoView),
+    // Em que o processo inteiro acontece, do jeito que a pessoa pode ver.
+    aplicacoesDoProcesso: aplicacoesDaEtapa(u, versao.aplicacoes),
+  };
 }
 
 // Processos que usam este como subprocesso na versão vigente.

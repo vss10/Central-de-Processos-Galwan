@@ -26,13 +26,14 @@ export type AnexoBruto = {
   url: string | null;
 };
 
-// Aplicação vinculada a uma etapa, com o que é preciso para decidir o que a pessoa vê dela.
+// Aplicação vinculada a uma etapa ou ao processo, com o que é preciso para decidir o que a pessoa
+// vê dela.
 export type AplicacaoBruta = {
   id: string;
   nome: string;
   url: string;
   visibilidade: string;
-  setorId: string;
+  usadaPor: { setorId: string }[];
   mantidaPorId: string;
   compartilhamentos: { setorId: string }[];
 };

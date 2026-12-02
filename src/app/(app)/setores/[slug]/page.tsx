@@ -33,12 +33,12 @@ export default async function PaginaSetor({ params }: { params: Promise<{ slug: 
   const [todos, setores, aplicacoes] = await Promise.all([
     listarProcessos(u, {}, { comRestritos: true }),
     listarSetores(),
-    listarAplicacoes(u, { OR: [{ setorId: setor.id }, { mantidaPorId: setor.id }] }),
+    listarAplicacoes(u, { OR: [{ usadaPor: { some: { setorId: setor.id } } }, { mantidaPorId: setor.id }] }),
   ]);
   const cadastraAplicacoes = podeCadastrarAplicacao(u);
   const quem = { setorId: u.setorId, admin: ehAdmin(u) };
-  const usadas = aplicacoes.filter((a) => a.setor.id === setor.id);
-  const mantidas = aplicacoes.filter((a) => a.setor.id !== setor.id);
+  const usadas = aplicacoes.filter((a) => a.usadaPor.some((s) => s.id === setor.id));
+  const mantidas = aplicacoes.filter((a) => !a.usadaPor.some((s) => s.id === setor.id));
 
   // Mini-mapa: o setor no centro e, em volta, os setores com que ele divide processos.
   const ligacoesDoSetor = ligacoesDoMapa(todos).filter((l) => l.a === setor.id || l.b === setor.id);
@@ -119,7 +119,7 @@ export default async function PaginaSetor({ params }: { params: Promise<{ slug: 
             <h2 id="mapa-do-setor" className="titulo-secao">
               Setores que dividem processos com {setor.nome}
             </h2>
-            <p className="apoio">Clique num código para abrir o fluxo, ou num setor para ir até ele.</p>
+            <p className="apoio">Clique num código ou numa linha para ver o processo, ou num setor para ir até ele.</p>
             <MapaRadial
               desenho={desenho}
               nos={noMapa}

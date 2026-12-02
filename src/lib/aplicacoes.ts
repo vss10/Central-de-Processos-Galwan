@@ -17,16 +17,22 @@ type QuemVe = QuemAcessa & { setor: { nome: string } };
 
 const selectSetor = { id: true, nome: true, slug: true, sigla: true, cor: true } satisfies Prisma.SetorSelect;
 
-// Na ordem do menu de setores e, dentro de cada setor, por nome. A oculta só chega a quem a vê.
+// Os setores que usam, na ordem do menu de setores.
+const selectUsadaPor = {
+  select: { setorId: true, setor: { select: selectSetor } },
+  orderBy: [{ setor: { ordem: "asc" } }, { setor: { nome: "asc" } }],
+} satisfies Prisma.Aplicacao$usadaPorArgs;
+
+// Por nome; as páginas agrupam por setor. A oculta só chega a quem a vê.
 export async function listarAplicacoes(u: QuemVe, where: Prisma.AplicacaoWhereInput = {}): Promise<AplicacaoCartao[]> {
   const lista = await db.aplicacao.findMany({
     where: { AND: [filtroAplicacoesConhecidas(u), where] },
     include: {
-      setor: { select: selectSetor },
+      usadaPor: selectUsadaPor,
       mantidaPor: { select: selectSetor },
       compartilhamentos: { select: { setorId: true } },
     },
-    orderBy: [{ setor: { ordem: "asc" } }, { setor: { nome: "asc" } }, { nome: "asc" }],
+    orderBy: { nome: "asc" },
   });
   const restritas = lista.filter((a) => !podeVerAplicacao(u, a)).map((a) => a.id);
   const [abertos, usos] = await Promise.all([
@@ -46,11 +52,12 @@ export async function listarAplicacoes(u: QuemVe, where: Prisma.AplicacaoWhereIn
     const restrita = !podeVerAplicacao(u, a);
     const editavel = podeEditarAplicacao(u, a);
     const pd = pedidoDe.get(a.id);
+    const usadaPor = a.usadaPor.map((s) => mini(s.setor));
     return {
       id: a.id,
       nome: a.nome,
       descricao: a.descricao,
-      setor: mini(a.setor),
+      usadaPor,
       mantidaPor: mini(a.mantidaPor),
       observacaoManutencao: a.observacaoManutencao,
       visibilidade: a.visibilidade as Visibilidade,
@@ -59,47 +66,58 @@ export async function listarAplicacoes(u: QuemVe, where: Prisma.AplicacaoWhereIn
       editavel,
       compartilhadoCom: editavel ? a.compartilhamentos.map((c) => c.setorId) : [],
       jaPedido: pd
-        ? avisoJaPedido(pd.solicitante.id === u.id ? null : pd.solicitante.nome, u.setor.nome, dataHora(pd.criadoEm), a.setor.nome, true)
+        ? avisoJaPedido(
+            pd.solicitante.id === u.id ? null : pd.solicitante.nome,
+            u.setor.nome,
+            dataHora(pd.criadoEm),
+            usadaPor.map((s) => s.nome),
+            true,
+          )
         : null,
       usadaEm: usos.get(a.id) ?? [],
     };
   });
 }
 
-// Por aplicação, os processos ativos cuja versão vigente tem alguma etapa que a usa. Ficam de fora
-// os ocultos que a pessoa não vê; os com cadeado aparecem, como na biblioteca.
+// Por aplicação, os processos ativos cuja versão vigente a usa, no processo inteiro ou em alguma
+// etapa. Ficam de fora os ocultos que a pessoa não vê; os com cadeado aparecem, como na biblioteca.
 async function processosQueUsam(u: QuemAcessa, aplicacoesIds: string[]) {
   const porAplicacao = new Map<string, { id: string; codigo: string; titulo: string }[]>();
   if (!aplicacoesIds.length) return porAplicacao;
-  const vinculos = await db.etapaAplicacao.findMany({
-    where: { aplicacaoId: { in: aplicacoesIds }, etapa: { versao: { processo: { arquivado: false } } } },
+  const selectVersao = {
     select: {
-      aplicacaoId: true,
-      etapa: {
+      numero: true,
+      processo: {
         select: {
-          versao: {
-            select: {
-              numero: true,
-              processo: {
-                select: {
-                  id: true,
-                  codigo: true,
-                  titulo: true,
-                  versaoAtual: true,
-                  setorId: true,
-                  visibilidade: true,
-                  compartilhamentos: { select: { setorId: true } },
-                },
-              },
-            },
-          },
+          id: true,
+          codigo: true,
+          titulo: true,
+          versaoAtual: true,
+          setorId: true,
+          visibilidade: true,
+          compartilhamentos: { select: { setorId: true } },
         },
       },
     },
-  });
-  for (const { aplicacaoId, etapa } of vinculos) {
-    const p = etapa.versao.processo;
-    if (etapa.versao.numero !== p.versaoAtual || !podeSaberQueExiste(u, p)) continue;
+  } satisfies Prisma.VersaoDefaultArgs;
+  const ativo = { processo: { arquivado: false } };
+  const [nasEtapas, noProcesso] = await Promise.all([
+    db.etapaAplicacao.findMany({
+      where: { aplicacaoId: { in: aplicacoesIds }, etapa: { versao: ativo } },
+      select: { aplicacaoId: true, etapa: { select: { versao: selectVersao } } },
+    }),
+    db.versaoAplicacao.findMany({
+      where: { aplicacaoId: { in: aplicacoesIds }, versao: ativo },
+      select: { aplicacaoId: true, versao: selectVersao },
+    }),
+  ]);
+  const vinculos = [
+    ...noProcesso,
+    ...nasEtapas.map((v) => ({ aplicacaoId: v.aplicacaoId, versao: v.etapa.versao })),
+  ];
+  for (const { aplicacaoId, versao } of vinculos) {
+    const p = versao.processo;
+    if (versao.numero !== p.versaoAtual || !podeSaberQueExiste(u, p)) continue;
     const lista = porAplicacao.get(aplicacaoId) ?? [];
     if (!lista.some((x) => x.id === p.id)) lista.push({ id: p.id, codigo: p.codigo, titulo: p.titulo });
     porAplicacao.set(aplicacaoId, lista);
@@ -108,12 +126,12 @@ async function processosQueUsam(u: QuemAcessa, aplicacoesIds: string[]) {
   return porAplicacao;
 }
 
-// O que o editor de processos oferece para vincular às etapas.
+// O que o editor de processos oferece para vincular ao processo e às etapas.
 export async function aplicacoesParaVincular(u: QuemAcessa): Promise<AplicacaoParaVincular[]> {
   const lista = await db.aplicacao.findMany({
     where: filtroAplicacoesConhecidas(u),
-    select: { id: true, nome: true, setor: { select: selectSetor } },
-    orderBy: [{ setor: { ordem: "asc" } }, { setor: { nome: "asc" } }, { nome: "asc" }],
+    select: { id: true, nome: true, usadaPor: selectUsadaPor },
+    orderBy: { nome: "asc" },
   });
-  return lista.map((a) => ({ id: a.id, nome: a.nome, setor: mini(a.setor) }));
+  return lista.map((a) => ({ id: a.id, nome: a.nome, usadaPor: a.usadaPor.map((s) => mini(s.setor)) }));
 }

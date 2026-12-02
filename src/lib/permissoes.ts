@@ -10,10 +10,10 @@
 //                    e, fora o administrador, só quem também pode ver. O responsável que muda de
 //                    setor deixa de editar um processo que não vê mais.
 //
-// Aplicações seguem as mesmas regras de ver e de saber que existe, com o setor que usa a aplicação
-// no lugar do setor dono; quem não vê a aplicação não recebe o link. O setor que mantém a
+// Aplicações seguem as mesmas regras de ver e de saber que existe, com os setores que usam a
+// aplicação no lugar do setor dono; quem não vê a aplicação não recebe o link. O setor que mantém a
 // aplicação (em geral o TI) sempre a vê. Editar, mudar acesso e responder pedidos: administrador e
-// os gestores do setor que usa e do setor que mantém.
+// os gestores dos setores que usam e do setor que mantém.
 
 import type { Prisma } from "@prisma/client";
 
@@ -65,22 +65,27 @@ export function filtroConhecidos(u: QuemAcessa): Prisma.ProcessoWhereInput {
   return { OR: [{ visibilidade: { not: "OCULTO" } }, filtroVisiveis(u)] };
 }
 
-type AplicacaoAcesso = ProcessoAcesso & { mantidaPorId: string };
+type QuemCuida = { usadaPor: { setorId: string }[]; mantidaPorId: string };
+type AplicacaoAcesso = QuemCuida & { visibilidade: string; compartilhamentos: { setorId: string }[] };
+
+const cuidaDa = (u: QuemAcessa, a: QuemCuida) => a.mantidaPorId === u.setorId || a.usadaPor.some((s) => s.setorId === u.setorId);
 
 export function podeVerAplicacao(u: QuemAcessa, a: AplicacaoAcesso) {
-  return podeVer(u, a) || a.mantidaPorId === u.setorId;
+  return (
+    ehAdmin(u) || a.visibilidade === "PUBLICO" || cuidaDa(u, a) || a.compartilhamentos.some((c) => c.setorId === u.setorId)
+  );
 }
 
 export function podeSaberQueAplicacaoExiste(u: QuemAcessa, a: AplicacaoAcesso) {
   return a.visibilidade !== "OCULTO" || podeVerAplicacao(u, a);
 }
 
-export function podeEditarAplicacao(u: QuemAcessa, a: { setorId: string; mantidaPorId: string }) {
-  return ehAdmin(u) || (u.papel === "GESTOR" && (a.setorId === u.setorId || a.mantidaPorId === u.setorId));
+export function podeEditarAplicacao(u: QuemAcessa, a: QuemCuida) {
+  return ehAdmin(u) || (u.papel === "GESTOR" && cuidaDa(u, a));
 }
 
 // O gestor cadastra aplicações que o setor dele usa ou mantém; por isso o botão aparece para
-// qualquer gestor, e o servidor confere os dois setores escolhidos.
+// qualquer gestor, e o servidor confere os setores escolhidos.
 export function podeCadastrarAplicacao(u: QuemAcessa) {
   return ehAdmin(u) || u.papel === "GESTOR";
 }
@@ -91,7 +96,7 @@ export function filtroAplicacoesConhecidas(u: QuemAcessa): Prisma.AplicacaoWhere
   return {
     OR: [
       { visibilidade: { not: "OCULTO" } },
-      { setorId: u.setorId },
+      { usadaPor: { some: { setorId: u.setorId } } },
       { mantidaPorId: u.setorId },
       { compartilhamentos: { some: { setorId: u.setorId } } },
     ],

@@ -27,6 +27,7 @@ export default async function PaginaNovoProcesso() {
         resultado: "",
         instrucoes: "",
         mudancas: "",
+        aplicacoes: [],
         etapas: [],
         anexos: [],
       }}

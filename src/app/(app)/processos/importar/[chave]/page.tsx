@@ -40,7 +40,7 @@ export default async function PaginaRevisarImportacao({ params }: { params: Prom
       setores={await listarSetores()}
       aplicacoes={await aplicacoesParaVincular(u)}
       podeEscolherSetor={u.papel === "ADMIN"}
-      inicial={{ ...rascunho, etapas }}
+      inicial={{ ...rascunho, aplicacoes: [], etapas }}
       importacao={{ origem: importacao.origem, avisos: importacao.avisos }}
     />
   );

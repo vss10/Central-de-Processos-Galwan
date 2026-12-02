@@ -85,7 +85,7 @@ export default async function PaginaProcesso({
     );
   }
 
-  const { processo: p, versao, etapas, anexosGerais } = dados;
+  const { processo: p, versao, etapas, anexosGerais, aplicacoesDoProcesso } = dados;
   const editavel = podeEditar(u, p);
   const vendoAntiga = versao.numero !== p.versaoAtual;
   const usos = await listarOndeEUsado(u, p.id);
@@ -171,6 +171,16 @@ export default async function PaginaProcesso({
               )}
             </div>
             {versao.resumo && <p className="proc-resumo">{versao.resumo}</p>}
+            {aplicacoesDoProcesso.length > 0 && (
+              <div className="proc-aplicacoes">
+                <span className="proc-aplicacoes-rotulo">
+                  {aplicacoesDoProcesso.length === 1 ? "Aplicação do processo" : "Aplicações do processo"}
+                </span>
+                {aplicacoesDoProcesso.map((a) => (
+                  <EtiquetaAplicacao key={a.id} a={a} />
+                ))}
+              </div>
+            )}
           </div>
           <div className="proc-lado">
             <div className="grupo-botoes proc-acoes">
@@ -283,6 +293,29 @@ export default async function PaginaProcesso({
             </div>
           </div>
           <div className="pilha">
+            {(aplicacoesDoProcesso.length > 0 || podeVincular) && (
+              <div className="cartao cartao-corpo">
+                <h3 className="rotulo rotulo-secao">Aplicações do processo</h3>
+                {aplicacoesDoProcesso.length > 0 ? (
+                  <div className="grupo-botoes">
+                    {aplicacoesDoProcesso.map((a) => (
+                      <EtiquetaAplicacao key={a.id} a={a} />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="suave">Nenhuma aplicação ligada ao processo inteiro.</p>
+                )}
+                {podeVincular && (
+                  <p className="proc-vincular">
+                    <Link href={`/processos/${p.id}/editar?campo=aplicacoes`} className="btn btn-fantasma btn-sm">
+                      <Icone nome={aplicacoesDoProcesso.length ? "editar" : "mais"} tamanho={16} />
+                      {aplicacoesDoProcesso.length ? "Alterar aplicações" : "Vincular aplicação"}
+                    </Link>
+                    <span className="campo-ajuda">Para quando o processo é feito quase todo dentro de uma aplicação. Entra na próxima versão.</span>
+                  </p>
+                )}
+              </div>
+            )}
             {/* Uma lista só: cada anexo aparece uma vez, no grupo de onde vem (as skills do Claude
                 têm o tipo escrito no próprio item). */}
             <div className="cartao cartao-corpo">

@@ -52,8 +52,8 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
       no,
       processos: conhecidos.filter((p) => p.setor.id === no.setor.id),
       passam: processos.filter((p) => p.setor.id !== no.setor.id && p.numeros.setores.some((s) => s.id === no.setor.id)),
-      aplicacoes: aplicacoes.filter((a) => a.setor.id === no.setor.id),
-      mantidas: aplicacoes.filter((a) => a.mantidaPor.id === no.setor.id && a.setor.id !== no.setor.id),
+      aplicacoes: aplicacoes.filter((a) => a.usadaPor.some((s) => s.id === no.setor.id)),
+      mantidas: aplicacoes.filter((a) => a.mantidaPor.id === no.setor.id && !a.usadaPor.some((s) => s.id === no.setor.id)),
     }));
 
   return (
@@ -106,7 +106,7 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
                   <span className="mapa-codigo" aria-hidden>
                     {ligacoes[0].processos[0].codigo}
                   </span>{" "}
-                  clique no código para abrir o fluxo
+                  clique no código ou na linha para ver o processo
                 </span>
               </div>
             )}

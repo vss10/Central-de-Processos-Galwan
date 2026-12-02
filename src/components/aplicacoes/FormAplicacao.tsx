@@ -20,11 +20,19 @@ type Props = {
   aoFechar: () => void;
 };
 
+// Liga ou desliga um setor num conjunto (setores que usam, setores liberados).
+const alternado = (atual: Set<string>, id: string) => {
+  const novo = new Set(atual);
+  if (novo.has(id)) novo.delete(id);
+  else novo.add(id);
+  return novo;
+};
+
 export function FormAplicacao({ aplicacao, setores, quem, setorInicial, aoFechar }: Props) {
   const [nome, setNome] = useState(aplicacao?.nome ?? "");
   const [descricao, setDescricao] = useState(aplicacao?.descricao ?? "");
   const [url, setUrl] = useState(aplicacao?.url ?? "https://");
-  const [setorId, setSetorId] = useState(aplicacao?.setor.id ?? setorInicial ?? quem.setorId);
+  const [usadaPorIds, setUsadaPorIds] = useState(new Set(aplicacao?.usadaPor.map((s) => s.id) ?? [setorInicial ?? quem.setorId]));
   // Quem cadastra costuma ser quem desenvolve (o TI): o setor dele vem como o que mantém.
   const [mantidaPorId, setMantidaPorId] = useState(aplicacao?.mantidaPor.id ?? quem.setorId);
   const [observacaoManutencao, setObservacaoManutencao] = useState(aplicacao?.observacaoManutencao ?? "");
@@ -34,19 +42,11 @@ export function FormAplicacao({ aplicacao, setores, quem, setorInicial, aoFechar
   const [erro, setErro] = useState<string | null>(null);
   const [pendente, iniciar] = useTransition();
 
-  const usadaPor = setores.find((s) => s.id === setorId);
+  const usadaPor = setores.filter((s) => usadaPorIds.has(s.id));
   const mantenedor = setores.find((s) => s.id === mantidaPorId);
-  const outros = setores.filter((s) => s.id !== setorId && s.id !== mantidaPorId);
-  const foraDoSetor = !quem.admin && setorId !== quem.setorId && mantidaPorId !== quem.setorId;
-
-  function alternarSetor(id: string) {
-    setCompartilhados((atual) => {
-      const novo = new Set(atual);
-      if (novo.has(id)) novo.delete(id);
-      else novo.add(id);
-      return novo;
-    });
-  }
+  const outros = setores.filter((s) => !usadaPorIds.has(s.id) && s.id !== mantidaPorId);
+  const semSetor = usadaPor.length === 0;
+  const foraDoSetor = !semSetor && !quem.admin && !usadaPorIds.has(quem.setorId) && mantidaPorId !== quem.setorId;
 
   // A página atualizada volta com a resposta da ação (revalidatePath) e entra numa transição do
   // roteador. Depois do await, só fica na mesma transição o que vier dentro de startTransition:
@@ -66,7 +66,7 @@ export function FormAplicacao({ aplicacao, setores, quem, setorInicial, aoFechar
     executar(() =>
       salvarAplicacao({
         aplicacaoId: aplicacao?.id ?? null,
-        setorId,
+        usadaPorIds: usadaPor.map((s) => s.id),
         mantidaPorId,
         observacaoManutencao,
         nome,
@@ -105,7 +105,7 @@ export function FormAplicacao({ aplicacao, setores, quem, setorInicial, aoFechar
             <button type="button" className="btn btn-fantasma" onClick={aoFechar}>
               Cancelar
             </button>
-            <button type="button" className="btn btn-primario" onClick={salvar} disabled={pendente || foraDoSetor}>
+            <button type="button" className="btn btn-primario" onClick={salvar} disabled={pendente || foraDoSetor || semSetor}>
               {pendente ? "Salvando…" : aplicacao ? "Salvar" : "Cadastrar"}
             </button>
           </>
@@ -129,27 +129,35 @@ export function FormAplicacao({ aplicacao, setores, quem, setorInicial, aoFechar
             placeholder="Ex.: Central de Pagamentos"
           />
         </div>
-        <div className="linha-campos">
-          <div className="campo">
-            <label htmlFor="ap-setor">Usada por</label>
-            <select
-              id="ap-setor"
-              className="select"
-              value={setorId}
-              onChange={(e) => setSetorId(e.target.value)}
-              aria-describedby="ap-setor-ajuda"
-              aria-invalid={foraDoSetor || undefined}
-            >
-              {setores.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.nome}
-                </option>
-              ))}
-            </select>
-            <span id="ap-setor-ajuda" className="campo-ajuda">
-              A aplicação aparece na página deste setor.
-            </span>
+        <div className="campo" role="group" aria-labelledby="ap-usada" aria-describedby="ap-usada-ajuda">
+          <span id="ap-usada" className="campo-rotulo">
+            Usada por
+          </span>
+          <div className="filtros sem-margem">
+            {setores.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                className="filtro"
+                style={estiloSetor(s.cor)}
+                aria-pressed={usadaPorIds.has(s.id)}
+                onClick={() => setUsadaPorIds((atual) => alternado(atual, s.id))}
+              >
+                <span className="ponto" /> {s.nome}
+                {usadaPorIds.has(s.id) && <Icone nome="check" tamanho={14} />}
+              </button>
+            ))}
           </div>
+          <span id="ap-usada-ajuda" className="campo-ajuda">
+            Um ou mais setores. A aplicação aparece na página de cada um.
+          </span>
+          {semSetor && (
+            <span className="campo-erro" role="alert">
+              <Icone nome="alerta" tamanho={14} /> Escolha pelo menos um setor que usa a aplicação.
+            </span>
+          )}
+        </div>
+        <div className="linha-campos">
           <div className="campo">
             <label htmlFor="ap-mantida">Mantida por</label>
             <select
@@ -170,29 +178,29 @@ export function FormAplicacao({ aplicacao, setores, quem, setorInicial, aoFechar
               Quem desenvolve e dá suporte. Sempre abre a aplicação.
             </span>
           </div>
+          <div className="campo">
+            <label htmlFor="ap-observacao-manutencao">Observação sobre quem mantém</label>
+            <input
+              id="ap-observacao-manutencao"
+              className="input"
+              value={observacaoManutencao}
+              maxLength={80}
+              onChange={(e) => setObservacaoManutencao(e.target.value)}
+              placeholder="Ex.: Opus (empresa externa)"
+              aria-describedby="ap-observacao-manutencao-ajuda"
+            />
+            <span id="ap-observacao-manutencao-ajuda" className="campo-ajuda">
+              {observacaoManutencao.trim()
+                ? `Aparece assim: ${quemMantem(mantenedor?.nome ?? "", observacaoManutencao.trim())}.`
+                : "Opcional. Use quando uma empresa externa também cuida da aplicação."}
+            </span>
+          </div>
         </div>
         {foraDoSetor && (
           <span className="campo-erro" role="alert">
-            <Icone nome="alerta" tamanho={14} /> O seu setor precisa ser o que usa ou o que mantém a aplicação.
+            <Icone nome="alerta" tamanho={14} /> O seu setor precisa estar entre os que usam ou ser o que mantém a aplicação.
           </span>
         )}
-        <div className="campo">
-          <label htmlFor="ap-observacao-manutencao">Observação sobre quem mantém</label>
-          <input
-            id="ap-observacao-manutencao"
-            className="input"
-            value={observacaoManutencao}
-            maxLength={80}
-            onChange={(e) => setObservacaoManutencao(e.target.value)}
-            placeholder="Ex.: Opus (empresa externa)"
-            aria-describedby="ap-observacao-manutencao-ajuda"
-          />
-          <span id="ap-observacao-manutencao-ajuda" className="campo-ajuda">
-            {observacaoManutencao.trim()
-              ? `Aparece assim: ${quemMantem(mantenedor?.nome ?? "", observacaoManutencao.trim())}.`
-              : "Opcional. Use quando uma empresa externa também cuida da aplicação."}
-          </span>
-        </div>
         <div className="campo">
           <label htmlFor="ap-descricao">Para que serve e quem usa</label>
           <textarea
@@ -223,8 +231,14 @@ export function FormAplicacao({ aplicacao, setores, quem, setorInicial, aoFechar
           <span id="ap-acesso" className="campo-rotulo">
             Quem pode abrir
           </span>
-          <EscolhaVisibilidade setorNome={usadaPor?.nome ?? "setor"} valor={visibilidade} aoMudar={setVisibilidade} oQue="aplicacao" />
-          {visibilidade !== "PUBLICO" && mantenedor && mantidaPorId !== setorId && (
+          <EscolhaVisibilidade
+            setorNome={usadaPor[0]?.nome ?? "setor"}
+            tituloSetor={usadaPor.length > 1 ? "Só os setores que usam e os escolhidos" : undefined}
+            valor={visibilidade}
+            aoMudar={setVisibilidade}
+            oQue="aplicacao"
+          />
+          {visibilidade !== "PUBLICO" && mantenedor && !usadaPorIds.has(mantidaPorId) && (
             <p className="campo-ajuda">O setor {mantenedor.nome}, que mantém a aplicação, sempre abre.</p>
           )}
         </div>
@@ -239,7 +253,7 @@ export function FormAplicacao({ aplicacao, setores, quem, setorInicial, aoFechar
                   className="filtro"
                   style={estiloSetor(s.cor)}
                   aria-pressed={compartilhados.has(s.id)}
-                  onClick={() => alternarSetor(s.id)}
+                  onClick={() => setCompartilhados((atual) => alternado(atual, s.id))}
                 >
                   <span className="ponto" /> {s.nome}
                   {compartilhados.has(s.id) && <Icone nome="check" tamanho={14} />}

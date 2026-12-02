@@ -230,6 +230,7 @@ describe("cartão e cabeçalho", () => {
     resultado: "",
     instrucoes: "",
     mudancas: "",
+    aplicacoes: [],
     etapas: [],
     anexos: [],
     ...extra,

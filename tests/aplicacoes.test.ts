@@ -35,7 +35,7 @@ let n = 0;
 
 const entrada = (setor: string, visibilidade: Visibilidade, extra: Partial<AplicacaoEntrada> = {}): AplicacaoEntrada => ({
   aplicacaoId: null,
-  setorId: setores[setor].id,
+  usadaPorIds: [setores[setor].id],
   mantidaPorId: setores[setor].id,
   observacaoManutencao: "",
   nome: `Aplicação ${++n}`,
@@ -97,8 +97,9 @@ describe("cadastro de aplicações", () => {
     atual = gente.gestorFIN;
     const r = await m.salvarAplicacao(entrada("FIN", "OCULTO", { setoresIds: [setores.SUP.id, setores.FIN.id, "nao-existe"] }));
     if (!r.ok) throw new Error(r.erro);
-    const a = await m.db.aplicacao.findUniqueOrThrow({ where: { id: r.id }, include: { compartilhamentos: true } });
-    expect(a).toMatchObject({ visibilidade: "OCULTO", setorId: setores.FIN.id, criadoPorId: gente.gestorFIN.id });
+    const a = await m.db.aplicacao.findUniqueOrThrow({ where: { id: r.id }, include: { compartilhamentos: true, usadaPor: true } });
+    expect(a).toMatchObject({ visibilidade: "OCULTO", criadoPorId: gente.gestorFIN.id });
+    expect(a.usadaPor.map((s) => s.setorId)).toEqual([setores.FIN.id]);
     // O próprio setor dono e o setor que não existe ficam de fora.
     expect(a.compartilhamentos.map((c) => c.setorId)).toEqual([setores.SUP.id]);
     expect(await m.db.evento.count({ where: { tipo: "APLICACAO_CRIADA", usuarioId: gente.gestorFIN.id } })).toBeGreaterThan(0);
@@ -108,7 +109,7 @@ describe("cadastro de aplicações", () => {
     atual = gente.membroFIN;
     expect(await m.salvarAplicacao(entrada("FIN", "SETOR"))).toEqual({ ok: false, erro: expect.stringContaining("gestores de setor cadastram") });
     atual = gente.gestorSUP;
-    expect(await m.salvarAplicacao(entrada("FIN", "SETOR"))).toEqual({ ok: false, erro: expect.stringContaining("o que usa ou o que mantém") });
+    expect(await m.salvarAplicacao(entrada("FIN", "SETOR"))).toEqual({ ok: false, erro: expect.stringContaining("entre os que usam") });
     atual = gente.admin;
     expect((await m.salvarAplicacao(entrada("FIN", "SETOR"))).ok).toBe(true);
   });
@@ -120,17 +121,18 @@ describe("cadastro de aplicações", () => {
     }
   });
 
-  it("editar troca o setor que usa, se quem edita continua cuidando dela; toda a Galwan tira os setores escolhidos", async () => {
+  it("editar troca os setores que usam, se quem edita continua cuidando dela; toda a Galwan tira os setores escolhidos", async () => {
     const id = await cadastrar("FIN", "SETOR", { setoresIds: [setores.SUP.id] });
     atual = gente.gestorFIN;
-    const longe = entrada("FIN", "SETOR", { aplicacaoId: id, setorId: setores.OBR.id, mantidaPorId: setores.OBR.id });
-    expect(await m.salvarAplicacao(longe)).toEqual({ ok: false, erro: expect.stringContaining("o que usa ou o que mantém") });
+    const longe = entrada("FIN", "SETOR", { aplicacaoId: id, usadaPorIds: [setores.OBR.id], mantidaPorId: setores.OBR.id });
+    expect(await m.salvarAplicacao(longe)).toEqual({ ok: false, erro: expect.stringContaining("entre os que usam") });
     const r = await m.salvarAplicacao(
-      entrada("FIN", "PUBLICO", { aplicacaoId: id, setorId: setores.OBR.id, nome: "Nome novo", setoresIds: [setores.SUP.id] }),
+      entrada("FIN", "PUBLICO", { aplicacaoId: id, usadaPorIds: [setores.OBR.id], nome: "Nome novo", setoresIds: [setores.SUP.id] }),
     );
     expect(r.ok).toBe(true);
-    const a = await m.db.aplicacao.findUniqueOrThrow({ where: { id }, include: { compartilhamentos: true } });
-    expect(a).toMatchObject({ setorId: setores.OBR.id, mantidaPorId: setores.FIN.id, nome: "Nome novo", visibilidade: "PUBLICO" });
+    const a = await m.db.aplicacao.findUniqueOrThrow({ where: { id }, include: { compartilhamentos: true, usadaPor: true } });
+    expect(a).toMatchObject({ mantidaPorId: setores.FIN.id, nome: "Nome novo", visibilidade: "PUBLICO" });
+    expect(a.usadaPor.map((s) => s.setorId)).toEqual([setores.OBR.id]);
     expect(a.compartilhamentos).toEqual([]);
   });
 
@@ -150,9 +152,11 @@ describe("aplicação usada por um setor e mantida por outro", () => {
 
   it("o gestor do TI cadastra para o Financeiro; ela fica no Financeiro, mantida pelo TI", async () => {
     const id = await doTiParaFinanceiro();
-    expect(await m.db.aplicacao.findUniqueOrThrow({ where: { id } })).toMatchObject({ setorId: setores.FIN.id, mantidaPorId: setores.TI.id });
+    const salvo = await m.db.aplicacao.findUniqueOrThrow({ where: { id }, include: { usadaPor: true } });
+    expect(salvo).toMatchObject({ mantidaPorId: setores.TI.id });
+    expect(salvo.usadaPor.map((s) => s.setorId)).toEqual([setores.FIN.id]);
     expect(await vista(gente.membroFIN, id)).toMatchObject({
-      setor: { id: setores.FIN.id },
+      usadaPor: [{ id: setores.FIN.id }],
       mantidaPor: { id: setores.TI.id },
       editavel: false,
     });
@@ -291,5 +295,41 @@ describe("pedidos de acesso a aplicações", () => {
     expect(await vista(gente.gestorOBR, id)).toMatchObject({ restrita: true, url: null });
     atual = gente.gestorOBR;
     expect(await m.pedirAcessoAplicacao(id)).toEqual({ ok: true, mensagem: expect.stringContaining("Pedido enviado") });
+  });
+});
+
+describe("aplicação usada por mais de um setor", () => {
+  const deDois = () => cadastrar("FIN", "SETOR", { usadaPorIds: [setores.FIN.id, setores.SUP.id], mantidaPorId: setores.TI.id }, gente.gestorTI);
+
+  it("grava os dois setores; os dois abrem, e os gestores dos dois editam", async () => {
+    const id = await deDois();
+    const salvo = await m.db.aplicacao.findUniqueOrThrow({ where: { id }, include: { usadaPor: true } });
+    expect(salvo.usadaPor.map((s) => s.setorId).sort()).toEqual([setores.FIN.id, setores.SUP.id].sort());
+    expect(await vista(gente.ana, id)).toMatchObject({ restrita: false, editavel: false, url: expect.stringMatching(/^https:/) });
+    expect(await vista(gente.gestorSUP, id)).toMatchObject({ editavel: true });
+    expect(await vista(gente.gestorFIN, id)).toMatchObject({ editavel: true });
+    expect(await vista(gente.gestorOBR, id)).toMatchObject({ restrita: true, editavel: false, url: null });
+    const evento = await m.db.evento.findFirstOrThrow({ where: { tipo: "APLICACAO_CRIADA", descricao: { contains: `${salvo.nome},` } } });
+    expect(evento.descricao).toMatch(/usada por Financeiro e Suprimentos, mantida pelo setor TI$/);
+  });
+
+  it("recusa sem nenhum setor que usa", async () => {
+    atual = gente.gestorTI;
+    expect(await m.salvarAplicacao(entrada("FIN", "SETOR", { usadaPorIds: [], mantidaPorId: setores.TI.id }))).toEqual({
+      ok: false,
+      erro: "Escolha pelo menos um setor que usa a aplicação.",
+    });
+  });
+
+  it("o pedido de acesso diz que vai para os gestores dos dois setores e aparece para os dois", async () => {
+    const id = await deDois();
+    atual = gente.gestorOBR;
+    expect(await m.pedirAcessoAplicacao(id)).toEqual({
+      ok: true,
+      mensagem: "Pedido enviado. Ele aparece para os gestores dos setores Financeiro e Suprimentos na Central.",
+    });
+    const pedido = await m.db.pedidoAplicacao.findFirstOrThrow({ where: { aplicacaoId: id } });
+    expect((await m.pedidosPendentes(gente.gestorSUP)).map((x) => x.id)).toContain(pedido.id);
+    expect((await m.pedidosPendentes(gente.gestorFIN)).map((x) => x.id)).toContain(pedido.id);
   });
 });

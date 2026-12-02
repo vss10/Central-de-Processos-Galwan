@@ -41,18 +41,24 @@ describe("o que cada setor mostra no mapa", () => {
   it("conta os processos com cadeado do dono, mas só os visíveis dizem por onde passam", () => {
     const restrito = processo(JUR, [], { restrito: true, numeros: { etapas: { min: 0, max: 0 }, restritos: 1, setores: [JUR], trechos: [] } });
     const visivel = processo(COM, [JUR, FIN]);
-    const nos = nosDoMapa([COM, JUR, FIN, OBR], [restrito, visivel], [{ setor: FIN, mantidaPor: FIN }], OBR.id);
+    const nos = nosDoMapa([COM, JUR, FIN, OBR], [restrito, visivel], [{ usadaPor: [FIN], mantidaPor: FIN }], OBR.id);
     const de = (s: SetorMini) => nos.find((x) => x.setor.id === s.id)!;
     expect(de(JUR)).toMatchObject({ processos: 1, participa: 1, aplicacoes: 0, meu: false });
     expect(de(FIN)).toMatchObject({ processos: 0, participa: 1, aplicacoes: 1 });
     expect(de(OBR)).toMatchObject({ processos: 0, participa: 0, meu: true });
   });
 
-  it("a aplicação conta para o setor que usa; o setor que mantém conta à parte", () => {
-    const nos = nosDoMapa([FIN, TI], [], [{ setor: FIN, mantidaPor: TI }, { setor: TI, mantidaPor: TI }], FIN.id);
+  it("a aplicação conta para cada setor que usa; o setor que mantém conta à parte", () => {
+    const aplicacoes = [
+      { usadaPor: [FIN], mantidaPor: TI },
+      { usadaPor: [TI], mantidaPor: TI },
+      { usadaPor: [COM, FIN], mantidaPor: TI },
+    ];
+    const nos = nosDoMapa([COM, FIN, TI], [], aplicacoes, FIN.id);
     const de = (s: SetorMini) => nos.find((x) => x.setor.id === s.id)!;
-    expect(de(FIN)).toMatchObject({ aplicacoes: 1, mantem: 0 });
-    expect(de(TI)).toMatchObject({ aplicacoes: 1, mantem: 1 });
+    expect(de(FIN)).toMatchObject({ aplicacoes: 2, mantem: 0 });
+    expect(de(COM)).toMatchObject({ aplicacoes: 1, mantem: 0 });
+    expect(de(TI)).toMatchObject({ aplicacoes: 1, mantem: 2 });
   });
 });
 
@@ -79,10 +85,16 @@ describe("ligações entre setores", () => {
     const pares = ligacoesDoMapa([p]).map((l) => [l.a, l.b].sort().join("-"));
     expect(pares.sort()).toEqual(["OBR-SUP", "RH-SUP"]);
   });
+
+  it("leva o resumo e os setores do percurso, para o balão", () => {
+    const p = processo(SUP, [OBR, RH], { resumo: "Da solicitação ao pedido de compra." });
+    const [l] = ligacoesDoMapa([p]);
+    expect(l.processos[0]).toMatchObject({ resumo: "Da solicitação ao pedido de compra.", setores: ["SUP", "OBR", "RH"] });
+  });
 });
 
 describe("ordem no anel", () => {
-  const ligar = (a: string, b: string): Ligacao => ({ a, b, processos: [{ id: `${a}${b}`, codigo: "X-001", titulo: "", dono: a }] });
+  const ligar = (a: string, b: string): Ligacao => ({ a, b, processos: [{ id: `${a}${b}`, codigo: "X-001", titulo: "", dono: a, resumo: "", setores: [] }] });
 
   it("põe os setores ligados lado a lado e os soltos depois, na ordem original", () => {
     const ids = ["COM", "JUR", "FIN", "OBR", "SUP", "RH"];
@@ -132,7 +144,7 @@ describe("desenho", () => {
 
   it("os códigos das ligações não ficam em cima das caixas dos setores nem do centro", () => {
     const ids = Array.from({ length: 11 }, (_, i) => `S${i}`);
-    const processos = (k: number) => Array.from({ length: k }, (_, i) => ({ id: `p${i}`, codigo: "X-001", titulo: "", dono: "S0" }));
+    const processos = (k: number) => Array.from({ length: k }, (_, i) => ({ id: `p${i}`, codigo: "X-001", titulo: "", dono: "S0", resumo: "", setores: [] }));
     const ligacoes = [
       { a: "S0", b: "S1", processos: processos(1) },
       { a: "S0", b: "S2", processos: processos(3) },
@@ -153,7 +165,7 @@ describe("desenho", () => {
 
   it("com as ligações de hoje, nenhuma pilha de códigos encosta em outra nem nas caixas", () => {
     const ids = ["COM", "JUR", "FIN", "OBR", "SUP", "PRJ", "MKT", "RH", "TI", "ENG", "ADM"];
-    const um = (codigo: string, dono: string) => [{ id: codigo, codigo, titulo: "", dono }];
+    const um = (codigo: string, dono: string) => [{ id: codigo, codigo, titulo: "", dono, resumo: "", setores: [] }];
     const ligacoes: Ligacao[] = [
       { a: "OBR", b: "SUP", processos: um("SUP-001", "SUP") },
       { a: "ENG", b: "SUP", processos: um("SUP-001", "SUP") },

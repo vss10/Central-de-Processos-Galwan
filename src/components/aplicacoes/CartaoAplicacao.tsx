@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { estiloSetor } from "@/lib/cores";
-import { quemMantem } from "@/lib/texto";
+import { juntarComE, quemMantem } from "@/lib/texto";
 import type { AplicacaoCartao, SetorMini } from "@/lib/tipos";
 import { Icone } from "../Icone";
 import { ChipSetor, SeloAcesso } from "../basicos";
@@ -11,15 +11,36 @@ import { PedirAcesso } from "../processo/PedirAcesso";
 import { FormAplicacao, type QuemCadastra } from "./FormAplicacao";
 
 // Todos veem o nome e para que serve; o link só chega a quem tem acesso (sem ele, `url` vem nulo do
-// servidor). `setores` e `quem` servem à edição, para quem pode editar.
-export function CartaoAplicacao({ a, setores, quem }: { a: AplicacaoCartao; setores: SetorMini[]; quem: QuemCadastra }) {
+// servidor). `setores` e `quem` servem à edição, para quem pode editar. A aplicação de vários setores
+// aparece no grupo de cada um; `ancora` fica só no primeiro, que é para onde os links levam.
+export function CartaoAplicacao({
+  a,
+  setores,
+  quem,
+  ancora = true,
+}: {
+  a: AplicacaoCartao;
+  setores: SetorMini[];
+  quem: QuemCadastra;
+  ancora?: boolean;
+}) {
   const [editando, setEditando] = useState(false);
-  const mantidaPorOutro = a.mantidaPor.id !== a.setor.id;
+  const mantidaPorOutro = !a.usadaPor.some((s) => s.id === a.mantidaPor.id);
   const mostrarQuemMantem = mantidaPorOutro || a.observacaoManutencao !== "";
+  const cuidam = juntarComE([...a.usadaPor.map((s) => s.nome), ...(mantidaPorOutro ? [a.mantidaPor.nome] : [])]);
   return (
-    <article id={`aplicacao-${a.id}`} className="ca" data-restrita={a.restrita || undefined} style={estiloSetor(a.setor.cor)}>
+    <article
+      id={ancora ? `aplicacao-${a.id}` : undefined}
+      className="ca"
+      data-restrita={a.restrita || undefined}
+      style={estiloSetor(a.usadaPor[0]?.cor ?? a.mantidaPor.cor)}
+    >
       <div className="ca-topo">
-        <ChipSetor setor={a.setor} />
+        <span className="ca-setores">
+          {a.usadaPor.map((s) => (
+            <ChipSetor key={s.id} setor={s} />
+          ))}
+        </span>
         {a.restrita ? (
           <span className="selo acesso">
             <Icone nome="cadeado" tamanho={13} /> Sem acesso
@@ -75,9 +96,9 @@ export function CartaoAplicacao({ a, setores, quem }: { a: AplicacaoCartao; seto
           <>
             <p className="ca-sem-link">
               <Icone nome="cadeado" tamanho={14} />
-              {mantidaPorOutro
-                ? `O link é só para os setores ${a.setor.nome} e ${a.mantidaPor.nome} e quem eles liberaram.`
-                : `O link é só para o setor ${a.setor.nome} e quem ele liberou.`}
+              {a.usadaPor.length + (mantidaPorOutro ? 1 : 0) > 1
+                ? `O link é só para os setores ${cuidam} e quem eles liberaram.`
+                : `O link é só para o setor ${cuidam} e quem ele liberou.`}
             </p>
             <PedirAcesso aplicacaoId={a.id} jaPedido={a.jaPedido} compacto />
           </>

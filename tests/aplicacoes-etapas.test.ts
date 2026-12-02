@@ -59,6 +59,7 @@ const processo = (etapas: EtapaEntrada[], extra: Partial<ProcessoEntrada> = {}):
   resultado: "",
   instrucoes: "",
   mudancas: "",
+  aplicacoes: [],
   etapas,
   anexos: [],
   ...extra,
@@ -111,7 +112,7 @@ beforeAll(async () => {
         nome,
         url: `https://${chave}.galwan.com.br`,
         visibilidade,
-        setorId: setores.FIN.id,
+        usadaPor: { create: [{ setorId: setores.FIN.id }] },
         mantidaPorId: setores.TI.id,
         criadoPorId: gente.gestorFIN.id,
       },
@@ -192,5 +193,46 @@ describe("onde a aplicação é usada", () => {
 
     await m.db.processo.update({ where: { id: usa }, data: { arquivado: true } });
     expect(await usadaEm("publica")).toEqual([]);
+  });
+});
+
+describe("aplicação do processo inteiro", () => {
+  const doProcesso = async (processoId: string) => {
+    const p = await m.db.processo.findUniqueOrThrow({ where: { id: processoId } });
+    const v = await m.db.versao.findFirstOrThrow({
+      where: { processoId, numero: p.versaoAtual },
+      include: { aplicacoes: { include: { aplicacao: { select: { nome: true } } } } },
+    });
+    return v.aplicacoes.map((x) => x.aplicacao.nome).sort();
+  };
+  const vistas = async (quem: Pessoa, processoId: string) => {
+    const dados = await m.carregarProcesso(quem, processoId);
+    if (!dados || dados.proibido) throw new Error("processo não abriu");
+    return dados.aplicacoesDoProcesso;
+  };
+
+  it("grava só as que existem; cada um vê o que pode; o cartão diz onde é usada", async () => {
+    const id = await salvar(
+      gente.gestorFIN,
+      processo([tarefa("e1", [])], { titulo: "Atendimento no sistema", aplicacoes: [apps.publica, apps.restrita, apps.oculta, "nao-existe"] }),
+    );
+    expect(await doProcesso(id)).toEqual(["A Pública", "B Restrita", "C Oculta"]);
+    expect(await vistas(gente.membroOBR, id)).toEqual([
+      { id: apps.publica, nome: "A Pública", url: "https://publica.galwan.com.br" },
+      { id: apps.restrita, nome: "B Restrita", url: null },
+    ]);
+    const usadaEm = (await m.listarAplicacoes(gente.gestorFIN)).find((a) => a.id === apps.restrita)?.usadaEm.map((p) => p.titulo);
+    expect(usadaEm).toContain("Atendimento no sistema");
+  });
+
+  it("nova versão feita por quem não vê a oculta: ela continua no processo", async () => {
+    const id = await salvar(gente.gestorFIN, processo([tarefa("e1", [])], { aplicacoes: [apps.publica, apps.oculta] }));
+    await m.db.processo.update({ where: { id }, data: { responsavelId: gente.membroOBR.id } });
+    const etapa = await m.db.etapa.findFirstOrThrow({ where: { versao: { processoId: id } } });
+    await salvar(
+      gente.membroOBR,
+      processo([tarefa(etapa.id, [], { titulo: "Etapa e1" })], { processoId: id, versaoBase: 1, mudancas: "Tirei a A", aplicacoes: [] }),
+    );
+    expect(await doProcesso(id)).toEqual(["C Oculta"]);
   });
 });

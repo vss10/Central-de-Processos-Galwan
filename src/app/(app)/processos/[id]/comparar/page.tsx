@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import type { Prisma } from "@prisma/client";
 import { exigirUsuario } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { dataHora, normalizar, plural } from "@/lib/formatos";
@@ -34,12 +35,36 @@ const ROTULOS: Record<string, string> = {
   caminhos: "Caminhos da bifurcação",
 };
 
+// Aplicações vinculadas (ao processo ou a uma etapa), com o que decide se a pessoa sabe delas.
+const aplicacoesVinculadas = {
+  orderBy: { aplicacao: { nome: "asc" } },
+  select: {
+    aplicacao: {
+      select: {
+        nome: true,
+        visibilidade: true,
+        usadaPor: { select: { setorId: true } },
+        mantidaPorId: true,
+        compartilhamentos: { select: { setorId: true } },
+      },
+    },
+  },
+} satisfies Prisma.Versao$aplicacoesArgs;
+
+const nomesConhecidos = (u: QuemAcessa, vinculos: { aplicacao: Parameters<typeof podeSaberQueAplicacaoExiste>[1] & { nome: string } }[]) =>
+  vinculos
+    .map((x) => x.aplicacao)
+    .filter((a) => podeSaberQueAplicacaoExiste(u, a))
+    .map((a) => a.nome)
+    .join(", ");
+
 async function carregarVersao(processoId: string, numero: number) {
   return db.versao.findUnique({
     where: { processoId_numero: { processoId, numero } },
     include: {
       autor: { select: { nome: true } },
       anexos: { where: { tipo: { not: TIPO_IMAGEM } }, select: { nome: true, etapaId: true } },
+      aplicacoes: aplicacoesVinculadas,
       etapas: {
         orderBy: { ordem: "asc" },
         include: {
@@ -48,14 +73,7 @@ async function carregarVersao(processoId: string, numero: number) {
             select: { id: true, titulo: true, setor: true, setorId: true, visibilidade: true, compartilhamentos: { select: { setorId: true } } },
           },
           galhos: { orderBy: { ordem: "asc" }, select: { id: true, titulo: true } },
-          aplicacoes: {
-            orderBy: { aplicacao: { nome: "asc" } },
-            select: {
-              aplicacao: {
-                select: { nome: true, visibilidade: true, setorId: true, mantidaPorId: true, compartilhamentos: { select: { setorId: true } } },
-              },
-            },
-          },
+          aplicacoes: aplicacoesVinculadas,
         },
       },
     },
@@ -113,11 +131,7 @@ function paraComparacao(u: QuemAcessa, v: Versao, setorDono: SetorMini): EtapaCm
         responsavel: e.responsavel,
         prazo: e.prazo,
         ferramentas: e.ferramentas,
-        aplicacoes: e.aplicacoes
-          .map((x) => x.aplicacao)
-          .filter((a) => podeSaberQueAplicacaoExiste(u, a))
-          .map((a) => a.nome)
-          .join(", "),
+        aplicacoes: nomesConhecidos(u, e.aplicacoes),
         setor: setor.nome,
         caminhos: e.galhos.map((g) => g.titulo).join(" · "),
       },
@@ -193,6 +207,7 @@ export default async function PaginaComparar({
       ["Objetivo", vDe.objetivo, vPara.objetivo],
       ["Quando começa", vDe.gatilho, vPara.gatilho],
       ["O que entrega", vDe.resultado, vPara.resultado],
+      ["Aplicações do processo", nomesConhecidos(u, vDe.aplicacoes), nomesConhecidos(u, vPara.aplicacoes)],
       ["Instruções gerais", vDe.instrucoes, vPara.instrucoes],
     ] as const
   ).filter(([, a, b]) => a.trim() !== b.trim());

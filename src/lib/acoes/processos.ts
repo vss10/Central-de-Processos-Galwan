@@ -15,7 +15,7 @@ const texto = (max: number) => z.string().trim().max(max);
 const selectAplicacaoAcesso = {
   id: true,
   visibilidade: true,
-  setorId: true,
+  usadaPor: { select: { setorId: true } },
   mantidaPorId: true,
   compartilhamentos: { select: { setorId: true } },
 } satisfies Prisma.AplicacaoSelect;
@@ -33,6 +33,7 @@ const esquemaEntrada = z.object({
   resultado: texto(2000),
   instrucoes: texto(50000),
   mudancas: texto(4000),
+  aplicacoes: z.array(z.string().max(64)).max(30),
   etapas: z
     .array(
       z.object({
@@ -102,6 +103,7 @@ export async function salvarProcesso(bruto: ProcessoEntrada): Promise<Resultado<
             orderBy: { numero: "desc" },
             take: 1,
             select: {
+              aplicacoes: { select: { aplicacao: { select: selectAplicacaoAcesso } } },
               etapas: {
                 select: { id: true, subprocessoId: true, aplicacoes: { select: { aplicacao: { select: selectAplicacaoAcesso } } } },
               },
@@ -177,22 +179,24 @@ export async function salvarProcesso(bruto: ProcessoEntrada): Promise<Resultado<
     }
   }
 
-  // Aplicações das etapas: só as que existem e que quem salva sabe que existem. Uma oculta que a
-  // pessoa não vê, vinculada antes por quem a via, nem chega ao editor dela; continua na etapa.
-  const pedidas = [...new Set(e.etapas.flatMap((et) => (et.tipo === "TAREFA" ? et.aplicacoes : [])))];
+  // Aplicações do processo e das etapas: só as que existem e que quem salva sabe que existem. Uma
+  // oculta que a pessoa não vê, vinculada antes por quem a via, nem chega ao editor dela; continua
+  // onde estava.
+  const pedidas = [...new Set([...e.aplicacoes, ...e.etapas.flatMap((et) => (et.tipo === "TAREFA" ? et.aplicacoes : []))])];
   const conhecidas = new Set(
     (await db.aplicacao.findMany({ where: { id: { in: pedidas } }, select: selectAplicacaoAcesso }))
       .filter((a) => podeSaberQueAplicacaoExiste(u, a))
       .map((a) => a.id),
   );
-  const ocultasAntes = new Map(
-    (existente?.versoes[0]?.etapas ?? []).map((x) => [
-      x.id,
-      x.aplicacoes.map((v) => v.aplicacao).filter((a) => !podeSaberQueAplicacaoExiste(u, a)).map((a) => a.id),
-    ]),
-  );
+  const ocultas = (vinculos: { aplicacao: Prisma.AplicacaoGetPayload<{ select: typeof selectAplicacaoAcesso }> }[]) =>
+    vinculos.map((v) => v.aplicacao).filter((a) => !podeSaberQueAplicacaoExiste(u, a)).map((a) => a.id);
+  const ocultasAntes = new Map((existente?.versoes[0]?.etapas ?? []).map((x) => [x.id, ocultas(x.aplicacoes)]));
+  const juntar = (pedidasAqui: string[], ocultasAqui: string[]) => [
+    ...new Set([...pedidasAqui.filter((id) => conhecidas.has(id)), ...ocultasAqui]),
+  ];
   const aplicacoesDa = (et: (typeof e.etapas)[number]) =>
-    et.tipo === "TAREFA" ? [...new Set([...et.aplicacoes.filter((id) => conhecidas.has(id)), ...(ocultasAntes.get(et.chave) ?? [])])] : [];
+    et.tipo === "TAREFA" ? juntar(et.aplicacoes, ocultasAntes.get(et.chave) ?? []) : [];
+  const aplicacoesDoProcesso = juntar(e.aplicacoes, ocultas(existente?.versoes[0]?.aplicacoes ?? []));
 
   // Anexos: só arquivos enviados por quem está salvando ou já vinculados a este processo.
   const chavesEtapas = new Set(e.etapas.map((x) => x.chave));
@@ -279,6 +283,7 @@ export async function salvarProcesso(bruto: ProcessoEntrada): Promise<Resultado<
         instrucoes: e.instrucoes,
         mudancas: existente ? e.mudancas : e.mudancas || "Primeiro registro do processo.",
         autorId: u.id,
+        aplicacoes: { create: aplicacoesDoProcesso.map((aplicacaoId) => ({ aplicacaoId })) },
       },
     });
 

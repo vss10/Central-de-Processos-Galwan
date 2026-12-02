@@ -74,8 +74,8 @@ describe("quem sabe que um processo existe", () => {
 
 describe("quem cuida de uma aplicação", () => {
   const TI = "setor-ti";
-  const doJuridico = { setorId: JUR, mantidaPorId: JUR };
-  const mantidaPeloTi = { setorId: JUR, mantidaPorId: TI };
+  const doJuridico = { usadaPor: [{ setorId: JUR }], mantidaPorId: JUR };
+  const mantidaPeloTi = { usadaPor: [{ setorId: JUR }], mantidaPorId: TI };
   it("gestor do setor que usa edita", () => expect(podeEditarAplicacao(pessoa("GESTOR", JUR), doJuridico)).toBe(true));
   it("membro do setor que usa não", () => expect(podeEditarAplicacao(pessoa("MEMBRO", JUR), doJuridico)).toBe(false));
   it("gestor de outro setor não", () => expect(podeEditarAplicacao(pessoa("GESTOR", FIN), doJuridico)).toBe(false));
@@ -91,12 +91,20 @@ describe("quem cuida de uma aplicação", () => {
     expect(podeVerAplicacao(pessoa("MEMBRO", JUR), oculta)).toBe(true);
     expect(podeSaberQueAplicacaoExiste(pessoa("MEMBRO", FIN), oculta)).toBe(false);
   });
+  it("usada por vários setores: todos veem a do setor e os gestores de todos editam", () => {
+    const deDois = { usadaPor: [{ setorId: JUR }, { setorId: FIN }], mantidaPorId: TI, visibilidade: "SETOR", compartilhamentos: [] };
+    expect(podeVerAplicacao(pessoa("MEMBRO", FIN), deDois)).toBe(true);
+    expect(podeVerAplicacao(pessoa("MEMBRO", JUR), deDois)).toBe(true);
+    expect(podeVerAplicacao(pessoa("MEMBRO", "setor-obra"), deDois)).toBe(false);
+    expect(podeEditarAplicacao(pessoa("GESTOR", FIN), deDois)).toBe(true);
+    expect(podeEditarAplicacao(pessoa("GESTOR", "setor-obra"), deDois)).toBe(false);
+  });
   it("o filtro de aplicações conhecidas deixa de fora só a oculta de outro setor", () => {
     expect(filtroAplicacoesConhecidas(pessoa("ADMIN", FIN))).toEqual({});
     expect(filtroAplicacoesConhecidas(pessoa("MEMBRO", FIN))).toEqual({
       OR: [
         { visibilidade: { not: "OCULTO" } },
-        { setorId: FIN },
+        { usadaPor: { some: { setorId: FIN } } },
         { mantidaPorId: FIN },
         { compartilhamentos: { some: { setorId: FIN } } },
       ],
