@@ -2,85 +2,131 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { codigosVisiveis, type Desenho, type ProcessoNaLigacao } from "@/lib/mapa";
+import { estiloSetor } from "@/lib/cores";
+import { chaveDaLigacao, codigosVisiveis, percursoNoMapa, type Desenho, type ProcessoNaLigacao } from "@/lib/mapa";
 import { juntarComE } from "@/lib/texto";
 import { Icone } from "../Icone";
 import { useCamada } from "../useCamada";
+import type { NoDoMapa } from "./MapaRadial";
 
 type Ligacao = Desenho["ligacoes"][number];
 // O balão de uma ligação: com `processo`, os detalhes dele; sem, a lista dos processos da ligação.
 type Aberto = { ligacao: Ligacao; processo: ProcessoNaLigacao | null };
 
-const chaveDa = (l: Ligacao) => `${l.a}|${l.b}`;
+const idsDa = (l: Ligacao) => l.processos.map((p) => p.id);
 
-// As linhas clicáveis, os códigos e o balão. Fica por baixo das caixas dos setores (que vêm depois
-// no HTML), e os códigos e o balão, por cima. As linhas visíveis continuam no SVG do MapaRadial;
-// aqui vai uma faixa invisível mais larga em cima de cada uma, que recebe o clique.
+// A parte do mapa que reage ao mouse: as linhas dos processos, os códigos, as caixas dos setores e o
+// balão. Em cima de cada linha visível vai uma faixa invisível mais larga, que recebe o clique. Os
+// códigos e o balão ficam por cima das caixas; as linhas, por baixo.
+//
+// Percurso em destaque: ao apontar um processo (mouse ou teclado num código) ou com o balão dele
+// aberto, todas as linhas e setores por onde ele passa ficam fortes, e o resto se apaga. Numa linha
+// ou no "+N", são os percursos de todos os processos daquela linha.
 export function ProcessosDoMapa({
   desenho,
-  nomes,
+  setores,
 }: {
   desenho: Desenho;
-  nomes: Record<string, string>; // id do setor → nome
+  setores: Record<string, NoDoMapa>; // id do setor → caixa (inclui o do centro, no mini-mapa)
 }) {
   const { largura, altura } = desenho;
   const [aberto, setAberto] = useState<Aberto | null>(null);
+  const [apontados, setApontados] = useState<string[] | null>(null);
   const em = (p: { x: number; y: number }) => ({ left: `${(p.x / largura) * 100}%`, top: `${(p.y / altura) * 100}%` });
-  const nome = (id: string) => nomes[id] ?? "";
+  const nome = (id: string) => setores[id]?.setor.nome ?? "";
   const abrir = (ligacao: Ligacao, processo: ProcessoNaLigacao | null) =>
-    setAberto((atual) => (atual && chaveDa(atual.ligacao) === chaveDa(ligacao) && atual.processo?.id === processo?.id ? null : { ligacao, processo }));
+    setAberto((atual) =>
+      atual && chaveDaLigacao(atual.ligacao) === chaveDaLigacao(ligacao) && atual.processo?.id === processo?.id ? null : { ligacao, processo },
+    );
+  const apontar = (ids: string[]) => ({
+    onPointerEnter: () => setApontados(ids),
+    onPointerLeave: () => setApontados(null),
+    onFocus: () => setApontados(ids),
+    onBlur: () => setApontados(null),
+  });
+
+  const emDestaque = apontados ?? (aberto ? (aberto.processo ? [aberto.processo.id] : idsDa(aberto.ligacao)) : null);
+  const percurso = emDestaque ? percursoNoMapa(desenho.ligacoes, emDestaque) : null;
+  // "sim": faz parte do percurso em destaque; "nao": se apaga enquanto há um percurso em destaque.
+  const noPercurso = (dentro: boolean) => (percurso ? (dentro ? "sim" : "nao") : undefined);
 
   return (
     <>
-      <svg className="mapa-alvos" viewBox={`0 0 ${largura} ${altura}`} preserveAspectRatio="none" aria-hidden>
+      <svg className="mapa-linhas" viewBox={`0 0 ${largura} ${altura}`} preserveAspectRatio="none" aria-hidden>
         {desenho.ligacoes.map((l) => (
-          <path
-            key={chaveDa(l)}
-            className="mapa-alvo"
-            d={l.caminho}
-            data-ativa={(aberto && chaveDa(aberto.ligacao) === chaveDa(l)) || undefined}
-            onClick={() => abrir(l, l.processos.length === 1 ? l.processos[0] : null)}
-          />
+          <g key={chaveDaLigacao(l)} data-percurso={noPercurso(Boolean(percurso?.ligacoes.has(chaveDaLigacao(l))))}>
+            <path className="mapa-ligacao" d={l.caminho} />
+            <path
+              className="mapa-alvo"
+              d={l.caminho}
+              {...apontar(idsDa(l))}
+              onClick={() => abrir(l, l.processos.length === 1 ? l.processos[0] : null)}
+            />
+          </g>
         ))}
       </svg>
 
       {desenho.ligacoes.map((l) => {
         const visiveis = codigosVisiveis(l.processos.length);
-        const ativa = aberto && chaveDa(aberto.ligacao) === chaveDa(l);
+        const escondidos = l.processos.slice(visiveis);
+        const ativa = aberto && chaveDaLigacao(aberto.ligacao) === chaveDaLigacao(l);
         return (
-          <div key={chaveDa(l)} className="mapa-codigos" style={em(l.rotulo)}>
+          <div key={chaveDaLigacao(l)} className="mapa-codigos" style={em(l.rotulo)}>
             {l.processos.slice(0, visiveis).map((p) => (
               <button
                 key={p.id}
                 type="button"
                 className="mapa-codigo"
+                data-percurso={noPercurso(Boolean(percurso?.processos.has(p.id)))}
                 aria-haspopup="dialog"
                 aria-expanded={Boolean(ativa && aberto?.processo?.id === p.id)}
                 aria-label={`${p.codigo}, ${p.titulo}: passa por ${nome(l.a)} e ${nome(l.b)}`}
+                {...apontar([p.id])}
                 onClick={() => abrir(l, p)}
               >
                 {p.codigo}
               </button>
             ))}
-            {l.processos.length > visiveis && (
+            {escondidos.length > 0 && (
               <button
                 type="button"
                 className="mapa-codigo mapa-codigo-mais"
+                data-percurso={noPercurso(escondidos.some((p) => percurso?.processos.has(p.id)))}
                 aria-haspopup="dialog"
                 aria-expanded={Boolean(ativa && !aberto?.processo)}
-                aria-label={`Mais ${l.processos.length - visiveis} processos entre ${nome(l.a)} e ${nome(l.b)}`}
+                aria-label={`Mais ${escondidos.length} processos entre ${nome(l.a)} e ${nome(l.b)}`}
+                {...apontar(idsDa(l))}
                 onClick={() => abrir(l, null)}
               >
-                +{l.processos.length - visiveis}
+                +{escondidos.length}
               </button>
             )}
           </div>
         );
       })}
 
+      {desenho.nos.map((p) => {
+        const no = setores[p.id];
+        if (!no) return null;
+        return (
+          <Link
+            key={p.id}
+            href={`/setores/${no.setor.slug}`}
+            className="mapa-no"
+            data-meu={no.meu || undefined}
+            data-percurso={noPercurso(Boolean(percurso?.setores.has(p.id)))}
+            style={{ ...em(p), ...estiloSetor(no.setor.cor) }}
+          >
+            {no.meu && <span className="mapa-meu">seu setor</span>}
+            <span className="mapa-no-nome">{no.setor.nome}</span>
+            <span className="mapa-no-resumo">{no.resumo}</span>
+          </Link>
+        );
+      })}
+
       {aberto && (
         <Balao
-          key={`${chaveDa(aberto.ligacao)}#${aberto.processo?.id ?? "todos"}`}
+          key={`${chaveDaLigacao(aberto.ligacao)}#${aberto.processo?.id ?? "todos"}`}
           aberto={aberto}
           nome={nome}
           posicao={em(aberto.ligacao.rotulo)}

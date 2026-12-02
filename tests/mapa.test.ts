@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { desenharMapa, ligacoesDoMapa, metadeDosCodigos, nosDoMapa, ordenarNoAnel, resumoDoSetor, type Ligacao } from "@/lib/mapa";
+import { desenharMapa, ligacoesDoMapa, metadeDosCodigos, nosDoMapa, ordenarNoAnel, percursoNoMapa, resumoDoSetor, type Ligacao } from "@/lib/mapa";
 import type { ProcessoResumo, SetorMini } from "@/lib/tipos";
 
 const setor = (sigla: string): SetorMini => ({ id: sigla, nome: sigla, slug: sigla.toLowerCase(), sigla, cor: "#000000" });
@@ -90,6 +90,27 @@ describe("ligações entre setores", () => {
     const p = processo(SUP, [OBR, RH], { resumo: "Da solicitação ao pedido de compra." });
     const [l] = ligacoesDoMapa([p]);
     expect(l.processos[0]).toMatchObject({ resumo: "Da solicitação ao pedido de compra.", setores: ["SUP", "OBR", "RH"] });
+  });
+});
+
+describe("percurso em destaque", () => {
+  const ordenado = (chaves: Set<string>) => [...chaves].sort();
+
+  it("pega todas as ligações do processo, não só a apontada", () => {
+    const longo = processo(COM, [FIN, JUR]);
+    const outro = processo(COM, [FIN]);
+    const alheio = processo(SUP, [OBR]);
+    const percurso = percursoNoMapa(ligacoesDoMapa([longo, outro, alheio]), [longo.id]);
+    expect(ordenado(percurso.ligacoes)).toEqual(["COM|FIN", "COM|JUR"]);
+    expect(ordenado(percurso.setores)).toEqual(["COM", "FIN", "JUR"]);
+  });
+
+  it("com vários processos (uma linha com mais de um), junta os percursos de todos", () => {
+    const a = processo(COM, [FIN]);
+    const b = processo(FIN, [COM, RH]);
+    const percurso = percursoNoMapa(ligacoesDoMapa([a, b]), [a.id, b.id]);
+    expect(ordenado(percurso.ligacoes)).toEqual(["COM|FIN", "FIN|RH"]);
+    expect(ordenado(percurso.setores)).toEqual(["COM", "FIN", "RH"]);
   });
 });
 

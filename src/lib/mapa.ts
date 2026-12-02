@@ -72,6 +72,21 @@ export function ligacoesDoMapa(processos: ProcessoResumo[]): Ligacao[] {
   return [...pares.values()];
 }
 
+export const chaveDaLigacao = (l: Pick<Ligacao, "a" | "b">) => `${l.a}|${l.b}`;
+
+// O percurso inteiro de um ou mais processos no mapa. Como cada processo liga o dono a cada setor
+// por onde passa, o percurso são todas as ligações que levam algum deles (não só a apontada) e os
+// setores nas pontas dessas ligações.
+export function percursoNoMapa(ligacoes: Ligacao[], processoIds: string[]) {
+  const processos = new Set(processoIds);
+  const doPercurso = ligacoes.filter((l) => l.processos.some((p) => processos.has(p.id)));
+  return {
+    processos,
+    ligacoes: new Set(doPercurso.map(chaveDaLigacao)),
+    setores: new Set(doPercurso.flatMap((l) => [l.a, l.b])),
+  };
+}
+
 // Ordem no anel com os setores ligados lado a lado, para as linhas ficarem curtas e se cruzarem
 // pouco: começa pelo mais ligado e encaixa cada setor na ponta da fila com que ele mais se liga.
 // Quem não se liga a ninguém vai depois, na ordem original.
