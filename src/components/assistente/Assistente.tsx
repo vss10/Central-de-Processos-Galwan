@@ -330,9 +330,6 @@ function Gaveta({
               </button>
             )}
           </div>
-          <p className="assistente-nota">
-            As respostas usam só a documentação que você pode ver. As perguntas ficam registradas, e o administrador da Central pode lê-las.
-          </p>
         </form>
       </aside>
     </>

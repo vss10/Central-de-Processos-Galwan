@@ -6296,12 +6296,6 @@ button.mapa-codigo:hover,
   height: 44px;
 }
 
-.assistente-nota {
-  margin-top: var(--e-2);
-  font-size: var(--fs-mini);
-  color: var(--ink-soft);
-}
-
 @media (max-width: 600px) {
   .assistente-cabeca,
   .assistente-conversa,

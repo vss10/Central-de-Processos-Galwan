@@ -1,7 +1,8 @@
 // O que o assistente sabe: a documentação que a pessoa pode ver na Central, montada a cada pergunta.
 // O filtro de acesso acontece aqui, antes do modelo, e não nas instruções: o processo com cadeado
 // entra só com o que a Central já mostra dele (código, título, setor e resumo), e o oculto que a
-// pessoa não vê nem aparece. Arquivados e exemplos ficam de fora; dos anexos, só o nome.
+// pessoa não vê nem aparece. Arquivados e exemplos ficam de fora; dos anexos, só o nome; das versões
+// antigas, só o que mudou em cada uma.
 // A ordem é sempre a mesma (por código, posição e nome), para o começo da chamada se repetir byte a
 // byte entre uma pergunta e outra e aproveitar o cache da API.
 import type { Prisma } from "@prisma/client";
@@ -43,6 +44,7 @@ const selectProcesso = {
   codigo: true,
   titulo: true,
   resumo: true,
+  tags: true,
   visibilidade: true,
   setorId: true,
   revisadoEm: true,
@@ -80,6 +82,7 @@ const selectSubprocesso = {
 } satisfies Prisma.ProcessoSelect;
 
 type ProcessoAcervo = Prisma.ProcessoGetPayload<{ select: typeof selectProcesso }>;
+type VersaoNoHistorico = { numero: number; criadoEm: Date; mudancas: string; autor: { nome: string } };
 type EtapaAcervo = Prisma.EtapaGetPayload<{ select: typeof selectEtapa }>;
 type Subprocesso = Prisma.ProcessoGetPayload<{ select: typeof selectSubprocesso }>;
 
@@ -164,7 +167,13 @@ function linhasDaEtapa(e: EtapaAcervo, numero: string, recuo: string, ctx: Conte
   return linhas;
 }
 
-function blocoDoProcesso(p: ProcessoAcervo, u: QuemAcessa, subprocessos: Map<string, Subprocesso>, detalhados: Set<string>) {
+function blocoDoProcesso(
+  p: ProcessoAcervo,
+  u: QuemAcessa,
+  subprocessos: Map<string, Subprocesso>,
+  detalhados: Set<string>,
+  historico: VersaoNoHistorico[],
+) {
   const v = p.versoes[0];
   const linhas = [
     `<processo codigo="${p.codigo}">`,
@@ -173,6 +182,8 @@ function blocoDoProcesso(p: ProcessoAcervo, u: QuemAcessa, subprocessos: Map<str
     `Quem vê: ${quemVe(p)}`,
     `Responsável pela documentação: ${p.responsavel.nome}`,
   ];
+  const tags = p.tags.split(",").map((x) => x.trim()).filter(Boolean);
+  if (tags.length) linhas.push(`Tags: ${limpar(tags.join(", "))}`);
   if (v) linhas.push(`Versão vigente: ${v.numero}, registrada em ${mesAno(v.criadoEm)}`);
   linhas.push(`Revisão: revisado em ${mesAno(p.revisadoEm)}, ${textoDoPrazo(p.revisarACadaMeses)}`);
   const campos: [string, string][] = [
@@ -193,6 +204,13 @@ function blocoDoProcesso(p: ProcessoAcervo, u: QuemAcessa, subprocessos: Map<str
   const tronco = v.etapas.filter((e) => e.galhoId === null);
   linhas.push(tronco.length ? "Etapas:" : "Etapas: nenhuma registrada");
   tronco.forEach((e, i) => linhas.push(...linhasDaEtapa(e, numerar("", i), "", ctx)));
+  if (historico.length) {
+    linhas.push("Histórico de versões (o que mudou em cada uma; o conteúdo das versões antigas não está aqui):");
+    for (const h of historico) {
+      const mudou = limpar(h.mudancas).replace(/\s*\n+\s*/g, " ") || (h.numero === 1 ? "primeira versão" : "sem descrição do que mudou");
+      linhas.push(`- Versão ${h.numero}, ${mesAno(h.criadoEm)}, por ${h.autor.nome}: ${mudou}`);
+    }
+  }
   linhas.push("</processo>");
   return linhas.join("\n");
 }
@@ -211,8 +229,19 @@ export async function montarAcervo(u: QuemPergunta): Promise<string> {
   ]);
 
   const idsSub = [...new Set(visiveis.flatMap((p) => p.versoes[0]?.etapas.flatMap((e) => (e.subprocessoId ? [e.subprocessoId] : [])) ?? []))];
-  const subs = idsSub.length ? await db.processo.findMany({ where: { id: { in: idsSub } }, select: selectSubprocesso }) : [];
+  const [subs, versoes] = await Promise.all([
+    idsSub.length ? db.processo.findMany({ where: { id: { in: idsSub } }, select: selectSubprocesso }) : [],
+    visiveis.length
+      ? db.versao.findMany({
+          where: { processoId: { in: visiveis.map((p) => p.id) } },
+          orderBy: [{ processoId: "asc" }, { numero: "asc" }],
+          select: { processoId: true, numero: true, criadoEm: true, mudancas: true, autor: { select: { nome: true } } },
+        })
+      : [],
+  ]);
   const subprocessos = new Map(subs.map((s) => [s.id, s]));
+  const historicos = new Map<string, VersaoNoHistorico[]>();
+  for (const { processoId, ...h } of versoes) historicos.set(processoId, [...(historicos.get(processoId) ?? []), h]);
   const detalhados = new Set(visiveis.map((p) => p.id));
   const comCadeado = conhecidos.filter((p) => !podeVer(u, p));
 
@@ -229,7 +258,7 @@ export async function montarAcervo(u: QuemPergunta): Promise<string> {
   partes.push("</aplicacoes>");
 
   if (!visiveis.length) partes.push("Nenhum processo documentado que esta pessoa possa ver.");
-  for (const p of visiveis) partes.push(blocoDoProcesso(p, u, subprocessos, detalhados));
+  for (const p of visiveis) partes.push(blocoDoProcesso(p, u, subprocessos, detalhados, historicos.get(p.id) ?? []));
 
   if (comCadeado.length) {
     partes.push("<processos_com_cadeado>");

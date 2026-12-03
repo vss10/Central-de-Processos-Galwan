@@ -300,4 +300,22 @@ describe("o acervo de cada pessoa", () => {
   it("sai igual a cada pergunta, para aproveitar o cache", async () => {
     expect(await m.montarAcervo(gente.membroFIN)).toBe(await m.montarAcervo(gente.membroFIN));
   });
+
+  it("traz as tags e, das versões, só o que mudou em cada uma", async () => {
+    await documentar(
+      gente.admin,
+      entrada("Contratos padrão", [etapa("a", { responsavel: "Advogado", descricao: "TEXTO-DA-V2" })], {
+        processoId: ids.publico,
+        versaoBase: 1,
+        visibilidade: "PUBLICO",
+        tags: ["contratos", "assinatura"],
+        mudancas: "Passou a exigir a assinatura do diretor.\nO prazo mudou.",
+      }),
+    );
+    const acervo = await m.montarAcervo(gente.membroFIN);
+    expect(acervo).toContain("Tags: contratos, assinatura");
+    expect(acervo).toMatch(/- Versão 1, .+, por Ana: Primeiro registro do processo\./);
+    expect(acervo).toMatch(/- Versão 2, .+, por Ana: Passou a exigir a assinatura do diretor\. O prazo mudou\./);
+    expect(acervo).toContain("TEXTO-DA-V2");
+  });
 });
