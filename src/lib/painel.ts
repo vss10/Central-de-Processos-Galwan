@@ -1,5 +1,5 @@
-// Consultas do painel da documentação: revisões, setores sem processo e etapas sem "Quem faz". Só os
-// processos que a pessoa cuida (o mesmo critério de quem edita).
+// Consultas do painel da documentação: revisões, setores sem processo e etapas sem "Quem faz" (só os
+// processos que a pessoa cuida, o mesmo critério de quem edita) e o uso do assistente.
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { ehAdmin, podeEditar, type QuemAcessa } from "./permissoes";
@@ -118,4 +118,30 @@ export async function processosComLacuna(u: QuemAcessa): Promise<ProcessoComLacu
       return [{ id: p.id, codigo: p.codigo, titulo: p.titulo, setor: p.setor, semQuem: sem.length, etapas: etapas.length, primeiraEtapaId: sem[0].id }];
     })
     .sort((a, b) => b.semQuem - a.semQuem || a.codigo.localeCompare(b.codigo));
+}
+
+export type UsoDoAssistente = {
+  perguntas: number;
+  pessoas: number;
+  custoUsd: number;
+  recentes: { id: string; pergunta: string; situacao: string; custoUsd: number; criadoEm: Date; quem: string }[];
+};
+
+// O mês corrente, no fuso do servidor, e as últimas perguntas de qualquer mês. Só o administrador vê.
+export async function usoDoAssistente(hoje = new Date()): Promise<UsoDoAssistente> {
+  const inicioDoMes = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+  const [doMes, recentes] = await Promise.all([
+    db.perguntaAssistente.findMany({ where: { criadoEm: { gte: inicioDoMes } }, select: { usuarioId: true, custoUsd: true } }),
+    db.perguntaAssistente.findMany({
+      orderBy: { criadoEm: "desc" },
+      take: 20,
+      select: { id: true, pergunta: true, situacao: true, custoUsd: true, criadoEm: true, usuario: { select: { nome: true } } },
+    }),
+  ]);
+  return {
+    perguntas: doMes.length,
+    pessoas: new Set(doMes.map((p) => p.usuarioId)).size,
+    custoUsd: doMes.reduce((total, p) => total + p.custoUsd, 0),
+    recentes: recentes.map(({ usuario, ...p }) => ({ ...p, quem: usuario.nome })),
+  };
 }

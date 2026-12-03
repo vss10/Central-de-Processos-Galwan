@@ -5615,6 +5615,73 @@ button.opcao-galho[aria-pressed="true"]:hover {
   color: var(--ink-muted);
 }
 
+/* No Início, a caixa Galwan abre o assistente: o botão ocupa a caixa inteira, e o convite em
+   pílula diz que ela se clica. A largura acompanha o quadro, como o espaço que o desenho reserva
+   para ela (caixaCentro, 26% da largura), para os números caberem numa linha quando há espaço. */
+.mapa-centro:has(> .centro-perguntar) {
+  width: clamp(230px, 26%, 300px);
+  padding: 0;
+  transition: background-color var(--transicao), box-shadow var(--transicao);
+}
+
+.mapa-centro:has(> .centro-perguntar:hover) {
+  background: var(--azul-profundo);
+  box-shadow: var(--elevacao-3);
+}
+
+.centro-perguntar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.centro-perguntar:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 3px;
+}
+
+.mapa-centro .centro-convite {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 2px 10px;
+  border-radius: var(--raio-pilula);
+  background: rgb(255 255 255 / 0.14);
+  color: var(--branco);
+  font-weight: 600;
+}
+
+.mapa-centro:has(> .centro-perguntar:hover) .centro-convite {
+  background: rgb(255 255 255 / 0.22);
+}
+
+/* Sem o mapa na tela (lista ou seção estreita), o assistente abre pelo botão do cabeçalho, ao lado
+   da escolha Mapa/Lista. */
+.mapa-perguntar {
+  display: none;
+  margin-left: auto;
+}
+
+.mapa-secao:has(.mapa-corpo[data-visao="lista"]) .mapa-perguntar {
+  display: inline-flex;
+}
+
+@container mapa-secao (max-width: 899px) {
+  .mapa-perguntar {
+    display: inline-flex;
+  }
+}
+
 .mapa-no {
   display: flex;
   flex-direction: column;
@@ -5873,6 +5940,7 @@ button.mapa-codigo:hover,
   background: var(--azul);
 }
 
+
 .mapa-setor {
   margin-bottom: var(--e-6);
   padding: var(--e-5) var(--e-5) var(--e-4);
@@ -6044,4 +6112,204 @@ button.mapa-codigo:hover,
   .mapa-setor {
     display: none;
   }
+}
+
+/* ---------- Assistente (a caixa Galwan do mapa) ---------- */
+
+.gaveta.assistente {
+  width: min(560px, 100vw);
+}
+
+.assistente-cabeca {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--e-3);
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid var(--linha-suave);
+}
+
+.assistente-cabeca h2 {
+  font-size: var(--fs-secao);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.assistente-cabeca p {
+  margin-top: 2px;
+  font-size: var(--fs-meta);
+}
+
+.assistente-acoes {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--e-1);
+  margin: -4px -8px 0 0;
+}
+
+.assistente-conversa {
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 20px 24px;
+}
+
+.assistente-vazio {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-4);
+  font-size: var(--fs-corpo);
+  color: var(--ink-muted);
+}
+
+.assistente-sugestoes,
+.assistente-mensagens {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.assistente-sugestoes {
+  gap: var(--e-2);
+}
+
+.assistente-sugestao {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio-item);
+  background: var(--branco);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-controle);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--transicao), border-color var(--transicao);
+}
+
+.assistente-sugestao:hover {
+  border-color: var(--linha-forte);
+  background: var(--fundo-hover);
+}
+
+.assistente-mensagens {
+  gap: var(--e-5);
+}
+
+.assistente-pergunta {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 10px 14px;
+  border-radius: var(--raio-item);
+  background: var(--fundo-neutro);
+  font-size: var(--fs-corpo);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.assistente-resposta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-3);
+}
+
+.assistente-resposta .md {
+  font-size: var(--fs-corpo);
+}
+
+/* O código do processo não quebra no hífen. */
+.assistente-resposta a[href^="/processos/"] {
+  white-space: nowrap;
+}
+
+.assistente-pensando {
+  font-size: var(--fs-controle);
+  color: var(--ink-soft);
+  animation: pulsar 1.6s ease-in-out infinite;
+}
+
+@keyframes pulsar {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.assistente-erro {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--e-2);
+}
+
+.assistente-pe {
+  padding: 14px 24px 16px;
+  border-top: 1px solid var(--linha-suave);
+  background: var(--fundo-sutil);
+}
+
+.assistente-linha {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--e-2);
+}
+
+/* Cresce com o texto até umas seis linhas (field-sizing); onde não há suporte, rola por dentro. */
+.assistente-campo {
+  flex: 1;
+  min-height: 44px;
+  max-height: 168px;
+  resize: none;
+  field-sizing: content;
+}
+
+.assistente-linha .btn {
+  flex: none;
+  height: 44px;
+}
+
+.assistente-nota {
+  margin-top: var(--e-2);
+  font-size: var(--fs-mini);
+  color: var(--ink-soft);
+}
+
+@media (max-width: 600px) {
+  .assistente-cabeca,
+  .assistente-conversa,
+  .assistente-pe {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assistente-pensando {
+    animation: none;
+  }
+}
+
+/* Painel: as perguntas feitas ao assistente. A pergunta longa mostra três linhas. */
+.painel-uso {
+  font-size: var(--fs-corpo);
+}
+
+.painel-pergunta {
+  min-width: 260px;
+}
+
+.painel-pergunta-texto {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.painel-pergunta .selo {
+  margin-top: var(--e-1);
 }

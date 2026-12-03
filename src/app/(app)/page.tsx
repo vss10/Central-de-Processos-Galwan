@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { assistenteConfigurado } from "@/lib/assistente/instrucoes";
 import { exigirUsuario } from "@/lib/auth";
 import { listarAplicacoes } from "@/lib/aplicacoes";
 import { db } from "@/lib/db";
@@ -8,6 +9,7 @@ import { filtroVisiveis } from "@/lib/permissoes";
 import { listarProcessos, listarSetores } from "@/lib/processos";
 import { fraseDoEvento } from "@/lib/texto";
 import { Icone } from "@/components/Icone";
+import { AbrirAssistente, Assistente } from "@/components/assistente/Assistente";
 import { Avatar, CartaoProcesso, Vazio } from "@/components/basicos";
 import { ContinuarExecucao } from "@/components/ContinuarExecucao";
 import { PrimeirosPassos } from "@/components/PrimeirosPassos";
@@ -42,7 +44,8 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
   const desenho = desenharMapa(
     setores.map((s) => s.id),
     ligacoes,
-    { largura: 1000, altura: 600, raioX: 400, raioY: 232, caixaCentro: { x: 130, y: 62 }, caixaNo: { x: 225, y: 88 } },
+    // A caixa Galwan tem três linhas: o nome, os números e o convite do assistente.
+    { largura: 1000, altura: 600, raioX: 400, raioY: 232, caixaCentro: { x: 130, y: 72 }, caixaNo: { x: 225, y: 88 } },
   );
   const noMapa = new Map<string, NoDoMapa>(nos.map((n) => [n.setor.id, { setor: n.setor, resumo: resumoDoSetor(n), meu: n.meu }]));
   // Na lista, o setor da pessoa vem primeiro (e aberto); os outros, na ordem do menu.
@@ -60,62 +63,76 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
     <>
       <ContinuarExecucao processos={processos.map((p) => ({ id: p.id, codigo: p.codigo, titulo: p.titulo, versao: p.versao }))} />
 
-      <section className="mapa-secao" aria-labelledby="mapa-titulo">
-        <div className="mapa-cabeca">
-          <div>
-            <h1 id="mapa-titulo" className="titulo-pagina">
-              Mapa da <b>Galwan</b>
-            </h1>
-            <span className="marcador" />
-            <p className="apoio cabecalho-apoio">
-              Os setores, os processos que passam de um para outro e as aplicações de cada um. Clique num setor para abrir.
-            </p>
+      <Assistente
+        configurado={assistenteConfigurado()}
+        admin={u.papel === "ADMIN"}
+        processos={conhecidos.map((p) => ({ codigo: p.codigo, id: p.id }))}
+      >
+        <section className="mapa-secao" aria-labelledby="mapa-titulo">
+          <div className="mapa-cabeca">
+            <div>
+              <h1 id="mapa-titulo" className="titulo-pagina">
+                Mapa da <b>Galwan</b>
+              </h1>
+              <span className="marcador" />
+              <p className="apoio cabecalho-apoio">
+                Os setores, os processos que passam de um para outro e as aplicações de cada um. Clique num setor para abrir, ou
+                no centro para perguntar sobre os processos.
+              </p>
+            </div>
+            {/* Sem o mapa na tela (celular ou lista), o assistente abre por aqui. */}
+            <AbrirAssistente className="btn btn-tonal mapa-perguntar">
+              <Icone nome="skill" tamanho={16} /> Perguntar sobre os processos
+            </AbrirAssistente>
+            <nav className="visoes mapa-alternar" aria-label="Como ver o mapa">
+              <Link href="/" className="visao" aria-current={visao === "mapa" ? "page" : undefined}>
+                <Icone nome="setores" tamanho={16} /> Mapa
+              </Link>
+              <Link href="/?visao=lista" className="visao" aria-current={visao === "lista" ? "page" : undefined}>
+                <Icone nome="menu" tamanho={16} /> Lista
+              </Link>
+            </nav>
           </div>
-          <nav className="visoes mapa-alternar" aria-label="Como ver o mapa">
-            <Link href="/" className="visao" aria-current={visao === "mapa" ? "page" : undefined}>
-              <Icone nome="setores" tamanho={16} /> Mapa
-            </Link>
-            <Link href="/?visao=lista" className="visao" aria-current={visao === "lista" ? "page" : undefined}>
-              <Icone nome="menu" tamanho={16} /> Lista
-            </Link>
-          </nav>
-        </div>
 
-        <div className="mapa-corpo" data-visao={visao}>
-          <div className="mapa-visao-mapa">
-            <MapaRadial
-              desenho={desenho}
-              nos={noMapa}
-              rotulo="Mapa dos setores da Galwan"
-              centro={
-                <>
-                  <strong>Galwan</strong>
+          <div className="mapa-corpo" data-visao={visao}>
+            <div className="mapa-visao-mapa">
+              <MapaRadial
+                desenho={desenho}
+                nos={noMapa}
+                rotulo="Mapa dos setores da Galwan"
+                centro={
+                  <AbrirAssistente className="centro-perguntar" rotulo="Galwan: faça uma pergunta sobre os processos">
+                    <strong>Galwan</strong>
+                    <span>
+                      {plural(setores.length, "setor", "setores")} · {plural(conhecidos.length, "processo", "processos")} ·{" "}
+                      {plural(aplicacoes.length, "aplicação", "aplicações")}
+                    </span>
+                    <span className="centro-convite">
+                      <Icone nome="skill" tamanho={14} /> Faça uma pergunta
+                    </span>
+                  </AbrirAssistente>
+                }
+              />
+              {ligacoes.length > 0 && (
+                <div className="mapa-legenda">
                   <span>
-                    {plural(setores.length, "setor", "setores")} · {plural(conhecidos.length, "processo", "processos")} ·{" "}
-                    {plural(aplicacoes.length, "aplicação", "aplicações")}
+                    <i className="mapa-legenda-linha" aria-hidden /> processo que passa de um setor para outro
                   </span>
-                </>
-              }
-            />
-            {ligacoes.length > 0 && (
-              <div className="mapa-legenda">
-                <span>
-                  <i className="mapa-legenda-linha" aria-hidden /> processo que passa de um setor para outro
-                </span>
-                <span>
-                  <span className="mapa-codigo" aria-hidden>
-                    {ligacoes[0].processos[0].codigo}
-                  </span>{" "}
-                  clique no código ou na linha para ver o processo
-                </span>
-              </div>
-            )}
+                  <span>
+                    <span className="mapa-codigo" aria-hidden>
+                      {ligacoes[0].processos[0].codigo}
+                    </span>{" "}
+                    clique no código ou na linha para ver o processo
+                  </span>
+                </div>
+              )}
+            </div>
+            <div className="mapa-visao-lista">
+              <ListaSetores grupos={grupos} />
+            </div>
           </div>
-          <div className="mapa-visao-lista">
-            <ListaSetores grupos={grupos} />
-          </div>
-        </div>
-      </section>
+        </section>
+      </Assistente>
 
       <div className="grade grade-inicio">
         <section>

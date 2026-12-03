@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { exigirUsuario } from "@/lib/auth";
-import { data, plural } from "@/lib/formatos";
-import { processosComLacuna, revisoesPendentes, setoresSemProcesso } from "@/lib/painel";
+import { data, dataHora, mesAno, plural } from "@/lib/formatos";
+import { processosComLacuna, revisoesPendentes, setoresSemProcesso, usoDoAssistente } from "@/lib/painel";
 import { ehAdmin } from "@/lib/permissoes";
 import { prazoDaRevisao } from "@/lib/revisoes";
 import { juntarComE } from "@/lib/texto";
@@ -9,16 +9,21 @@ import { CabecalhoPagina, ChipSetor } from "@/components/basicos";
 
 export const metadata = { title: "Painel da documentação" };
 
+const dolares = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "USD" });
+
+const SITUACOES: Record<string, string> = { RECUSADA: "recusada", ERRO: "erro", INTERROMPIDA: "interrompida" };
+
 // O que precisa de atenção na documentação. O administrador vê a Galwan inteira; o gestor, o setor
 // dele e os processos de que é responsável; os outros, só as revisões dos processos deles.
 export default async function PaginaPainel() {
   const u = await exigirUsuario();
   const admin = ehAdmin(u);
   const gestor = u.papel === "GESTOR";
-  const [revisoes, semProcesso, lacunas] = await Promise.all([
+  const [revisoes, semProcesso, lacunas, uso] = await Promise.all([
     revisoesPendentes(u),
     admin ? setoresSemProcesso() : Promise.resolve([]),
     admin || gestor ? processosComLacuna(u) : Promise.resolve([]),
+    admin ? usoDoAssistente() : Promise.resolve(null),
   ]);
   const hoje = new Date();
 
@@ -32,7 +37,7 @@ export default async function PaginaPainel() {
         }
         apoio={
           admin
-            ? "O que precisa de atenção na documentação da Galwan: revisões vencidas ou perto de vencer, setores que ainda não documentaram nenhum processo e etapas sem quem faz."
+            ? "O que precisa de atenção na documentação da Galwan: revisões vencidas ou perto de vencer, setores que ainda não documentaram nenhum processo, etapas sem quem faz e o que as pessoas perguntam ao assistente."
             : gestor
               ? `O que precisa de atenção nos processos do setor ${u.setor.nome} e nos de que você é responsável.`
               : "As revisões dos processos de que você é responsável."
@@ -169,6 +174,57 @@ export default async function PaginaPainel() {
             </div>
           ) : (
             <p className="cartao cartao-corpo suave">Todas as etapas dizem quem faz.</p>
+          )}
+        </section>
+      )}
+
+      {uso && (
+        <section className="painel-secao" aria-labelledby="painel-assistente">
+          <h2 id="painel-assistente" className="titulo-secao">
+            Perguntas ao assistente
+          </h2>
+          <p className="apoio">
+            O que as pessoas perguntam no centro do mapa: uma pergunta sem resposta na documentação mostra o que falta
+            documentar. O custo é uma estimativa pelo preço de tabela da API; a conta oficial fica no Console da Anthropic.
+          </p>
+          <p className="painel-uso">
+            Em {mesAno(new Date())}: <b>{plural(uso.perguntas, "pergunta", "perguntas")}</b> de {plural(uso.pessoas, "pessoa", "pessoas")},
+            cerca de <b>{dolares.format(uso.custoUsd)}</b>.
+          </p>
+          {uso.recentes.length ? (
+            <div className="cartao rolagem-x">
+              <table className="tabela">
+                <thead>
+                  <tr>
+                    <th>Pergunta</th>
+                    <th>Quem</th>
+                    <th>Quando</th>
+                    <th>Custo</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {uso.recentes.map((p) => (
+                    <tr key={p.id}>
+                      <td className="painel-pergunta">
+                        <span className="painel-pergunta-texto" title={p.pergunta}>
+                          {p.pergunta}
+                        </span>
+                        {SITUACOES[p.situacao] && (
+                          <div>
+                            <span className="selo">{SITUACOES[p.situacao]}</span>
+                          </div>
+                        )}
+                      </td>
+                      <td>{p.quem}</td>
+                      <td className="sem-quebra">{dataHora(p.criadoEm)}</td>
+                      <td className="sem-quebra">{dolares.format(p.custoUsd)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="cartao cartao-corpo suave">Ninguém perguntou nada ao assistente ainda.</p>
           )}
         </section>
       )}

@@ -118,7 +118,7 @@ const selectAplicacaoBruta = {
 } satisfies Prisma.AplicacaoSelect;
 
 // Aplicações vinculadas a uma etapa ou ao processo inteiro, por nome.
-const selectVinculos = {
+export const selectVinculos = {
   orderBy: { aplicacao: { nome: "asc" } },
   select: { aplicacao: { select: selectAplicacaoBruta } },
 } satisfies Prisma.Versao$aplicacoesArgs;

@@ -61,6 +61,8 @@ model Usuario {
   compartilhamentosAplicacao  CompartilhamentoAplicacao[]
   pedidosAplicacaoFeitos      PedidoAplicacao[]           @relation("PedidosAplicacaoFeitos")
   pedidosAplicacaoRespondidos PedidoAplicacao[]           @relation("PedidosAplicacaoRespondidos")
+
+  perguntasAssistente PerguntaAssistente[]
 }
 
 model Processo {
@@ -350,6 +352,26 @@ model PedidoAplicacao {
   respondidoPor Usuario?  @relation("PedidosAplicacaoRespondidos", fields: [respondidoPorId], references: [id])
 
   @@index([status, aplicacaoId])
+}
+
+// Pergunta feita ao assistente do mapa. O texto fica para o administrador ver o que as pessoas
+// procuram (e o que falta documentar); os tokens e o custo, para acompanhar o gasto com a API.
+model PerguntaAssistente {
+  id                 String   @id @default(cuid())
+  usuarioId          String
+  pergunta           String
+  situacao           String // RESPONDIDA | RECUSADA | ERRO | INTERROMPIDA
+  modelo             String   @default("") // quem respondeu: muda quando o modelo recusa e outro assume
+  tokensEntrada      Int      @default(0)
+  tokensCacheGravado Int      @default(0)
+  tokensCacheLido    Int      @default(0)
+  tokensSaida        Int      @default(0)
+  custoUsd           Float    @default(0) // estimativa pelo preço de tabela da API
+  criadoEm           DateTime @default(now())
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id])
+
+  @@index([criadoEm])
 }
 
 model TentativaLogin {
