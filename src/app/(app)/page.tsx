@@ -4,7 +4,7 @@ import { exigirUsuario } from "@/lib/auth";
 import { listarAplicacoes } from "@/lib/aplicacoes";
 import { db } from "@/lib/db";
 import { plural, relativo } from "@/lib/formatos";
-import { desenharMapa, ligacoesDoMapa, nosDoMapa, resumoDoSetor } from "@/lib/mapa";
+import { desenharMapa, ligacoesDoMapa, nosDoMapa, ramosDoMapa, resumoDoSetor } from "@/lib/mapa";
 import { filtroVisiveis } from "@/lib/permissoes";
 import { listarProcessos, listarSetores } from "@/lib/processos";
 import { fraseDoEvento } from "@/lib/texto";
@@ -41,12 +41,18 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
 
   const nos = nosDoMapa(setores, conhecidos, aplicacoes, u.setorId);
   const ligacoes = ligacoesDoMapa(conhecidos);
-  const desenho = desenharMapa(
-    setores.map((s) => s.id),
-    ligacoes,
+  const ramos = ramosDoMapa(conhecidos);
+  const desenho = desenharMapa(setores.map((s) => s.id), ligacoes, {
+    largura: 1000,
+    altura: 600,
+    raioX: 400,
+    raioY: 232,
     // A caixa Galwan tem três linhas: o nome, os números e o convite do assistente.
-    { largura: 1000, altura: 600, raioX: 400, raioY: 232, caixaCentro: { x: 130, y: 72 }, caixaNo: { x: 225, y: 88 } },
-  );
+    caixaCentro: { x: 130, y: 72 },
+    caixaNo: { x: 225, y: 88 },
+    ramos,
+  });
+  const exemploDeCodigo = (ligacoes[0] ?? ramos[0])?.processos[0]?.codigo;
   const noMapa = new Map<string, NoDoMapa>(nos.map((n) => [n.setor.id, { setor: n.setor, resumo: resumoDoSetor(n), meu: n.meu }]));
   // Na lista, o setor da pessoa vem primeiro (e aberto); os outros, na ordem do menu.
   const grupos = [...nos]
@@ -113,14 +119,21 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
                   </AbrirAssistente>
                 }
               />
-              {ligacoes.length > 0 && (
+              {exemploDeCodigo && (
                 <div className="mapa-legenda">
-                  <span>
-                    <i className="mapa-legenda-linha" aria-hidden /> processo que passa de um setor para outro
-                  </span>
+                  {ligacoes.length > 0 && (
+                    <span>
+                      <i className="mapa-legenda-linha" aria-hidden /> processo que passa de um setor para outro
+                    </span>
+                  )}
+                  {ramos.length > 0 && (
+                    <span>
+                      <i className="mapa-legenda-ramo" aria-hidden /> processo que fica num setor só
+                    </span>
+                  )}
                   <span>
                     <span className="mapa-codigo" aria-hidden>
-                      {ligacoes[0].processos[0].codigo}
+                      {exemploDeCodigo}
                     </span>{" "}
                     clique no código ou na linha para ver o processo
                   </span>

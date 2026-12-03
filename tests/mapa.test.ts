@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { desenharMapa, ligacoesDoMapa, metadeDosCodigos, nosDoMapa, ordenarNoAnel, percursoNoMapa, resumoDoSetor, type Ligacao } from "@/lib/mapa";
+import {
+  chaveDoRamo,
+  desenharMapa,
+  ligacoesDoMapa,
+  metadeDoRamo,
+  metadeDosCodigos,
+  nosDoMapa,
+  ordenarNoAnel,
+  percursoNoMapa,
+  ramosDoMapa,
+  resumoDoSetor,
+  type Ligacao,
+  type Ramo,
+} from "@/lib/mapa";
 import type { ProcessoResumo, SetorMini } from "@/lib/tipos";
 
 const setor = (sigla: string): SetorMini => ({ id: sigla, nome: sigla, slug: sigla.toLowerCase(), sigla, cor: "#000000" });
@@ -227,5 +240,93 @@ describe("desenho", () => {
     expect(desenho.ligacoes.map((l) => l.caminho.startsWith("M 500 300 L"))).toEqual([true, true]);
     // O primeiro vizinho fica à direita do centro.
     expect(desenho.nos[0]).toMatchObject({ x: 900, y: 300 });
+  });
+});
+
+describe("ramos dos processos de um setor só", () => {
+  it("só os que não passam por outro setor, por setor e por código; com cadeado e arquivado ficam de fora", () => {
+    const b = processo(FIN);
+    const a = processo(FIN, [], { codigo: "FIN-000" });
+    const semEtapas = processo(RH, [], { numeros: { etapas: { min: 0, max: 0 }, restritos: 0, setores: [], trechos: [] } });
+    const passa = processo(FIN, [OBR]);
+    const restrito = processo(SUP, [], { restrito: true });
+    const arquivado = processo(JUR, [], { arquivado: true });
+    const ramos = ramosDoMapa([b, a, semEtapas, passa, restrito, arquivado]);
+    expect(ramos.map((r) => [r.setor, r.processos.map((p) => p.codigo)])).toEqual([
+      ["FIN", ["FIN-000", b.codigo]],
+      ["RH", [semEtapas.codigo]],
+    ]);
+  });
+
+  it("no percurso, o processo de um setor só acende o ramo dele e o setor", () => {
+    const sozinho = processo(FIN);
+    const longo = processo(COM, [FIN]);
+    const todos = [sozinho, longo];
+    const percurso = percursoNoMapa(ligacoesDoMapa(todos), [sozinho.id], ramosDoMapa(todos));
+    expect([...percurso.ramos]).toEqual([chaveDoRamo({ setor: "FIN" })]);
+    expect([...percurso.ligacoes]).toEqual([]);
+    expect([...percurso.setores]).toEqual(["FIN"]);
+  });
+});
+
+describe("desenho dos ramos", () => {
+  const opcoes = { largura: 1000, altura: 600, raioX: 400, raioY: 232, caixaCentro: { x: 130, y: 72 }, caixaNo: { x: 225, y: 88 } };
+  const ids = ["COM", "JUR", "FIN", "OBR", "SUP", "PRJ", "MKT", "RH", "TI", "ENG", "ADM"];
+  const um = (codigo: string, dono: string) => [{ id: codigo, codigo, titulo: "", dono, resumo: "", setores: [] }];
+  const hoje: Ligacao[] = [
+    { a: "OBR", b: "SUP", processos: um("SUP-001", "SUP") },
+    { a: "ENG", b: "SUP", processos: um("SUP-001", "SUP") },
+    { a: "OBR", b: "RH", processos: um("RH-001", "RH") },
+    { a: "COM", b: "MKT", processos: um("COM-001", "COM") },
+    { a: "ADM", b: "COM", processos: um("COM-001", "COM") },
+    { a: "FIN", b: "OBR", processos: um("FIN-001", "FIN") },
+    { a: "ENG", b: "FIN", processos: um("FIN-001", "FIN") },
+  ];
+  const ramo = (setor: string, n: number): Ramo => ({
+    setor,
+    processos: Array.from({ length: n }, (_, i) => ({ id: `${setor}-${i}`, codigo: `${setor}-00${i}`, titulo: "", dono: setor, resumo: "", setores: [] })),
+  });
+
+  // Nenhuma pilha (das ligações) nem fileira (dos ramos) encosta em outra, nas caixas, no centro ou
+  // sai do quadro. A caixa vale como é desenhada: 204 x 68 px no pior caso, 0,9 px por unidade.
+  const caixa = { x: 204 / 2 / 0.9, y: 68 / 2 / 0.9 };
+  function conferirSemEncostar(desenho: ReturnType<typeof desenharMapa>) {
+    const pilhas = [
+      ...desenho.ligacoes.map((l) => ({ nome: `${l.a}-${l.b}`, p: l.rotulo, m: metadeDosCodigos(l.processos.length) })),
+      ...desenho.ramos.map((r) => ({ nome: `ramo ${r.setor}`, p: r.rotulo, m: metadeDoRamo(r.processos.length) })),
+    ];
+    for (const [i, a] of pilhas.entries()) {
+      for (const b of pilhas.slice(i + 1)) {
+        expect(Math.abs(a.p.x - b.p.x) < a.m.x + b.m.x && Math.abs(a.p.y - b.p.y) < a.m.y + b.m.y, `${a.nome} e ${b.nome}`).toBe(false);
+      }
+      for (const q of desenho.nos) {
+        expect(Math.abs(a.p.x - q.x) < caixa.x + a.m.x && Math.abs(a.p.y - q.y) < caixa.y + a.m.y, `${a.nome} sobre ${q.id}`).toBe(false);
+      }
+      expect(Math.abs(a.p.x - desenho.centro.x) < 130 + a.m.x && Math.abs(a.p.y - desenho.centro.y) < 72 + a.m.y, `${a.nome} no centro`).toBe(false);
+      const dentro = a.p.x - a.m.x >= 0 && a.p.x + a.m.x <= desenho.largura && a.p.y - a.m.y >= 0 && a.p.y + a.m.y <= desenho.altura;
+      expect(dentro, `${a.nome} fora do quadro`).toBe(true);
+    }
+  }
+
+  it("com o mapa de hoje, o ramo do Financeiro sai da caixa dele sem encostar em nada", () => {
+    const desenho = desenharMapa(ids, hoje, { ...opcoes, ramos: [ramo("FIN", 1)] });
+    expect(desenho.altura).toBeLessThanOrEqual(710);
+    expect(desenho.ramos).toHaveLength(1);
+    const fin = desenho.nos.find((p) => p.id === "FIN")!;
+    expect(desenho.ramos[0].caminho).toBe(`M ${fin.x} ${fin.y} L ${desenho.ramos[0].rotulo.x} ${desenho.ramos[0].rotulo.y}`);
+    conferirSemEncostar(desenho);
+  });
+
+  it("com ramo em todos os setores, nada encosta; o quadro cresce o que precisar", () => {
+    const desenho = desenharMapa(ids, hoje, { ...opcoes, ramos: ids.map((id, i) => ramo(id, (i % 3) + 1)) });
+    expect(desenho.ramos).toHaveLength(11);
+    expect(desenho.centro.y).toBe(desenho.altura / 2);
+    conferirSemEncostar(desenho);
+  });
+
+  it("sem ramos, o desenho é o mesmo de antes", () => {
+    const sem = desenharMapa(ids, hoje, opcoes);
+    expect(sem.ramos).toEqual([]);
+    expect(desenharMapa(ids, hoje, { ...opcoes, ramos: [] })).toEqual(sem);
   });
 });

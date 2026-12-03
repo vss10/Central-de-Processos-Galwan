@@ -3,21 +3,30 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { estiloSetor } from "@/lib/cores";
-import { chaveDaLigacao, codigosVisiveis, percursoNoMapa, type Desenho, type ProcessoNaLigacao } from "@/lib/mapa";
+import { chaveDaLigacao, chaveDoRamo, codigosVisiveis, percursoNoMapa, type Desenho, type ProcessoNaLigacao } from "@/lib/mapa";
 import { juntarComE } from "@/lib/texto";
 import { Icone } from "../Icone";
 import { useCamada } from "../useCamada";
 import type { NoDoMapa } from "./MapaRadial";
 
-type Ligacao = Desenho["ligacoes"][number];
-// O balão de uma ligação: com `processo`, os detalhes dele; sem, a lista dos processos da ligação.
-type Aberto = { ligacao: Ligacao; processo: ProcessoNaLigacao | null };
+// Uma linha com a pilha de códigos: a ligação entre dois setores ou o ramo de um setor só.
+type Grupo = {
+  chave: string;
+  ramo: boolean;
+  processos: ProcessoNaLigacao[];
+  caminho: string;
+  rotulo: { x: number; y: number };
+  onde: string; // "passa por Obra e Financeiro" ou "fica só no setor Financeiro", para o leitor de tela
+  titulo: string; // título do balão com a lista
+};
+// O balão de um grupo: com `processo`, os detalhes dele; sem, a lista dos processos do grupo.
+type Aberto = { grupo: Grupo; processo: ProcessoNaLigacao | null };
 
-const idsDa = (l: Ligacao) => l.processos.map((p) => p.id);
+const idsDo = (g: Grupo) => g.processos.map((p) => p.id);
 
-// A parte do mapa que reage ao mouse: as linhas dos processos, os códigos, as caixas dos setores e o
-// balão. Em cima de cada linha visível vai uma faixa invisível mais larga, que recebe o clique. Os
-// códigos e o balão ficam por cima das caixas; as linhas, por baixo.
+// A parte do mapa que reage ao mouse: as linhas dos processos, os ramos, os códigos, as caixas dos
+// setores e o balão. Em cima de cada linha visível vai uma faixa invisível mais larga, que recebe o
+// clique. Os códigos e o balão ficam por cima das caixas; as linhas, por baixo.
 //
 // Percurso em destaque: ao apontar um processo (mouse ou teclado num código) ou com o balão dele
 // aberto, todas as linhas e setores por onde ele passa ficam fortes, e o resto se apaga. Numa linha
@@ -34,10 +43,28 @@ export function ProcessosDoMapa({
   const [apontados, setApontados] = useState<string[] | null>(null);
   const em = (p: { x: number; y: number }) => ({ left: `${(p.x / largura) * 100}%`, top: `${(p.y / altura) * 100}%` });
   const nome = (id: string) => setores[id]?.setor.nome ?? "";
-  const abrir = (ligacao: Ligacao, processo: ProcessoNaLigacao | null) =>
-    setAberto((atual) =>
-      atual && chaveDaLigacao(atual.ligacao) === chaveDaLigacao(ligacao) && atual.processo?.id === processo?.id ? null : { ligacao, processo },
-    );
+  const grupos: Grupo[] = [
+    ...desenho.ligacoes.map((l) => ({
+      chave: chaveDaLigacao(l),
+      ramo: false,
+      processos: l.processos,
+      caminho: l.caminho,
+      rotulo: l.rotulo,
+      onde: `passa por ${nome(l.a)} e ${nome(l.b)}`,
+      titulo: `Processos entre ${nome(l.a)} e ${nome(l.b)}`,
+    })),
+    ...desenho.ramos.map((r) => ({
+      chave: chaveDoRamo(r),
+      ramo: true,
+      processos: r.processos,
+      caminho: r.caminho,
+      rotulo: r.rotulo,
+      onde: `fica só no setor ${nome(r.setor)}`,
+      titulo: `Processos só do setor ${nome(r.setor)}`,
+    })),
+  ];
+  const abrir = (grupo: Grupo, processo: ProcessoNaLigacao | null) =>
+    setAberto((atual) => (atual && atual.grupo.chave === grupo.chave && atual.processo?.id === processo?.id ? null : { grupo, processo }));
   const apontar = (ids: string[]) => ({
     onPointerEnter: () => setApontados(ids),
     onPointerLeave: () => setApontados(null),
@@ -45,44 +72,45 @@ export function ProcessosDoMapa({
     onBlur: () => setApontados(null),
   });
 
-  const emDestaque = apontados ?? (aberto ? (aberto.processo ? [aberto.processo.id] : idsDa(aberto.ligacao)) : null);
-  const percurso = emDestaque ? percursoNoMapa(desenho.ligacoes, emDestaque) : null;
+  const emDestaque = apontados ?? (aberto ? (aberto.processo ? [aberto.processo.id] : idsDo(aberto.grupo)) : null);
+  const percurso = emDestaque ? percursoNoMapa(desenho.ligacoes, emDestaque, desenho.ramos) : null;
   // "sim": faz parte do percurso em destaque; "nao": se apaga enquanto há um percurso em destaque.
   const noPercurso = (dentro: boolean) => (percurso ? (dentro ? "sim" : "nao") : undefined);
+  const grupoNoPercurso = (g: Grupo) => Boolean(percurso && (percurso.ligacoes.has(g.chave) || percurso.ramos.has(g.chave)));
 
   return (
     <>
       <svg className="mapa-linhas" viewBox={`0 0 ${largura} ${altura}`} preserveAspectRatio="none" aria-hidden>
-        {desenho.ligacoes.map((l) => (
-          <g key={chaveDaLigacao(l)} data-percurso={noPercurso(Boolean(percurso?.ligacoes.has(chaveDaLigacao(l))))}>
-            <path className="mapa-ligacao" d={l.caminho} />
+        {grupos.map((g) => (
+          <g key={g.chave} className={g.ramo ? "mapa-ramo" : undefined} data-percurso={noPercurso(grupoNoPercurso(g))}>
+            <path className="mapa-ligacao" d={g.caminho} />
             <path
               className="mapa-alvo"
-              d={l.caminho}
-              {...apontar(idsDa(l))}
-              onClick={() => abrir(l, l.processos.length === 1 ? l.processos[0] : null)}
+              d={g.caminho}
+              {...apontar(idsDo(g))}
+              onClick={() => abrir(g, g.processos.length === 1 ? g.processos[0] : null)}
             />
           </g>
         ))}
       </svg>
 
-      {desenho.ligacoes.map((l) => {
-        const visiveis = codigosVisiveis(l.processos.length);
-        const escondidos = l.processos.slice(visiveis);
-        const ativa = aberto && chaveDaLigacao(aberto.ligacao) === chaveDaLigacao(l);
+      {grupos.map((g) => {
+        const visiveis = codigosVisiveis(g.processos.length);
+        const escondidos = g.processos.slice(visiveis);
+        const ativo = aberto?.grupo.chave === g.chave;
         return (
-          <div key={chaveDaLigacao(l)} className="mapa-codigos" style={em(l.rotulo)}>
-            {l.processos.slice(0, visiveis).map((p) => (
+          <div key={g.chave} className={g.ramo ? "mapa-codigos mapa-codigos-ramo" : "mapa-codigos"} style={em(g.rotulo)}>
+            {g.processos.slice(0, visiveis).map((p) => (
               <button
                 key={p.id}
                 type="button"
                 className="mapa-codigo"
                 data-percurso={noPercurso(Boolean(percurso?.processos.has(p.id)))}
                 aria-haspopup="dialog"
-                aria-expanded={Boolean(ativa && aberto?.processo?.id === p.id)}
-                aria-label={`${p.codigo}, ${p.titulo}: passa por ${nome(l.a)} e ${nome(l.b)}`}
+                aria-expanded={Boolean(ativo && aberto?.processo?.id === p.id)}
+                aria-label={`${p.codigo}, ${p.titulo}: ${g.onde}`}
                 {...apontar([p.id])}
-                onClick={() => abrir(l, p)}
+                onClick={() => abrir(g, p)}
               >
                 {p.codigo}
               </button>
@@ -93,10 +121,10 @@ export function ProcessosDoMapa({
                 className="mapa-codigo mapa-codigo-mais"
                 data-percurso={noPercurso(escondidos.some((p) => percurso?.processos.has(p.id)))}
                 aria-haspopup="dialog"
-                aria-expanded={Boolean(ativa && !aberto?.processo)}
-                aria-label={`Mais ${escondidos.length} processos entre ${nome(l.a)} e ${nome(l.b)}`}
-                {...apontar(idsDa(l))}
-                onClick={() => abrir(l, null)}
+                aria-expanded={Boolean(ativo && !aberto?.processo)}
+                aria-label={`Mais ${escondidos.length} processos: ${g.titulo.toLowerCase()}`}
+                {...apontar(idsDo(g))}
+                onClick={() => abrir(g, null)}
               >
                 +{escondidos.length}
               </button>
@@ -126,11 +154,11 @@ export function ProcessosDoMapa({
 
       {aberto && (
         <Balao
-          key={`${chaveDaLigacao(aberto.ligacao)}#${aberto.processo?.id ?? "todos"}`}
+          key={`${aberto.grupo.chave}#${aberto.processo?.id ?? "todos"}`}
           aberto={aberto}
           nome={nome}
-          posicao={em(aberto.ligacao.rotulo)}
-          lado={aberto.ligacao.rotulo.x > largura * 0.55 ? "esquerda" : "direita"}
+          posicao={em(aberto.grupo.rotulo)}
+          lado={aberto.grupo.rotulo.x > largura * 0.55 ? "esquerda" : "direita"}
           aoFechar={() => setAberto(null)}
         />
       )}
@@ -152,8 +180,7 @@ function Balao({
   aoFechar: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const { ligacao, processo } = aberto;
-  const entre = `${nome(ligacao.a)} e ${nome(ligacao.b)}`;
+  const { grupo, processo } = aberto;
   useCamada(ref, aoFechar, { focoInicial: "[data-foco]", travarRolagem: false });
 
   // Clique fora fecha. Num código ou numa linha, quem decide é o clique deles: o mesmo fecha, outro
@@ -175,11 +202,11 @@ function Balao({
       data-lado={lado}
       style={posicao}
       role="dialog"
-      aria-label={processo ? `${processo.codigo}, ${processo.titulo}` : `Processos entre ${entre}`}
+      aria-label={processo ? `${processo.codigo}, ${processo.titulo}` : grupo.titulo}
       tabIndex={-1}
     >
       <div className="mapa-balao-topo">
-        {processo ? <span className="codigo">{processo.codigo}</span> : <span className="rotulo">Processos entre {entre}</span>}
+        {processo ? <span className="codigo">{processo.codigo}</span> : <span className="rotulo">{grupo.titulo}</span>}
         <button type="button" className="btn btn-fantasma btn-icone btn-sm" onClick={aoFechar} aria-label="Fechar" data-fechar>
           <Icone nome="fechar" tamanho={16} />
         </button>
@@ -187,7 +214,9 @@ function Balao({
       {processo ? (
         <>
           <h3 className="mapa-balao-titulo">{processo.titulo}</h3>
-          <p className="mapa-balao-meta">Do setor {nome(processo.dono)}</p>
+          <p className="mapa-balao-meta">
+            {grupo.ramo ? `Só do setor ${nome(processo.dono)}` : `Do setor ${nome(processo.dono)}`}
+          </p>
           {processo.resumo && <p className="mapa-balao-resumo">{processo.resumo}</p>}
           {processo.setores.length > 1 && <p className="mapa-balao-meta">Passa por {juntarComE(processo.setores)}</p>}
           <Link href={`/processos/${processo.id}`} className="btn btn-primario btn-sm mapa-balao-abrir" data-foco>
@@ -196,7 +225,7 @@ function Balao({
         </>
       ) : (
         <ul className="mapa-balao-lista">
-          {ligacao.processos.map((p, i) => (
+          {grupo.processos.map((p, i) => (
             <li key={p.id}>
               <span className="codigo">{p.codigo}</span>
               <div>

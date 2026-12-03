@@ -5754,6 +5754,11 @@ button.opcao-galho[aria-pressed="true"]:hover {
   gap: 4px;
 }
 
+/* No ramo, os códigos vão lado a lado: a fileira cabe no vão entre duas caixas do anel. */
+.mapa-codigos-ramo {
+  flex-direction: row;
+}
+
 .mapa-codigo {
   display: inline-flex;
   align-items: center;
@@ -5940,6 +5945,27 @@ button.mapa-codigo:hover,
   background: var(--azul);
 }
 
+/* Ramo na legenda: o traço curto e a pílula do código na ponta. */
+.mapa-legenda-ramo {
+  display: inline-flex;
+  align-items: center;
+}
+
+.mapa-legenda-ramo::before {
+  content: "";
+  width: 12px;
+  height: 2px;
+  background: var(--azul);
+}
+
+.mapa-legenda-ramo::after {
+  content: "";
+  width: 16px;
+  height: 10px;
+  border: 1.5px solid var(--azul);
+  border-radius: var(--raio-pilula);
+  background: var(--branco);
+}
 
 .mapa-setor {
   margin-bottom: var(--e-6);
