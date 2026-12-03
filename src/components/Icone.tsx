@@ -214,6 +214,8 @@ const ICONES = {
     </>
   ),
   arquivar: <path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4" />,
+  "tela-cheia": <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />,
+  "sair-tela-cheia": <path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" />,
   reiniciar: (
     <>
       <path d="M4 12a8 8 0 1 0 2.4-5.7" />

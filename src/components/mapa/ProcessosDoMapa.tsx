@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
 import { estiloSetor } from "@/lib/cores";
 import { chaveDaLigacao, chaveDoRamo, codigosVisiveis, percursoNoMapa, type Desenho, type ProcessoNaLigacao } from "@/lib/mapa";
 import { juntarComE } from "@/lib/texto";
 import { Icone } from "../Icone";
 import { useCamada } from "../useCamada";
 import type { NoDoMapa } from "./MapaRadial";
+import { useZoomDoMapa } from "./ZoomDoMapa";
 
 // Uma linha com a pilha de códigos: a ligação entre dois setores ou o ramo de um setor só.
 type Grupo = {
@@ -41,6 +43,10 @@ export function ProcessosDoMapa({
   const { largura, altura } = desenho;
   const [aberto, setAberto] = useState<Aberto | null>(null);
   const [apontados, setApontados] = useState<string[] | null>(null);
+  // Com zoom (o Início), mexer no zoom ou arrastar fecha o balão, que se desenha fora do palco.
+  const zoom = useZoomDoMapa();
+  const versaoDoZoom = zoom?.versao;
+  useEffect(() => setAberto(null), [versaoDoZoom]);
   const em = (p: { x: number; y: number }) => ({ left: `${(p.x / largura) * 100}%`, top: `${(p.y / altura) * 100}%` });
   const nome = (id: string) => setores[id]?.setor.nome ?? "";
   const grupos: Grupo[] = [
@@ -152,16 +158,24 @@ export function ProcessosDoMapa({
         );
       })}
 
-      {aberto && (
-        <Balao
-          key={`${aberto.grupo.chave}#${aberto.processo?.id ?? "todos"}`}
-          aberto={aberto}
-          nome={nome}
-          posicao={em(aberto.grupo.rotulo)}
-          lado={aberto.grupo.rotulo.x > largura * 0.55 ? "esquerda" : "direita"}
-          aoFechar={() => setAberto(null)}
-        />
-      )}
+      {aberto && (() => {
+        const { rotulo } = aberto.grupo;
+        // Com zoom, o balão vai para a camada sem escala, no ponto do código na tela, e se afasta
+        // dele o bastante para não cobrir a pílula aumentada.
+        const naTela = zoom?.paraTela(rotulo.x / largura, rotulo.y / altura);
+        const balao = (
+          <Balao
+            key={`${aberto.grupo.chave}#${aberto.processo?.id ?? "todos"}`}
+            aberto={aberto}
+            nome={nome}
+            posicao={naTela ? { left: `${naTela.x}px`, top: `${naTela.y}px` } : em(rotulo)}
+            lado={(naTela ? naTela.x > zoom!.largura * 0.55 : rotulo.x > largura * 0.55) ? "esquerda" : "direita"}
+            afastamento={zoom ? 40 * zoom.escala + 24 : undefined}
+            aoFechar={() => setAberto(null)}
+          />
+        );
+        return zoom?.camada ? createPortal(balao, zoom.camada) : balao;
+      })()}
     </>
   );
 }
@@ -171,11 +185,13 @@ function Balao({
   nome,
   posicao,
   lado,
+  afastamento,
   aoFechar,
 }: {
   aberto: Aberto;
   nome: (id: string) => string;
   posicao: { left: string; top: string };
+  afastamento?: number; // px entre o código e o balão (64 sem zoom)
   lado: "esquerda" | "direita";
   aoFechar: () => void;
 }) {
@@ -200,7 +216,7 @@ function Balao({
       ref={ref}
       className="mapa-balao"
       data-lado={lado}
-      style={posicao}
+      style={afastamento ? ({ ...posicao, ["--balao-afastamento" as string]: `${afastamento}px` } as CSSProperties) : posicao}
       role="dialog"
       aria-label={processo ? `${processo.codigo}, ${processo.titulo}` : grupo.titulo}
       tabIndex={-1}

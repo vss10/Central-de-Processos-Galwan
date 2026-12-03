@@ -5856,11 +5856,11 @@ button.mapa-codigo:hover,
 }
 
 .mapa-balao[data-lado="direita"] {
-  transform: translate(64px, -50%);
+  transform: translate(var(--balao-afastamento, 64px), -50%);
 }
 
 .mapa-balao[data-lado="esquerda"] {
-  transform: translate(calc(-100% - 64px), -50%);
+  transform: translate(calc(-100% - var(--balao-afastamento, 64px)), -50%);
 }
 
 .mapa-balao-topo {
@@ -6332,4 +6332,143 @@ button.mapa-codigo:hover,
 
 .painel-pergunta .selo {
   margin-top: var(--e-1);
+}
+
+/* ---------- Zoom do mapa (Início) ---------- */
+
+/* A janela recorta o mapa só quando ele passa dela (aproximado): em 100% e afastado, as caixas das
+   laterais, que encostam na borda do quadro, aparecem inteiras como antes. O recorte é clip, e não
+   hidden: com hidden, o foco (Tab) e o scrollIntoView rolavam a janela por dentro, e o mapa saía do
+   lugar que o zoom calcula. */
+.mapa-zoom {
+  position: relative;
+}
+
+.mapa-zoom-janela {
+  position: relative;
+  touch-action: pan-y;
+}
+
+.mapa-zoom-janela[data-zoom="perto"] {
+  overflow: clip;
+  touch-action: none;
+  cursor: grab;
+}
+
+.mapa-zoom-janela[data-zoom="longe"] {
+  touch-action: none;
+}
+
+.mapa-zoom-janela[data-arrastando] {
+  cursor: grabbing;
+  user-select: none;
+}
+
+/* Fora de 100%, um contorno mostra onde o mapa é cortado. Fica por cima do palco, sem pegar clique. */
+.mapa-zoom-janela::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border: 1px solid transparent;
+  border-radius: var(--raio-painel);
+  pointer-events: none;
+  transition: border-color var(--transicao);
+}
+
+.mapa-zoom-janela[data-zoom]::after {
+  border-color: var(--linha);
+}
+
+.mapa-zoom-palco {
+  transform-origin: 0 0;
+}
+
+/* Só os botões e as teclas animam; a rolagem e o arrasto seguem o ponteiro sem atraso. */
+.mapa-zoom-palco[data-suave] {
+  transition: transform 180ms var(--curva-camada);
+}
+
+/* O balão se desenha aqui, por cima da janela e sem a escala do zoom. */
+.mapa-zoom-camada {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.mapa-zoom-camada > * {
+  pointer-events: auto;
+}
+
+.mapa-zoom-controles {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--linha-suave);
+  border-radius: var(--raio-item);
+  background: var(--branco);
+  box-shadow: var(--elevacao-1);
+}
+
+.mapa-zoom-nivel {
+  min-width: 52px;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.mapa-zoom-aviso {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+.mapa-zoom-aviso[data-visivel] {
+  opacity: 1;
+}
+
+.mapa-zoom-aviso span {
+  padding: 8px 14px;
+  border-radius: var(--raio-pilula);
+  background: rgb(0 33 66 / 0.82);
+  color: var(--branco);
+  font-size: var(--fs-controle);
+  font-weight: 600;
+}
+
+/* Tela cheia: o mapa inteiro na tela, sobre o fundo da página; o recorte vale sempre. */
+.mapa-zoom:fullscreen {
+  display: flex;
+  flex-direction: column;
+  background: var(--pagina);
+}
+
+.mapa-zoom:fullscreen .mapa-zoom-janela {
+  flex: 1;
+  overflow: clip;
+}
+
+.mapa-zoom:fullscreen .mapa-zoom-janela::after {
+  border-color: transparent;
+}
+
+.mapa-zoom:fullscreen .mapa-zoom-controles {
+  right: 16px;
+  bottom: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mapa-zoom-palco[data-suave] {
+    transition: none;
+  }
 }

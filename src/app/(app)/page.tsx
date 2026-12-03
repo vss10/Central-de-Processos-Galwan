@@ -103,6 +103,7 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
           <div className="mapa-corpo" data-visao={visao}>
             <div className="mapa-visao-mapa">
               <MapaRadial
+                zoom
                 desenho={desenho}
                 nos={noMapa}
                 rotulo="Mapa dos setores da Galwan"
