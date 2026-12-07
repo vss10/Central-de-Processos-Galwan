@@ -5,10 +5,14 @@ import { CabecalhoPagina } from "@/components/basicos";
 
 export const metadata = { title: "Processos" };
 
-export default async function PaginaProcessos({ searchParams }: { searchParams: Promise<{ filtro?: string }> }) {
+export default async function PaginaProcessos({
+  searchParams,
+}: {
+  searchParams: Promise<{ filtro?: string; setores?: string }>;
+}) {
   const u = await exigirUsuario();
   const [processos, setores] = await Promise.all([listarProcessos(u, {}, { comRestritos: true }), listarSetores()]);
-  const { filtro } = await searchParams;
+  const { filtro, setores: setoresIniciais } = await searchParams;
 
   return (
     <>
@@ -20,7 +24,14 @@ export default async function PaginaProcessos({ searchParams }: { searchParams: 
         }
         apoio="Os processos do seu setor, os compartilhados com ele e os abertos para toda a Galwan. Os de outros setores aparecem com cadeado: abra para pedir acesso."
       />
-      <Biblioteca processos={processos} setores={setores} usuarioId={u.id} setorUsuario={u.setorId} filtroInicial={filtro} />
+      <Biblioteca
+        processos={processos}
+        setores={setores}
+        usuarioId={u.id}
+        setorUsuario={u.setorId}
+        filtroInicial={filtro}
+        setoresIniciais={setoresIniciais}
+      />
     </>
   );
 }

@@ -283,7 +283,9 @@ export function ContagemProcesso({
   );
 }
 
-export function CartaoProcesso({ p }: { p: ProcessoResumo }) {
+// `destaque`: os setores marcados num filtro "Passa por". Com ele, o cartão diz por quais setores o
+// processo passa, com os marcados em negrito, para mostrar quem mais entra junto.
+export function CartaoProcesso({ p, destaque = [] }: { p: ProcessoResumo; destaque?: string[] }) {
   // Sem acesso, o cartão mostra só o que a pessoa pode saber: setor, nome, código e resumo. Abrir
   // leva à página bloqueada, onde ela pede acesso.
   if (p.restrito) {
@@ -319,6 +321,19 @@ export function CartaoProcesso({ p }: { p: ProcessoResumo }) {
       <p className="cp-conta">
         <ContagemProcesso numeros={p.numeros} comSetores />
       </p>
+      {destaque.length > 0 && p.numeros.setores.length > 1 && (
+        <p className="cp-passa">
+          Passa por{" "}
+          {p.numeros.setores.map((s, i) => (
+            <Fragment key={s.id}>
+              {i > 0 && (i === p.numeros.setores.length - 1 ? " e " : ", ")}
+              <span className="cp-passa-setor" style={estiloSetor(s.cor)} data-marcado={destaque.includes(s.id) || undefined}>
+                {s.nome}
+              </span>
+            </Fragment>
+          ))}
+        </p>
+      )}
       <div className="cp-rodape">
         <span className="codigo">{p.codigo}</span>
         <span className="selo versao">v{p.versao}</span>

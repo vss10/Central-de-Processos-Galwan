@@ -201,6 +201,35 @@ button.setor-cartao {
   color: var(--ink-muted);
 }
 
+/* "Passa por Comercial, Financeiro e Obra", com um filtro de setores ligado: cada setor com a lasca
+   da sua cor, e os marcados no filtro em negrito. Colado na contagem, que fala da mesma faixa. */
+.cp-passa {
+  margin-top: -4px;
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+}
+
+.cp-passa-setor {
+  white-space: nowrap;
+}
+
+.cp-passa-setor::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 6px;
+  margin-right: 5px;
+  vertical-align: 1px;
+  background: var(--c);
+  border-radius: 1px;
+  transform: skewX(var(--inclinacao));
+}
+
+.cp-passa-setor[data-marcado] {
+  font-weight: 600;
+  color: var(--ink);
+}
+
 .cp-rodape {
   display: flex;
   align-items: center;
@@ -4028,6 +4057,17 @@ form.form-senha {
 
 .passam-por-aqui-apoio {
   margin: var(--e-1) 0 var(--e-4);
+}
+
+.passam-por-aqui-apoio a {
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--azul) 35%, white);
+  text-underline-offset: 3px;
+}
+
+.passam-por-aqui-apoio a:hover {
+  text-decoration-color: currentColor;
 }
 
 .filtro {

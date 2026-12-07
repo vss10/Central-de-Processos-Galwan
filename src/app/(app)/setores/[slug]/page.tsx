@@ -185,11 +185,12 @@ export default async function PaginaSetor({ params }: { params: Promise<{ slug: 
         <section className="passam-por-aqui">
           <h2 className="titulo-secao">Processos de outros setores que passam por {setor.nome}</h2>
           <p className="apoio passam-por-aqui-apoio">
-            {setor.nome} executa ao menos uma etapa destes processos.
+            {setor.nome} executa ao menos uma etapa destes processos. Para cruzar com outro setor, use a{" "}
+            <Link href={`/processos?setores=${setor.slug}`}>lista de processos filtrada por {setor.nome}</Link>.
           </p>
           <div className="grade grade-cartoes">
             {passamPorAqui.map((p) => (
-              <CartaoProcesso key={p.id} p={p} />
+              <CartaoProcesso key={p.id} p={p} destaque={[setor.id]} />
             ))}
           </div>
         </section>
